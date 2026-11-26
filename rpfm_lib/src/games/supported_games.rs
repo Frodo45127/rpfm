@@ -228,6 +228,35 @@ pub struct SupportedGames {
 //                             Implementations
 //-------------------------------------------------------------------------------//
 
+/// Builds the macOS Steam install data of a game from one of its other Steam entries.
+///
+/// Feral's Mac ports keep the executable as an `.app` bundle next to a `<Game>Data` folder that
+/// holds the same files the other platforms keep under their data folder, so everything but the
+/// paths is shared with the base entry.
+///
+/// # Arguments
+///
+/// * `base` - Install data of the same game on another platform, used for packs, ids and manifest settings.
+/// * `executable` - Name of the game's `.app` bundle.
+/// * `data_path` - Path of the game's data folder, relative to the game folder.
+///
+/// # Returns
+///
+/// The install data for the macOS Steam version of the game.
+fn mac_steam_install_data(base: &InstallData, executable: &str, data_path: &str) -> InstallData {
+    let relocate = |path: &str| path.replacen(&base.data_path, data_path, 1);
+    InstallData {
+        executable: executable.to_owned(),
+        language_path: relocate(&base.language_path),
+        local_mods_path: relocate(&base.local_mods_path),
+        data_path: data_path.to_owned(),
+
+        // Feral keeps the game's config inside its own VFS, not where `ProjectDirs` would look.
+        config_folder: None,
+        ..base.clone()
+    }
+}
+
 impl Default for SupportedGames {
     fn default() -> Self {
         let mut game_list = HashMap::new();
@@ -821,7 +850,7 @@ impl Default for SupportedGames {
                     config_folder: Some("Warhammer3".to_owned()),
                 });
 
-                data.insert(InstallType::LnxSteam, InstallData {
+                let linux_install_data = InstallData {
                     vanilla_packs: vec![],
                     use_manifest: true,
                     store_id: 1_142_710,
@@ -832,20 +861,10 @@ impl Default for SupportedGames {
                     local_mods_path: "share/data/data".to_owned(),
                     downloaded_mods_path: "./../../workshop/content/1142710".to_owned(),
                     config_folder: None,
-                });
+                };
 
-                data.insert(InstallType::MacSteam, InstallData {
-                    vanilla_packs: vec![],
-                    use_manifest: true,
-                    store_id: 1_142_710,
-                    store_id_ak: 1_880_380,
-                    executable: "Total War WARHAMMER III.app".to_owned(),
-                    data_path: "TotalWarhammer3Data/data".to_owned(),
-                    language_path: "TotalWarhammer3Data/data/localisation".to_owned(),
-                    local_mods_path: "TotalWarhammer3Data/data".to_owned(),
-                    downloaded_mods_path: "./../../workshop/content/1142710".to_owned(),
-                    config_folder: Some("Warhammer3".to_owned()),
-                });
+                data.insert(InstallType::MacSteam, mac_steam_install_data(&linux_install_data, "Total War WARHAMMER III.app", "TotalWarhammer3Data/data"));
+                data.insert(InstallType::LnxSteam, linux_install_data);
 
                 data
             },
@@ -1037,7 +1056,7 @@ impl Default for SupportedGames {
                     config_folder: None,
                 });
 
-                data.insert(InstallType::WinSteam, InstallData {
+                let windows_install_data = InstallData {
                     vanilla_packs: vec![],
                     use_manifest: true,
                     store_id: 1_099_410,
@@ -1048,7 +1067,10 @@ impl Default for SupportedGames {
                     local_mods_path: "data".to_owned(),
                     downloaded_mods_path: "./../../workshop/content/1099410".to_owned(),
                     config_folder: Some("Troy_Steam".to_owned()),
-                });
+                };
+
+                data.insert(InstallType::MacSteam, mac_steam_install_data(&windows_install_data, "A Total War Saga TROY.app", "TroyData/data"));
+                data.insert(InstallType::WinSteam, windows_install_data);
 
                 data
             },
@@ -1286,7 +1308,7 @@ impl Default for SupportedGames {
                     config_folder: Some("ThreeKingdoms".to_owned()),
                 });
 
-                data.insert(InstallType::LnxSteam, InstallData {
+                let linux_install_data = InstallData {
                     vanilla_packs: vec![
                         "audio.pack".to_owned(),
                         "audio_bl.pack".to_owned(),
@@ -1349,7 +1371,10 @@ impl Default for SupportedGames {
                     local_mods_path: "share/data/data".to_owned(),
                     downloaded_mods_path: "./../../workshop/content/779340".to_owned(),
                     config_folder: None,
-                });
+                };
+
+                data.insert(InstallType::MacSteam, mac_steam_install_data(&linux_install_data, "Three Kingdoms.app", "ThreeKingdomsData/data"));
+                data.insert(InstallType::LnxSteam, linux_install_data);
 
                 data
             },
@@ -1722,7 +1747,7 @@ impl Default for SupportedGames {
                     config_folder: Some("Warhammer2".to_owned())
                 });
                 // TODO: check this, it may have broken with the latest update.
-                data.insert(InstallType::LnxSteam, InstallData {
+                let linux_install_data = InstallData {
                     vanilla_packs: vec![
                         "audio.pack".to_owned(),
                         "audio_2.pack".to_owned(),
@@ -1869,7 +1894,10 @@ impl Default for SupportedGames {
                     local_mods_path: "share/data/data".to_owned(),
                     downloaded_mods_path: "./../../workshop/content/594570".to_owned(),
                     config_folder: None,
-                });
+                };
+
+                data.insert(InstallType::MacSteam, mac_steam_install_data(&linux_install_data, "Total War WARHAMMER II.app", "TotalWarhammer2Data/data"));
+                data.insert(InstallType::LnxSteam, linux_install_data);
 
                 data
             },
@@ -2053,7 +2081,7 @@ impl Default for SupportedGames {
                     config_folder: Some("Warhammer".to_owned())
                 });
 
-                data.insert(InstallType::LnxSteam, InstallData {
+                let linux_install_data = InstallData {
                     vanilla_packs: vec![
                         "boot.pack".to_owned(),
                         "data.pack".to_owned(),
@@ -2146,7 +2174,10 @@ impl Default for SupportedGames {
                     local_mods_path: "share/data/data".to_owned(),
                     downloaded_mods_path: "./../../workshop/content/364360".to_owned(),
                     config_folder: None,
-                });
+                };
+
+                data.insert(InstallType::MacSteam, mac_steam_install_data(&linux_install_data, "Total War Warhammer.app", "TotalWarhammerData/data"));
+                data.insert(InstallType::LnxSteam, linux_install_data);
 
                 data
             },
@@ -2323,7 +2354,7 @@ impl Default for SupportedGames {
                     config_folder: Some("ThronesofBritannia".to_owned())
                 });
 
-                data.insert(InstallType::LnxSteam, InstallData {
+                let linux_install_data = InstallData {
                     vanilla_packs: vec![
                         "blood.pack".to_owned(),
                         "boot.pack".to_owned(),
@@ -2364,7 +2395,10 @@ impl Default for SupportedGames {
                     local_mods_path: "share/data/data".to_owned(),
                     downloaded_mods_path: "./../../workshop/content/712100".to_owned(),
                     config_folder: None,
-                });
+                };
+
+                data.insert(InstallType::MacSteam, mac_steam_install_data(&linux_install_data, "Thrones of Britannia.app", "ThronesOfBritanniaData/data"));
+                data.insert(InstallType::LnxSteam, linux_install_data);
 
                 data
             },
@@ -2561,7 +2595,7 @@ impl Default for SupportedGames {
                 });
 
                 // Internal linux port, shares structure with the one for Windows.
-                data.insert(InstallType::LnxSteam, InstallData {
+                let linux_install_data = InstallData {
                     vanilla_packs: vec![],
                     use_manifest: true,
                     store_id: 325_610,
@@ -2572,7 +2606,10 @@ impl Default for SupportedGames {
                     local_mods_path: "data".to_owned(),
                     downloaded_mods_path: "./../../workshop/content/325610".to_owned(),
                     config_folder: None,
-                });
+                };
+
+                data.insert(InstallType::MacSteam, mac_steam_install_data(&linux_install_data, "Total War ATTILA.app", "TotalWarAttilaData/data"));
+                data.insert(InstallType::LnxSteam, linux_install_data);
 
                 data
             },
@@ -2708,7 +2745,7 @@ impl Default for SupportedGames {
             vanilla_db_table_name_logic: VanillaDBTableNameLogic::FolderName,
             install_data: {
                 let mut data = HashMap::new();
-                data.insert(InstallType::WinSteam, InstallData {
+                let windows_install_data = InstallData {
                     vanilla_packs: vec![
                         "blood_rome2.pack".to_owned(),
                         "boot.pack".to_owned(),
@@ -2775,7 +2812,10 @@ impl Default for SupportedGames {
                     local_mods_path: "data".to_owned(),
                     downloaded_mods_path: "./../../workshop/content/214950".to_owned(),
                     config_folder: Some("Rome2".to_owned()),
-                });
+                };
+
+                data.insert(InstallType::MacSteam, mac_steam_install_data(&windows_install_data, "Total War ROME II.app", "TotalWarRome2Data/data"));
+                data.insert(InstallType::WinSteam, windows_install_data);
 
                 data
             },
@@ -2914,7 +2954,7 @@ impl Default for SupportedGames {
                     config_folder: Some("Shogun2".to_owned())
                 });
 
-                data.insert(InstallType::LnxSteam, InstallData {
+                let linux_install_data = InstallData {
                     vanilla_packs: vec![
                         "boot.pack".to_owned(),
                         "bp_orig.pack".to_owned(),
@@ -2948,7 +2988,10 @@ impl Default for SupportedGames {
                     local_mods_path: "share/data/data".to_owned(),
                     downloaded_mods_path: "./../../workshop/content/34330".to_owned(),
                     config_folder: None,
-                });
+                };
+
+                data.insert(InstallType::MacSteam, mac_steam_install_data(&linux_install_data, "Total War SHOGUN 2.app", "Shogun2Data/Data"));
+                data.insert(InstallType::LnxSteam, linux_install_data);
 
                 data
             },
@@ -3075,7 +3118,7 @@ impl Default for SupportedGames {
             vanilla_db_table_name_logic: VanillaDBTableNameLogic::FolderName,
             install_data: {
                 let mut data = HashMap::new();
-                data.insert(InstallType::WinSteam, InstallData {
+                let windows_install_data = InstallData {
                     vanilla_packs: vec![
                         "battleterrain.pack".to_owned(),
                         "boot.pack".to_owned(),
@@ -3132,7 +3175,10 @@ impl Default for SupportedGames {
                     local_mods_path: "data".to_owned(),
                     downloaded_mods_path: "./../../workshop/content/34030".to_owned(),
                     config_folder: Some("Napoleon".to_owned()),
-                });
+                };
+
+                data.insert(InstallType::MacSteam, mac_steam_install_data(&windows_install_data, "Napoleon Total War.app", "NapoleonData/Data"));
+                data.insert(InstallType::WinSteam, windows_install_data);
 
                 data
             },
@@ -3474,7 +3520,7 @@ impl Default for SupportedGames {
                     config_folder: Some("Empire".to_owned()),
                 });
 
-                data.insert(InstallType::LnxSteam, InstallData {
+                let linux_install_data = InstallData {
                     vanilla_packs: vec![
                         "anim.pack".to_owned(),
                         "battlepresets.pack".to_owned(),
@@ -3542,7 +3588,10 @@ impl Default for SupportedGames {
                     local_mods_path: "data".to_owned(),
                     downloaded_mods_path: "./../../workshop/content/10500".to_owned(),
                     config_folder: None,
-                });
+                };
+
+                data.insert(InstallType::MacSteam, mac_steam_install_data(&linux_install_data, "Empire Total War.app", "EmpireData/data"));
+                data.insert(InstallType::LnxSteam, linux_install_data);
 
                 data
             },
