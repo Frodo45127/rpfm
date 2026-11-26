@@ -104,11 +104,7 @@ patch_ritual_macos_bindings() {
 
 if command -v brew >/dev/null 2>&1; then
     BREW_PREFIX="$(brew --prefix)"
-    QT_PREFIX="$(brew --prefix qt@6 2>/dev/null || true)"
-
-    export PATH="$BREW_PREFIX/bin:$BREW_PREFIX/opt/make/libexec/gnubin:${QT_PREFIX:+$QT_PREFIX/bin:}$PATH"
-    export CMAKE_PREFIX_PATH="${QT_PREFIX:+$QT_PREFIX:}${CMAKE_PREFIX_PATH:-}"
-    export PKG_CONFIG_PATH="${QT_PREFIX:+$QT_PREFIX/lib/pkgconfig:}${PKG_CONFIG_PATH:-}"
+    export PATH="$BREW_PREFIX/bin:$BREW_PREFIX/opt/make/libexec/gnubin:$PATH"
 else
     echo "Warning: Homebrew was not found. Continuing with the current PATH." >&2
 fi
@@ -116,10 +112,10 @@ fi
 require_command cargo "Install Rust from https://rustup.rs/."
 require_command rustc "Install Rust from https://rustup.rs/."
 require_command cmake "Install it with: brew install cmake"
-require_command pkg-config "Install it with: brew install pkg-config"
+require_command pkg-config "Install it with: brew install pkgconf"
 
 if ! QMAKE6_PATH="$(find_qmake6)"; then
-    echo "Error: qmake6 was not found. Install Qt with: brew install qt@6" >&2
+    echo "Error: qmake6 was not found. Install Qt with: brew install qtbase qttools qtsvg" >&2
     exit 1
 fi
 export QMAKE6="$QMAKE6_PATH"
