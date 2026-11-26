@@ -148,6 +148,28 @@ Status: completed 2026-11-26.
 
 The fork only adds Feral's WARHAMMER III path. Frodo's guidance (issue #293): add Mac `InstallData` entries in `rpfm_lib/src/games/supported_games.rs` and extend `install_type` in `rpfm_lib/src/games/mod.rs`. Cover the Steam macOS install locations for the games that have native Mac versions, and the Feral launcher layouts.
 
+Status: completed 2026-11-26.
+
+- Every Feral Mac port on Steam uses the same shape: `<Game>.app` next to a `<Game>Data` folder holding what other platforms keep under `data`. Layouts were taken from the macOS depot file lists on SteamDB (app depot for the bundle name, data depot for the folder); WH3's was verified against the local install. Shogun 2 Complete Edition, Pharaoh, Pharaoh Dynasties and Arena have no Mac depot and get no entry.
+- Entries are derived instead of duplicated: `mac_steam_install_data(base, app, data_path)` clones the game's Linux entry (Windows for Troy, Rome 2 and Napoleon, which have no Linux port) and relocates the paths, so pack lists, ids and manifest settings stay in one place. The WH3 entry from the fork was replaced by the derived one.
+
+| Game | Bundle | Data folder |
+|---|---|---|
+| Warhammer III | `Total War WARHAMMER III.app` | `TotalWarhammer3Data/data` |
+| Troy | `A Total War Saga TROY.app` | `TroyData/data` |
+| Three Kingdoms | `Three Kingdoms.app` | `ThreeKingdomsData/data` |
+| Warhammer II | `Total War WARHAMMER II.app` | `TotalWarhammer2Data/data` |
+| Warhammer | `Total War Warhammer.app` | `TotalWarhammerData/data` |
+| Thrones of Britannia | `Thrones of Britannia.app` | `ThronesOfBritanniaData/data` |
+| Attila | `Total War ATTILA.app` | `TotalWarAttilaData/data` |
+| Rome II | `Total War ROME II.app` | `TotalWarRome2Data/data` |
+| Shogun 2 | `Total War SHOGUN 2.app` | `Shogun2Data/Data` |
+| Napoleon | `Napoleon Total War.app` | `NapoleonData/Data` |
+| Empire | `Empire Total War.app` | `EmpireData/data` |
+
+- Mac entries set `config_folder: None`. `GameInfo::config_path` builds the path with `ProjectDirs`, which on macOS does not match Feral's layout (`~/Library/Application Support/Feral Interactive/<Game>/VFS/User/AppData/Roaming/The Creative Assembly/<Game>`), so a wrong path would only mislead the startpos builder. Teaching `config_path` the Feral VFS layout is a follow-up.
+- Tests in `rpfm_lib/src/games/games_test.rs` build each layout in a temp dir and check install type, data/mods paths and Steam id, plus one test that the derived entry shares packs, ids and manifest settings with its base. Only WH3 is verified against a real install; the other ten are depot-derived until a Mac user with the game confirms them.
+
 ## Step 7 (optional): KDE Frameworks 6 from source
 
 Only start this once steps 1 to 5 produce a working no-KDE binary, so KF6 problems cannot be confused with Ritual or Qt problems.
