@@ -63,21 +63,7 @@ require_command() {
 copy_ui_templates() {
     rm -rf "$RESOURCES_DIR/ui"
     mkdir -p "$RESOURCES_DIR/ui"
-
-    if [ "${RPFM_NO_KDE:-}" = "1" ]; then
-        for template in rpfm_ui/ui_templates/*.ui; do
-            perl -pe '
-                s/KLineEdit/QLineEdit/g;
-                s/KComboBox/QComboBox/g;
-                s/KTextEdit/QTextEdit/g;
-                s/KMessageWidget/QLabel/g;
-                s/KColorCombo/QComboBox/g;
-                s/KCollapsibleGroupBox/QGroupBox/g;
-            ' "$template" > "$RESOURCES_DIR/ui/$(basename "$template")"
-        done
-    else
-        cp -R rpfm_ui/ui_templates/* "$RESOURCES_DIR/ui/"
-    fi
+    cp -R rpfm_ui/ui_templates/* "$RESOURCES_DIR/ui/"
 }
 
 deploy_with_macdeployqt() {

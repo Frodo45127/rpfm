@@ -4,7 +4,7 @@
 #
 #-------------------------------------------------
 
-QT       += widgets
+QT       += widgets uitools
 
 !contains(DEFINES, RPFM_NO_KDE) {
     # KF6 frameworks (no longer have qmake integration, use include/lib paths directly).
@@ -71,6 +71,7 @@ SOURCES += \
     src/treeview_draggable.cpp \
     src/unit_variant_item_delegate.cpp \
     src/treeview_filter.cpp \
+    src/ui_loader.cpp \
     src/command_palette.cpp \
     src/q_dialog_custom.cpp
 
@@ -100,6 +101,7 @@ HEADERS += \
     include/tree_item_delegate.h \
     include/treeview_draggable.h \
     include/treeview_filter.h \
+    include/ui_loader.h \
     include/qstring_item_delegate.h \
     include/search_match_item_delegate.h \
     include/packed_file_model.h \
