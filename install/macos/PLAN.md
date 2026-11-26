@@ -105,6 +105,16 @@ Expect compile errors in two places:
 
 Long term, the Ritual fixes belong in `Frodo45127/ritual` itself (regenerated with Apple guards) instead of a `perl` step at build time.
 
+Status: completed 2026-11-26.
+
+- The four Ritual patch sites are unchanged since July and are the only platform guards in the generated bindings. Applied; the submodule now carries them as uncommitted local changes (`git -C 3rdparty/src/ritual diff`).
+- `RPFM_NO_KDE=1 cargo build --bin rpfm_server --bin rpfm_ui` succeeds with zero warnings on the first try. Both binaries link against Homebrew Qt frameworks and `openssl@4` only.
+- First launch panicked in `add_action_to_menu` with a null `QAction`: the fork's Qt-only `shortcut_collection_init` was a frozen copy of the 5.0.5 action list and was missing 13 actions added since. Fixed by sharing one action list between both builds (commit "Share the shortcut action list between KDE and Qt-only builds").
+- After that the UI starts, spawns the server, connects, sets the game selected and logs "Initialization complete." It stays up.
+- `QFormBuilder` substitutes `QLineEdit` for `KLineEdit` on its own, with a warning per occurrence. The other KDE classes in the templates have not been exercised yet; see step 4.
+- Debug builds run `cargo build -p rpfm_server` on startup, which resolves features differently from the workspace build and takes about 25 s the first time. The UI retries the WebSocket every 5 s until it is up. This is upstream behaviour, not macOS-specific.
+- Clippy (`-D warnings`) is clean on `rpfm_ui`, `rpfm_ui_common` and `rpfm_server` apart from one pre-existing `nonstandard_macro_braces` hit in `rpfm_ui_common/src/utils/mod.rs` from 2023.
+
 ## Step 4: Templates for dev builds
 
 The fork rewrites `.ui` templates (`KLineEdit` to `QLineEdit`, `KComboBox` to `QComboBox`, `KTextEdit` to `QTextEdit`, `KMessageWidget` to `QLabel`, `KColorCombo` to `QComboBox`, `KCollapsibleGroupBox` to `QGroupBox`) only when copying them into the `.app` bundle. In debug builds `ASSETS_PATH` points at `rpfm_ui/ui_templates` directly, so `cargo run` would fail to load every dialog.
