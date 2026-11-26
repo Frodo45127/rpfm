@@ -123,6 +123,14 @@ Move the rewrite into `build.rs` under `RPFM_NO_KDE`: write rewritten templates 
 
 Check: `RPFM_NO_KDE=1 cargo run --bin rpfm_ui` opens the main window, Settings dialog and a table view without template errors in the log.
 
+Status: completed 2026-11-26, with a different approach than planned.
+
+- Every KDE class in the templates is declared as a `<customwidget>` with an `<extends>` base, so `QFormBuilder` already falls back to that base class (with a warning per widget). That left two real problems: `KMessageWidget` fell back to `QFrame`, which the fork's Qt-only `kmessage_widget_*` helpers (`dynamic_cast<QLabel*>`) silently ignored, so validation messages never appeared; and `KCollapsibleGroupBox` fell back to `QWidget`, losing its title.
+- Instead of rewriting template files, the substitution happens at load time: `qt_rpfm_extensions` gains a `UiLoader` subclass of `QUiLoader` whose `createWidget` maps `KLineEdit`/`KComboBox`/`KColorCombo`/`KTextEdit`/`KMessageWidget`/`KCollapsibleGroupBox` to `QLineEdit`/`QComboBox`/`QComboBox`/`QTextEdit`/`kmessage_widget_new`/`QGroupBox` under `RPFM_NO_KDE` and defers to `QUiLoader` otherwise. `rpfm_ui_common::utils::load_template` uses it through `new_ui_loader`. Dev builds and the bundle load the same unmodified templates, so the perl rewrite in `build_macos.sh` is gone.
+- The Qt-only `KMessageWidget` label now draws a coloured border per level (KDE's error/warning/info colours).
+- Verified: zero `QFormBuilder` warnings in the log; Settings dialog loads (and auto-detects the WH3 Mac Steam install); New MyMod shows "Error: Mod name cannot contain spaces." in the substituted message widget. The two direct `QUiLoader::new_0a()` call sites in `rpfm_ui` (patch-column view, notes tip) load templates without KDE classes, so they are left alone.
+- Not verified: the tools (Faction Painter, Unit Editor, Translator) that use `KColorCombo` and `KCollapsibleGroupBox`. They need the game schema and a dependencies cache first. Opening one without a schema shows the "no Schema" error twice, once as a Qt dialog and once as a native macOS alert; probably upstream behaviour, to be checked later.
+
 ## Step 5: Packaging
 
 The fork's `install/macos/build_macos.sh` applies cleanly. It builds both binaries, lays out `target/macos/RPFM.app`, runs `macdeployqt` and ad-hoc signs. Use it unchanged for a first bundle.
