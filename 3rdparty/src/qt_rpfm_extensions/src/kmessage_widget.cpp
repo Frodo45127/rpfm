@@ -7,6 +7,17 @@ static QLabel* label_from_widget(QWidget* widget) {
     return dynamic_cast<QLabel*>(widget);
 }
 
+// Border colours matching KMessageWidget's Error/Warning/Information types.
+static QString level_colour(QString const level) {
+    if (level == QLatin1String("error")) {
+        return QStringLiteral("#da4453");
+    }
+    if (level == QLatin1String("warning")) {
+        return QStringLiteral("#f67400");
+    }
+    return QStringLiteral("#3daee9");
+}
+
 static void set_message(QWidget* widget, QString const text, QString const level) {
     QLabel* label = label_from_widget(widget);
     if (label == nullptr) {
@@ -16,7 +27,7 @@ static void set_message(QWidget* widget, QString const text, QString const level
     label->hide();
     label->setText(text);
     label->setProperty("rpfmMessageLevel", level);
-    label->setStyleSheet("QLabel { padding: 6px; border: 1px solid palette(mid); border-radius: 3px; }");
+    label->setStyleSheet(QStringLiteral("QLabel { padding: 6px; border: 2px solid %1; border-radius: 4px; }").arg(level_colour(level)));
     label->show();
 }
 
