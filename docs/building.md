@@ -86,7 +86,32 @@ cargo build --release
 
 ## macOS
 
-There's no maintained macOS build. The `qt_*` Qt6 bindings RPFM uses build on macOS in principle, but nobody is currently producing or testing macOS builds. Contributions welcome.
+macOS support is experimental. The `qt_*` Qt6 bindings RPFM uses build on macOS in principle, and the repo includes a helper script for local builds, but macOS packaging still needs real-world testing, dependency bundling, signing and notarization work.
+
+You'll need:
+
+- **Rust 1.89** (or newer), via [rustup](https://rustup.rs).
+- **CMake**.
+- **pkg-config**.
+- **GNU Make**.
+- **Qt 6**: `qtbase`, `qttools` (for `Qt6UiTools` and `macdeployqt`) and `qtsvg`.
+
+With Homebrew:
+
+```bash
+brew install pkgconf cmake make qtbase qttools qtsvg
+git submodule update --init 3rdparty/src/ritual
+```
+
+Then from the repo root:
+
+```bash
+./install/macos/build_macos.sh
+```
+
+The script builds `rpfm_server` and `rpfm_ui`, then creates `target/macos/RPFM.app`. See `install/macos/README.md` for the current packaging caveats.
+
+The default macOS build sets `RPFM_NO_KDE=1` and uses Qt-only fallbacks for the KDE widgets that are difficult to source from Homebrew. A full KDE Frameworks 6 build can still be attempted by setting `RPFM_NO_KDE=0`, but it requires locally available KF6 headers, libraries and designer plugins.
 
 ## Feature flags
 
