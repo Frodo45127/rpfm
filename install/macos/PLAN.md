@@ -137,6 +137,13 @@ The fork's `install/macos/build_macos.sh` applies cleanly. It builds both binari
 
 Check: `open target/macos/RPFM.app` launches on a machine without Homebrew Qt on the path (or with `DYLD_PRINT_LIBRARIES=1` showing only bundled frameworks).
 
+Status: completed 2026-11-26.
+
+- The script works as-is up to `macdeployqt`, which left two things unresolved with Homebrew's split Qt: `libbrotlidec` kept an `@rpath/libbrotlicommon` reference, and `QtSvg` was never bundled although the SVG icon engine plugin was copied, so every SVG icon (GitHub, Discord, Breeze theme icons) was blank in the bundle. `macdeployqt` only resolves `@rpath` against rpaths it has already used, and nothing in RPFM links `QtSvg` directly.
+- Fixed in `build_macos.sh`: the Qt lib dir is added as a temporary rpath on the copied binary so `macdeployqt` can resolve Homebrew's `@rpath` dependencies, and removed again before signing; `libqsvg.dylib` is pre-copied into `PlugIns/imageformats` and passed as `-executable`, which makes `macdeployqt` deploy `QtSvg` and then the icon engine. `macdeployqt.log` is now empty. The script also drops the `qt@6` prefix lookup (that formula is not installed) and points its hints at `qtbase qttools qtsvg` / `pkgconf`.
+- Verified: `DYLD_PRINT_LIBRARIES=1` on the bundled binary shows zero libraries from `/opt/homebrew`; `QtSvg`, `libqsvg` and `libqsvgicon` load from the bundle; SVG icons render; Settings opens (templates from `Contents/Resources/ui`); `open target/macos/RPFM.app` launches UI and server; `codesign --verify --deep --strict` passes. Bundle is 199 MB. Release config lives in `~/Library/Application Support/com.FrodoWazEre.rpfm`.
+- Not done: no `.icns` app icon (only `icons/rpfm.png` and `rpfm.ico` exist), no DMG, no notarization. The bundle is ad-hoc signed, so Gatekeeper will block it on other machines until the user right-clicks Open.
+
 ## Step 6: Mac game paths
 
 The fork only adds Feral's WARHAMMER III path. Frodo's guidance (issue #293): add Mac `InstallData` entries in `rpfm_lib/src/games/supported_games.rs` and extend `install_type` in `rpfm_lib/src/games/mod.rs`. Cover the Steam macOS install locations for the games that have native Mac versions, and the Feral launcher layouts.
