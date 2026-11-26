@@ -70,7 +70,7 @@ deploy_with_macdeployqt() {
     local deploy_tool="$1"
     local deploy_log="$REPO_ROOT/target/macos/macdeployqt.log"
 
-    if "$deploy_tool" "$APP_BUNDLE" -always-overwrite -libpath="$QT_LIB_DIR" -libpath="$FRAMEWORKS_DIR" -executable="$MACOS_DIR/rpfm_server" -codesign=- >"$deploy_log" 2>&1; then
+    if "$deploy_tool" "$APP_BUNDLE" -always-overwrite -libpath="$QT_LIB_DIR" -libpath="$FRAMEWORKS_DIR" -executable="$MACOS_DIR/rpfm_server" -executable="$SVG_PLUGIN" -codesign=- >"$deploy_log" 2>&1; then
         if grep -q '^ERROR:' "$deploy_log"; then
             echo "Warning: macdeployqt reported resolver warnings. See: $deploy_log" >&2
         fi
@@ -153,6 +153,11 @@ rm -rf "$APP_BUNDLE"
 mkdir -p "$MACOS_DIR" "$RESOURCES_DIR/icons" "$RESOURCES_DIR/locale" "$RESOURCES_DIR/ui" "$FRAMEWORKS_DIR"
 
 cp target/release/rpfm_ui "$MACOS_DIR/$APP_NAME"
+
+# macdeployqt resolves the @rpath dependencies of plugins and dylibs (QtSvg, brotli) against the
+# main binary's rpaths. Homebrew's Qt modules and their dependencies are only reachable through its
+# shared lib dir, so expose it here; the rpath is removed again once everything is bundled.
+install_name_tool -add_rpath "$QT_LIB_DIR" "$MACOS_DIR/$APP_NAME"
 cp target/release/rpfm_server "$MACOS_DIR/rpfm_server"
 cp -R icons/* "$RESOURCES_DIR/icons/"
 cp -R locale/* "$RESOURCES_DIR/locale/"
@@ -223,6 +228,12 @@ cat > "$CONTENTS_DIR/Info.plist" <<PLIST
 </plist>
 PLIST
 
+# Nothing in RPFM links QtSvg directly; it is only reached through the SVG plugins. Seed the image
+# format plugin so macdeployqt deploys QtSvg and, with it, the SVG icon engine.
+SVG_PLUGIN="$CONTENTS_DIR/PlugIns/imageformats/libqsvg.dylib"
+mkdir -p "$(dirname "$SVG_PLUGIN")"
+cp "$("$QMAKE6" -query QT_INSTALL_PLUGINS)/imageformats/libqsvg.dylib" "$SVG_PLUGIN"
+
 if command -v macdeployqt6 >/dev/null 2>&1; then
     deploy_with_macdeployqt macdeployqt6
 elif command -v macdeployqt >/dev/null 2>&1; then
@@ -230,6 +241,8 @@ elif command -v macdeployqt >/dev/null 2>&1; then
 else
     echo "Warning: macdeployqt was not found. The .app bundle may require Qt libraries from your build environment." >&2
 fi
+
+install_name_tool -delete_rpath "$QT_LIB_DIR" "$MACOS_DIR/$APP_NAME" 2>/dev/null || true
 
 if command -v codesign >/dev/null 2>&1; then
     codesign --force --deep --sign - "$APP_BUNDLE"
