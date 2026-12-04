@@ -673,7 +673,7 @@ pub struct Vfx {
 /// - [`UnknownSambucaPipe`](Self::UnknownSambucaPipe) - Sambuca-related (Thrones of Britannia)
 #[derive(Default, PartialEq, Copy, Clone, Debug, Serialize, Deserialize)]
 #[repr(i32)]
-enum PipeType {
+pub enum PipeType {
     /// Ship staircase movement.
     #[default]
     ShipStaircase = 1,
@@ -757,7 +757,7 @@ enum PipeType {
 /// - [`InvalidPurposes`](Self::InvalidPurposes) - Probably invalid
 #[derive(Default, PartialEq, Copy, Clone, Debug, Serialize, Deserialize)]
 #[repr(i32)]
-enum EFLineType {
+pub enum EFLineType {
     /// Mid-size walls, first row in Warhammer walls.
     #[default]
     LowWall = 0,
