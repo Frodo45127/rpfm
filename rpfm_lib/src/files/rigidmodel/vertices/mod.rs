@@ -174,8 +174,8 @@ pub struct Vertex {
     /// For Cinematic format: all 4 are used.
     bone_indices: Vector4<u8>,
 
-    /// Bone weights for skeletal animation (up to 4 weights, should sum to 1.0).
-    /// Often stored as u8 percentages in file, expanded to f32 in memory.
+    /// Bone weights for skeletal animation (up to 4 weights), as stored: u8 percentages in the file, expanded to f32 in memory.
+    /// Weighted vertices store one weight that counts: see [`Vertex::skinning_weights`] for the weights the game skins with.
     weights: Vector4<f32>,
 
     /// Unknown field (version 8+ only, purpose undocumented).
@@ -227,6 +227,22 @@ impl From<VertexFormat> for u16 {
 }
 
 impl Vertex {
+
+    /// Returns the bone weights the game's vertex shaders skin this vertex with.
+    ///
+    /// A Weighted (2 bone) vertex stores one weight that counts: the shader gives the first bone `weights.x` and the second
+    /// `1 - weights.x`, never reading the second stored weight (0 in the games' own files). Every other format's weights are
+    /// returned as stored.
+    ///
+    /// # Arguments
+    ///
+    /// * `vtype` - Vertex format of the mesh the vertex belongs to.
+    pub fn skinning_weights(&self, vtype: VertexFormat) -> Vector4<f32> {
+        match vtype {
+            VertexFormat::Weighted => Vector4::new(self.weights.x, 1.0 - self.weights.x, 0.0, 0.0),
+            _ => self.weights,
+        }
+    }
 
     /// Reads a vertex from binary data based on the vertex format and material type.
     ///

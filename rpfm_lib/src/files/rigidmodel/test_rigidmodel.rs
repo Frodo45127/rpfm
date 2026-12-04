@@ -269,3 +269,17 @@ fn test_decode_rigidmodel_attila_custom_terrain() {
         assert!(block.mesh().vertices().iter().any(|vertex| vertex.texture_coordinate().y != 0.0));
     }
 }
+
+#[test]
+fn test_skinning_weights() {
+    use super::vertices::{Vertex, VertexFormat};
+
+    // A Weighted vertex as the games store it: one weight, the second byte 0. The game gives the second bone 1 - w.
+    let mut vertex = Vertex::default();
+    vertex.set_weights(nalgebra::Vector4::new(0.25, 0.0, 0.0, 0.0));
+    assert_eq!(vertex.skinning_weights(VertexFormat::Weighted), nalgebra::Vector4::new(0.25, 0.75, 0.0, 0.0));
+
+    // A Cinematic vertex's four weights are used as stored.
+    vertex.set_weights(nalgebra::Vector4::new(0.5, 0.25, 0.125, 0.125));
+    assert_eq!(vertex.skinning_weights(VertexFormat::Cinematic), nalgebra::Vector4::new(0.5, 0.25, 0.125, 0.125));
+}
