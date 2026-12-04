@@ -25,7 +25,12 @@ use super::tile_link_target::TileLinkTarget;
 use super::tile_variation::TileVariation;
 
 /// Version BOB writes the render parameters with, whatever the XML says.
+/// The render params' version of the battle kits: the campaign kits' version 3 lacks the campaign sea and lake, the near detail and the
+/// low quality mid detail attributes.
 const RENDER_PARAMS_VERSION: u16 = 6;
+
+/// The climates' version of the battle kits: the campaign kits' version 1 lacks the grass alpha and the destruction climate.
+const CLIMATE_VERSION: u16 = 3;
 
 /// Tile set the battle database always ends with.
 const USER_TILE_SET: &str = "user";
@@ -167,6 +172,28 @@ impl Document {
         self.attribute(element, name).map(|value| value.to_owned())
     }
 
+    fn has(&self, element: usize, name: &str) -> bool {
+        self.elements[element].attributes.iter().any(|(attribute, _)| attribute == name)
+    }
+
+    /// Reads an f32 attribute that version `since` of its element added: required from that version, 0 when an older element lacks it.
+    fn f32_since(&self, element: usize, name: &str, version: u16, since: u16) -> Result<f32> {
+        if version < since && !self.has(element, name) {
+            Ok(0.0)
+        } else {
+            self.f32(element, name)
+        }
+    }
+
+    /// Reads a string attribute that version `since` of its element added: required from that version, empty when an older element lacks it.
+    fn string_since(&self, element: usize, name: &str, version: u16, since: u16) -> Result<String> {
+        if version < since && !self.has(element, name) {
+            Ok(String::new())
+        } else {
+            self.string(element, name)
+        }
+    }
+
     fn child(&self, element: usize, name: &str) -> Result<usize> {
         self.elements[element].children.iter().copied()
             .find(|&child| self.elements[child].name == name)
@@ -179,7 +206,8 @@ impl Document {
 
     fn render_params(&self, element: usize) -> Result<RenderParams> {
         let mut params = RenderParams::default();
-        params.set_serialise_version(RENDER_PARAMS_VERSION);
+        let version = if self.has(element, "serialise_version") { self.u16(element, "serialise_version")? } else { RENDER_PARAMS_VERSION };
+        params.set_serialise_version(version);
         params.set_lf_height(self.f32(element, "lf_height")?);
         params.set_hf_height(self.f32(element, "hf_height")?);
         params.set_blend_pixel_scale(self.f32(element, "blend_pixel_scale")?);
@@ -200,13 +228,13 @@ impl Document {
         params.set_layer_exempt_1(self.string(element, "layer_exempt_1")?);
         params.set_layer_exempt_2(self.string(element, "layer_exempt_2")?);
         params.set_layer_exempt_3(self.string(element, "layer_exempt_3")?);
-        params.set_campaign_sea_transparency_scale(self.f32(element, "campaign_sea_transparency_scale")?);
-        params.set_campaign_sea_uv_scale(self.f32(element, "campaign_sea_uv_scale")?);
-        params.set_campaign_lake_transparency_scale(self.f32(element, "campaign_lake_transparency_scale")?);
-        params.set_near_distance_detail_distance(self.f32(element, "near_distance_detail_distance")?);
-        params.set_near_distance_detail_scale(self.f32(element, "near_distance_detail_scale")?);
-        params.set_near_distance_detail_strength(self.f32(element, "near_distance_detail_strength")?);
-        params.set_mid_distance_detail_near_lq(self.f32(element, "mid_distance_detail_near_lq")?);
+        params.set_campaign_sea_transparency_scale(self.f32_since(element, "campaign_sea_transparency_scale", version, RENDER_PARAMS_VERSION)?);
+        params.set_campaign_sea_uv_scale(self.f32_since(element, "campaign_sea_uv_scale", version, RENDER_PARAMS_VERSION)?);
+        params.set_campaign_lake_transparency_scale(self.f32_since(element, "campaign_lake_transparency_scale", version, RENDER_PARAMS_VERSION)?);
+        params.set_near_distance_detail_distance(self.f32_since(element, "near_distance_detail_distance", version, RENDER_PARAMS_VERSION)?);
+        params.set_near_distance_detail_scale(self.f32_since(element, "near_distance_detail_scale", version, RENDER_PARAMS_VERSION)?);
+        params.set_near_distance_detail_strength(self.f32_since(element, "near_distance_detail_strength", version, RENDER_PARAMS_VERSION)?);
+        params.set_mid_distance_detail_near_lq(self.f32_since(element, "mid_distance_detail_near_lq", version, RENDER_PARAMS_VERSION)?);
         Ok(params)
     }
 
@@ -232,16 +260,17 @@ impl Document {
 
     fn climate(&self, element: usize) -> Result<Climate> {
         let mut climate = Climate::default();
-        climate.set_serialise_version(self.u16(element, "serialise_version")?);
+        let version = self.u16(element, "serialise_version")?;
+        climate.set_serialise_version(version);
         climate.set_name(self.string(element, "name")?);
         climate.set_texture_set(self.string(element, "texture_set")?);
         climate.set_red(self.f32(element, "red")?);
         climate.set_green(self.f32(element, "green")?);
         climate.set_blue(self.f32(element, "blue")?);
         climate.set_textures(self.children(self.child(element, "TEXTURES")?).into_iter().map(|texture| self.texture(texture)).collect::<Result<_>>()?);
-        climate.set_grass_alpha_add(self.f32(element, "grass_alpha_add")?);
-        climate.set_grass_alpha_mul(self.f32(element, "grass_alpha_mul")?);
-        climate.set_destruction_climate(self.string(element, "destruction_climate")?);
+        climate.set_grass_alpha_add(self.f32_since(element, "grass_alpha_add", version, CLIMATE_VERSION)?);
+        climate.set_grass_alpha_mul(self.f32_since(element, "grass_alpha_mul", version, CLIMATE_VERSION)?);
+        climate.set_destruction_climate(self.string_since(element, "destruction_climate", version, CLIMATE_VERSION)?);
         Ok(climate)
     }
 
