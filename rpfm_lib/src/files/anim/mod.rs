@@ -66,8 +66,7 @@ use crate::error::Result;
 use crate::files::{DecodeableExtraData, Decodeable, EncodeableExtraData, Encodeable};
 use crate::utils::check_size_mismatch;
 
-/// Extension for animation files.
-pub const EXTENSION: &str = ".anim";
+pub use crate::files::detection::anim::EXTENSION;
 
 //mod versions;
 

@@ -36,8 +36,7 @@ use crate::error::{Result, RLibError};
 use crate::files::{DecodeableExtraData, Decodeable, EncodeableExtraData, Encodeable};
 use crate::utils::check_size_mismatch;
 
-/// File extension of trade routes files.
-pub const EXTENSION: &str = ".ptd";
+pub use crate::files::detection::trade_routes::EXTENSION;
 
 /// Signature of trade routes files.
 pub const SIGNATURE: &[u8; 8] = b"\x89PTD\r\n\x1a\n";

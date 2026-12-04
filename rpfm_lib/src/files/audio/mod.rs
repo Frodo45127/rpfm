@@ -56,8 +56,7 @@ use crate::binary::{ReadBytes, WriteBytes};
 use crate::error::Result;
 use crate::files::{DecodeableExtraData, Decodeable, EncodeableExtraData, Encodeable};
 
-/// Extension used by audio files.
-pub const EXTENSIONS: [&str; 3] = [".mp3", ".wem", ".wav"];
+pub use crate::files::detection::audio::EXTENSIONS;
 
 //---------------------------------------------------------------------------//
 //                              Enum & Structs

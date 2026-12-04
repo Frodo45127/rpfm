@@ -85,11 +85,7 @@ use crate::binary::{ReadBytes, WriteBytes};
 use crate::error::Result;
 use crate::files::*;
 
-/// File extension for AnimPack files.
-///
-/// AnimPacks use the `.animpack` extension to distinguish them from other
-/// container formats like PackFiles (`.pack`).
-pub const EXTENSION: &str = ".animpack";
+pub use crate::files::detection::animpack::EXTENSION;
 
 #[cfg(test)] mod animpack_test;
 

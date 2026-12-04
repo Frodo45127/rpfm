@@ -95,17 +95,7 @@ use crate::games::supported_games::{KEY_PHARAOH, KEY_PHARAOH_DYNASTIES, KEY_THRE
 use crate::schema::*;
 use crate::utils::check_size_mismatch;
 
-/// Base directory path for animation files.
-pub const BASE_PATH: &str = "animations/";
-
-/// Middle path component for battle animations.
-pub const MID_PATH: &str = "/battle/";
-
-/// Modern file extension for animation fragment files.
-pub const EXTENSION_NEW: &str = ".bin";
-
-/// Legacy file extension for animation fragment files.
-pub const EXTENSION_OLD: &str = ".frg";
+pub use crate::files::detection::anim_fragment_battle::{BASE_PATH, MID_PATH, EXTENSION_NEW, EXTENSION_OLD};
 
 mod versions;
 

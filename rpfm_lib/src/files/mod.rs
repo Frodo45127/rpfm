@@ -171,68 +171,69 @@ use crate::{REGEX_CEO_DB, REGEX_DB, REGEX_PORTRAIT_SETTINGS};
 use crate::schema::{Schema, Definition};
 use crate::utils::*;
 
-use self::anim::Anim;
-use self::anim_fragment_battle::AnimFragmentBattle;
-use self::animpack::AnimPack;
-use self::anims_table::AnimsTable;
-use self::atlas::Atlas;
-use self::audio::Audio;
+#[cfg(feature = "format_anim")] use self::anim::Anim;
+#[cfg(feature = "format_anim_fragment_battle")] use self::anim_fragment_battle::AnimFragmentBattle;
+#[cfg(feature = "format_animpack")] use self::animpack::AnimPack;
+#[cfg(feature = "format_anims_table")] use self::anims_table::AnimsTable;
+#[cfg(feature = "format_atlas")] use self::atlas::Atlas;
+#[cfg(feature = "format_audio")] use self::audio::Audio;
 use self::bmd::Bmd;
 use self::bmd_vegetation::BmdVegetation;
-use self::dat::Dat;
+#[cfg(feature = "format_dat")] use self::dat::Dat;
 use self::db::DB;
 use self::esf::ESF;
-use self::font::Font;
-use self::group_formations::GroupFormations;
-use self::hlsl_compiled::HlslCompiled;
-use self::image::Image;
+#[cfg(feature = "format_font")] use self::font::Font;
+#[cfg(feature = "format_group_formations")] use self::group_formations::GroupFormations;
+#[cfg(feature = "format_hlsl_compiled")] use self::hlsl_compiled::HlslCompiled;
+#[cfg(feature = "format_image")] use self::image::Image;
 use self::loc::Loc;
-use self::matched_combat::MatchedCombat;
+#[cfg(feature = "format_matched_combat")] use self::matched_combat::MatchedCombat;
 use self::pack::{Pack, RESERVED_NAME_SETTINGS, RESERVED_NAME_NOTES, RESERVED_NAME_DEPENDENCIES_MANAGER, RESERVED_NAME_DEPENDENCIES_MANAGER_V2};
-use self::portrait_settings::PortraitSettings;
+#[cfg(feature = "format_portrait_settings")] use self::portrait_settings::PortraitSettings;
 use self::rigidmodel::RigidModel;
-use self::sound_bank::SoundBank;
+#[cfg(feature = "format_sound_bank")] use self::sound_bank::SoundBank;
 use self::text::Text;
-use self::trade_routes::TradeRoutes;
-use self::uic::UIC;
-use self::unit_variant::UnitVariant;
+#[cfg(feature = "format_trade_routes")] use self::trade_routes::TradeRoutes;
+#[cfg(feature = "format_uic")] use self::uic::UIC;
+#[cfg(feature = "format_unit_variant")] use self::unit_variant::UnitVariant;
 use self::unknown::Unknown;
 use self::video::Video;
 
-pub mod anim;
-pub mod anim_fragment_battle;
-pub mod animpack;
-pub mod anims_table;
+#[cfg(feature = "format_anim")] pub mod anim;
+#[cfg(feature = "format_anim_fragment_battle")] pub mod anim_fragment_battle;
+#[cfg(feature = "format_animpack")] pub mod animpack;
+#[cfg(feature = "format_anims_table")] pub mod anims_table;
 pub mod asset_variation_db;
-pub mod atlas;
-pub mod audio;
+#[cfg(feature = "format_atlas")] pub mod atlas;
+#[cfg(feature = "format_audio")] pub mod audio;
 #[allow(dead_code)]pub mod bmd;
 #[allow(dead_code)]pub mod bmd_vegetation;
 pub mod cs2_collision;
 pub mod cs2_parsed;
-pub mod dat;
+#[cfg(feature = "format_dat")] pub mod dat;
 pub mod db;
+mod detection;
 #[allow(dead_code)]pub mod esf;
 pub mod fastbin_lists;
-pub mod font;
+#[cfg(feature = "format_font")] pub mod font;
 pub mod fxc;
-pub mod group_formations;
-pub mod hlsl_compiled;
-pub mod image;
+#[cfg(feature = "format_group_formations")] pub mod group_formations;
+#[cfg(feature = "format_hlsl_compiled")] pub mod hlsl_compiled;
+#[cfg(feature = "format_image")] pub mod image;
 pub mod loc;
-pub mod matched_combat;
+#[cfg(feature = "format_matched_combat")] pub mod matched_combat;
 pub mod pack;
-pub mod portrait_settings;
+#[cfg(feature = "format_portrait_settings")] pub mod portrait_settings;
 pub mod rigidmodel;
-#[allow(dead_code)]pub mod sound_bank;
-pub mod sound_bank_database;
-pub mod sound_events;
+#[cfg(feature = "format_sound_bank")] #[allow(dead_code)]pub mod sound_bank;
+#[cfg(feature = "format_sound_bank_database")] pub mod sound_bank_database;
+#[cfg(feature = "format_sound_events")] pub mod sound_events;
 pub mod table;
 pub mod text;
 pub mod tile_database;
-pub mod trade_routes;
-pub mod uic;
-pub mod unit_variant;
+#[cfg(feature = "format_trade_routes")] pub mod trade_routes;
+#[cfg(feature = "format_uic")] pub mod uic;
+#[cfg(feature = "format_unit_variant")] pub mod unit_variant;
 pub mod unknown;
 pub mod video;
 
@@ -393,31 +394,31 @@ struct OnDisk {
 /// This enum allow us to store any kind of decoded file type on a common place.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum RFileDecoded {
-    Anim(Anim),
-    AnimFragmentBattle(AnimFragmentBattle),
-    AnimPack(AnimPack),
-    AnimsTable(AnimsTable),
-    Atlas(Atlas),
-    Audio(Audio),
+    #[cfg(feature = "format_anim")] Anim(Anim),
+    #[cfg(feature = "format_anim_fragment_battle")] AnimFragmentBattle(AnimFragmentBattle),
+    #[cfg(feature = "format_animpack")] AnimPack(AnimPack),
+    #[cfg(feature = "format_anims_table")] AnimsTable(AnimsTable),
+    #[cfg(feature = "format_atlas")] Atlas(Atlas),
+    #[cfg(feature = "format_audio")] Audio(Audio),
     BMD(Box<Bmd>),
     BMDVegetation(BmdVegetation),
-    Dat(Dat),
+    #[cfg(feature = "format_dat")] Dat(Dat),
     DB(DB),
     ESF(ESF),
-    Font(Font),
-    GroupFormations(GroupFormations),
-    HlslCompiled(HlslCompiled),
-    Image(Image),
+    #[cfg(feature = "format_font")] Font(Font),
+    #[cfg(feature = "format_group_formations")] GroupFormations(GroupFormations),
+    #[cfg(feature = "format_hlsl_compiled")] HlslCompiled(HlslCompiled),
+    #[cfg(feature = "format_image")] Image(Image),
     Loc(Loc),
-    MatchedCombat(MatchedCombat),
+    #[cfg(feature = "format_matched_combat")] MatchedCombat(MatchedCombat),
     Pack(Pack),
-    PortraitSettings(PortraitSettings),
+    #[cfg(feature = "format_portrait_settings")] PortraitSettings(PortraitSettings),
     RigidModel(RigidModel),
-    SoundBank(SoundBank),
+    #[cfg(feature = "format_sound_bank")] SoundBank(SoundBank),
     Text(Text),
-    TradeRoutes(TradeRoutes),
-    UIC(UIC),
-    UnitVariant(UnitVariant),
+    #[cfg(feature = "format_trade_routes")] TradeRoutes(TradeRoutes),
+    #[cfg(feature = "format_uic")] UIC(UIC),
+    #[cfg(feature = "format_unit_variant")] UnitVariant(UnitVariant),
     Unknown(Unknown),
     Video(Video),
     VMD(Text),
@@ -2148,39 +2149,12 @@ impl RFile {
 
     /// This function allows to replace the inner decoded data of a RFile with another. It'll fail if the decoded data is not valid for the file's type.
     pub fn set_decoded(&mut self, decoded: RFileDecoded) -> Result<()> {
-        match (self.file_type(), &decoded) {
-            (FileType::Anim, &RFileDecoded::Anim(_)) |
-            (FileType::AnimFragmentBattle, &RFileDecoded::AnimFragmentBattle(_)) |
-            (FileType::AnimPack, &RFileDecoded::AnimPack(_)) |
-            (FileType::AnimsTable, &RFileDecoded::AnimsTable(_)) |
-            (FileType::Atlas, &RFileDecoded::Atlas(_)) |
-            (FileType::Audio, &RFileDecoded::Audio(_)) |
-            (FileType::BMD, &RFileDecoded::BMD(_)) |
-            (FileType::BMDVegetation, &RFileDecoded::BMDVegetation(_)) |
-            (FileType::Dat, &RFileDecoded::Dat(_)) |
-            (FileType::DB, &RFileDecoded::DB(_)) |
-            (FileType::ESF, &RFileDecoded::ESF(_)) |
-            (FileType::Font, &RFileDecoded::Font(_)) |
-            (FileType::GroupFormations, &RFileDecoded::GroupFormations(_)) |
-            (FileType::HlslCompiled, &RFileDecoded::HlslCompiled(_)) |
-            (FileType::Image, &RFileDecoded::Image(_)) |
-            (FileType::Loc, &RFileDecoded::Loc(_)) |
-            (FileType::MatchedCombat, &RFileDecoded::MatchedCombat(_)) |
-            (FileType::Pack, &RFileDecoded::Pack(_)) |
-            (FileType::PortraitSettings, &RFileDecoded::PortraitSettings(_)) |
-            (FileType::RigidModel, &RFileDecoded::RigidModel(_)) |
-            (FileType::SoundBank, &RFileDecoded::SoundBank(_)) |
-            (FileType::Text, &RFileDecoded::Text(_)) |
-            (FileType::TradeRoutes, &RFileDecoded::TradeRoutes(_)) |
-            (FileType::UIC, &RFileDecoded::UIC(_)) |
-            (FileType::UnitVariant, &RFileDecoded::UnitVariant(_)) |
-            (FileType::Video, &RFileDecoded::Video(_)) |
-            (FileType::VMD, &RFileDecoded::VMD(_)) |
-            (FileType::WSModel, &RFileDecoded::WSModel(_)) |
-            (FileType::Unknown, &RFileDecoded::Unknown(_)) => self.data = RFileInnerData::Decoded(Box::new(decoded)),
-            _ => return Err(RLibError::DecodedDataDoesNotMatchFileType(self.file_type(), From::from(&decoded)))
+        let decoded_type = FileType::from(&decoded);
+        if self.file_type() != decoded_type {
+            return Err(RLibError::DecodedDataDoesNotMatchFileType(self.file_type(), decoded_type));
         }
 
+        self.data = RFileInnerData::Decoded(Box::new(decoded));
         Ok(())
     }
 
@@ -2221,52 +2195,7 @@ impl RFile {
                 extra_data.file_name = self.file_name();
                 extra_data.data_size = data.len() as u64;
 
-                // Some types require extra data specific for them to be added to the extra data before decoding.
-                let mut data = Cursor::new(data);
-                match self.file_type {
-                    FileType::Anim => RFileDecoded::Anim(Anim::decode(&mut data, &Some(extra_data))?),
-                    FileType::AnimFragmentBattle => RFileDecoded::AnimFragmentBattle(AnimFragmentBattle::decode(&mut data, &Some(extra_data))?),
-                    FileType::AnimPack => RFileDecoded::AnimPack(AnimPack::decode(&mut data, &Some(extra_data))?),
-                    FileType::AnimsTable => RFileDecoded::AnimsTable(AnimsTable::decode(&mut data, &Some(extra_data))?),
-                    FileType::Atlas => RFileDecoded::Atlas(Atlas::decode(&mut data, &Some(extra_data))?),
-                    FileType::Audio => RFileDecoded::Audio(Audio::decode(&mut data, &Some(extra_data))?),
-                    FileType::BMD => RFileDecoded::BMD(Box::new(Bmd::decode(&mut data, &Some(extra_data))?)),
-                    FileType::BMDVegetation => RFileDecoded::BMDVegetation(BmdVegetation::decode(&mut data, &Some(extra_data))?),
-                    FileType::Dat => RFileDecoded::Dat(Dat::decode(&mut data, &Some(extra_data))?),
-                    FileType::DB => {
-
-                        if extra_data.table_name.is_none() {
-                            extra_data.table_name = self.db_table_name_from_path();
-                        }
-                        RFileDecoded::DB(DB::decode(&mut data, &Some(extra_data))?)
-                    },
-                    FileType::ESF => RFileDecoded::ESF(ESF::decode(&mut data, &Some(extra_data))?),
-                    FileType::Font => RFileDecoded::Font(Font::decode(&mut data, &Some(extra_data))?),
-                    FileType::GroupFormations => RFileDecoded::GroupFormations(GroupFormations::decode(&mut data, &Some(extra_data))?),
-                    FileType::HlslCompiled => RFileDecoded::HlslCompiled(HlslCompiled::decode(&mut data, &Some(extra_data))?),
-                    FileType::Image => {
-
-                        if self.path.ends_with(".dds") {
-                            extra_data.is_dds = true;
-                        }
-
-                        RFileDecoded::Image(Image::decode(&mut data, &Some(extra_data))?)
-                    },
-                    FileType::Loc => RFileDecoded::Loc(Loc::decode(&mut data, &Some(extra_data))?),
-                    FileType::MatchedCombat => RFileDecoded::MatchedCombat(MatchedCombat::decode(&mut data, &Some(extra_data))?),
-                    FileType::Pack => RFileDecoded::Pack(Pack::decode(&mut data, &Some(extra_data))?),
-                    FileType::PortraitSettings => RFileDecoded::PortraitSettings(PortraitSettings::decode(&mut data, &Some(extra_data))?),
-                    FileType::RigidModel => RFileDecoded::RigidModel(RigidModel::decode(&mut data, &Some(extra_data))?),
-                    FileType::SoundBank => RFileDecoded::SoundBank(SoundBank::decode(&mut data, &Some(extra_data))?),
-                    FileType::Text => RFileDecoded::Text(Text::decode(&mut data, &Some(extra_data))?),
-                    FileType::TradeRoutes => RFileDecoded::TradeRoutes(TradeRoutes::decode(&mut data, &Some(extra_data))?),
-                    FileType::UIC => RFileDecoded::UIC(UIC::decode(&mut data, &Some(extra_data))?),
-                    FileType::UnitVariant => RFileDecoded::UnitVariant(UnitVariant::decode(&mut data, &Some(extra_data))?),
-                    FileType::Unknown => RFileDecoded::Unknown(Unknown::decode(&mut data, &Some(extra_data))?),
-                    FileType::Video => RFileDecoded::Video(Video::decode(&mut data, &Some(extra_data))?),
-                    FileType::VMD => RFileDecoded::VMD(Text::decode(&mut data, &Some(extra_data))?),
-                    FileType::WSModel => RFileDecoded::WSModel(Text::decode(&mut data, &Some(extra_data))?),
-                }
+                self.decode_data(&mut Cursor::new(data), extra_data)?
             },
 
             // If the data is not yet in memory, it depends:
@@ -2285,51 +2214,7 @@ impl RFile {
                 extra_data.data_size = raw_data.len() as u64;
 
                 // These are the easy types: just load the data to memory, and decode.
-                let mut data = Cursor::new(raw_data);
-                match self.file_type {
-                    FileType::Anim => RFileDecoded::Anim(Anim::decode(&mut data, &Some(extra_data))?),
-                    FileType::AnimFragmentBattle => RFileDecoded::AnimFragmentBattle(AnimFragmentBattle::decode(&mut data, &Some(extra_data))?),
-                    FileType::AnimsTable => RFileDecoded::AnimsTable(AnimsTable::decode(&mut data, &Some(extra_data))?),
-                    FileType::AnimPack => RFileDecoded::AnimPack(AnimPack::decode(&mut data, &Some(extra_data))?),
-                    FileType::Atlas => RFileDecoded::Atlas(Atlas::decode(&mut data, &Some(extra_data))?),
-                    FileType::Audio => RFileDecoded::Audio(Audio::decode(&mut data, &Some(extra_data))?),
-                    FileType::BMD => RFileDecoded::BMD(Box::new(Bmd::decode(&mut data, &Some(extra_data))?)),
-                    FileType::BMDVegetation => RFileDecoded::BMDVegetation(BmdVegetation::decode(&mut data, &Some(extra_data))?),
-                    FileType::Dat => RFileDecoded::Dat(Dat::decode(&mut data, &Some(extra_data))?),
-                    FileType::DB => {
-
-                        if extra_data.table_name.is_none() {
-                            extra_data.table_name = self.db_table_name_from_path();
-                        }
-                        RFileDecoded::DB(DB::decode(&mut data, &Some(extra_data))?)
-                    },
-                    FileType::ESF => RFileDecoded::ESF(ESF::decode(&mut data, &Some(extra_data))?),
-                    FileType::Font => RFileDecoded::Font(Font::decode(&mut data, &Some(extra_data))?),
-                    FileType::GroupFormations => RFileDecoded::GroupFormations(GroupFormations::decode(&mut data, &Some(extra_data))?),
-                    FileType::HlslCompiled => RFileDecoded::HlslCompiled(HlslCompiled::decode(&mut data, &Some(extra_data))?),
-                    FileType::Image => {
-
-                        if self.path.ends_with(".dds") {
-                            extra_data.is_dds = true;
-                        }
-
-                        RFileDecoded::Image(Image::decode(&mut data, &Some(extra_data))?)
-                    },
-                    FileType::Loc => RFileDecoded::Loc(Loc::decode(&mut data, &Some(extra_data))?),
-                    FileType::MatchedCombat => RFileDecoded::MatchedCombat(MatchedCombat::decode(&mut data, &Some(extra_data))?),
-                    FileType::Pack => RFileDecoded::Pack(Pack::decode(&mut data, &Some(extra_data))?),
-                    FileType::PortraitSettings => RFileDecoded::PortraitSettings(PortraitSettings::decode(&mut data, &Some(extra_data))?),
-                    FileType::RigidModel => RFileDecoded::RigidModel(RigidModel::decode(&mut data, &Some(extra_data))?),
-                    FileType::SoundBank => RFileDecoded::SoundBank(SoundBank::decode(&mut data, &Some(extra_data))?),
-                    FileType::Text => RFileDecoded::Text(Text::decode(&mut data, &Some(extra_data))?),
-                    FileType::TradeRoutes => RFileDecoded::TradeRoutes(TradeRoutes::decode(&mut data, &Some(extra_data))?),
-                    FileType::UIC => RFileDecoded::UIC(UIC::decode(&mut data, &Some(extra_data))?),
-                    FileType::UnitVariant => RFileDecoded::UnitVariant(UnitVariant::decode(&mut data, &Some(extra_data))?),
-                    FileType::Unknown => RFileDecoded::Unknown(Unknown::decode(&mut data, &Some(extra_data))?),
-                    FileType::Video => RFileDecoded::Video(Video::decode(&mut data, &Some(extra_data))?),
-                    FileType::VMD => RFileDecoded::VMD(Text::decode(&mut data, &Some(extra_data))?),
-                    FileType::WSModel => RFileDecoded::WSModel(Text::decode(&mut data, &Some(extra_data))?),
-                }
+                self.decode_data(&mut Cursor::new(raw_data), extra_data)?
             },
         };
 
@@ -2346,6 +2231,73 @@ impl RFile {
         } else {
             Ok(None)
         }
+    }
+
+    /// This function decodes the provided data as the RFile's [`FileType`].
+    ///
+    /// Types whose format is disabled through cargo features are decoded as [`Unknown`], keeping their data intact.
+    ///
+    /// # Arguments
+    ///
+    /// * `data` - Reader with the RFile's raw data.
+    /// * `extra_data` - Extra data needed to decode the RFile, with the file-specific fields already set.
+    ///
+    /// # Returns
+    ///
+    /// The decoded data of the RFile.
+    fn decode_data<'a, R: ReadBytes>(&'a self, data: &mut R, mut extra_data: DecodeableExtraData<'a>) -> Result<RFileDecoded> {
+
+        // Some types require extra data specific for them to be added to the extra data before decoding.
+        let decoded = match self.file_type {
+            #[cfg(feature = "format_anim")] FileType::Anim => RFileDecoded::Anim(Anim::decode(data, &Some(extra_data))?),
+            #[cfg(feature = "format_anim_fragment_battle")] FileType::AnimFragmentBattle => RFileDecoded::AnimFragmentBattle(AnimFragmentBattle::decode(data, &Some(extra_data))?),
+            #[cfg(feature = "format_animpack")] FileType::AnimPack => RFileDecoded::AnimPack(AnimPack::decode(data, &Some(extra_data))?),
+            #[cfg(feature = "format_anims_table")] FileType::AnimsTable => RFileDecoded::AnimsTable(AnimsTable::decode(data, &Some(extra_data))?),
+            #[cfg(feature = "format_atlas")] FileType::Atlas => RFileDecoded::Atlas(Atlas::decode(data, &Some(extra_data))?),
+            #[cfg(feature = "format_audio")] FileType::Audio => RFileDecoded::Audio(Audio::decode(data, &Some(extra_data))?),
+            FileType::BMD => RFileDecoded::BMD(Box::new(Bmd::decode(data, &Some(extra_data))?)),
+            FileType::BMDVegetation => RFileDecoded::BMDVegetation(BmdVegetation::decode(data, &Some(extra_data))?),
+            #[cfg(feature = "format_dat")] FileType::Dat => RFileDecoded::Dat(Dat::decode(data, &Some(extra_data))?),
+            FileType::DB => {
+
+                if extra_data.table_name.is_none() {
+                    extra_data.table_name = self.db_table_name_from_path();
+                }
+                RFileDecoded::DB(DB::decode(data, &Some(extra_data))?)
+            },
+            FileType::ESF => RFileDecoded::ESF(ESF::decode(data, &Some(extra_data))?),
+            #[cfg(feature = "format_font")] FileType::Font => RFileDecoded::Font(Font::decode(data, &Some(extra_data))?),
+            #[cfg(feature = "format_group_formations")] FileType::GroupFormations => RFileDecoded::GroupFormations(GroupFormations::decode(data, &Some(extra_data))?),
+            #[cfg(feature = "format_hlsl_compiled")] FileType::HlslCompiled => RFileDecoded::HlslCompiled(HlslCompiled::decode(data, &Some(extra_data))?),
+            #[cfg(feature = "format_image")] FileType::Image => {
+
+                if self.path.ends_with(".dds") {
+                    extra_data.is_dds = true;
+                }
+
+                RFileDecoded::Image(Image::decode(data, &Some(extra_data))?)
+            },
+            FileType::Loc => RFileDecoded::Loc(Loc::decode(data, &Some(extra_data))?),
+            #[cfg(feature = "format_matched_combat")] FileType::MatchedCombat => RFileDecoded::MatchedCombat(MatchedCombat::decode(data, &Some(extra_data))?),
+            FileType::Pack => RFileDecoded::Pack(Pack::decode(data, &Some(extra_data))?),
+            #[cfg(feature = "format_portrait_settings")] FileType::PortraitSettings => RFileDecoded::PortraitSettings(PortraitSettings::decode(data, &Some(extra_data))?),
+            FileType::RigidModel => RFileDecoded::RigidModel(RigidModel::decode(data, &Some(extra_data))?),
+            #[cfg(feature = "format_sound_bank")] FileType::SoundBank => RFileDecoded::SoundBank(SoundBank::decode(data, &Some(extra_data))?),
+            FileType::Text => RFileDecoded::Text(Text::decode(data, &Some(extra_data))?),
+            #[cfg(feature = "format_trade_routes")] FileType::TradeRoutes => RFileDecoded::TradeRoutes(TradeRoutes::decode(data, &Some(extra_data))?),
+            #[cfg(feature = "format_uic")] FileType::UIC => RFileDecoded::UIC(UIC::decode(data, &Some(extra_data))?),
+            #[cfg(feature = "format_unit_variant")] FileType::UnitVariant => RFileDecoded::UnitVariant(UnitVariant::decode(data, &Some(extra_data))?),
+            FileType::Unknown => RFileDecoded::Unknown(Unknown::decode(data, &Some(extra_data))?),
+            FileType::Video => RFileDecoded::Video(Video::decode(data, &Some(extra_data))?),
+            FileType::VMD => RFileDecoded::VMD(Text::decode(data, &Some(extra_data))?),
+            FileType::WSModel => RFileDecoded::WSModel(Text::decode(data, &Some(extra_data))?),
+
+            // Types whose format feature is disabled. Unreachable when all formats are enabled.
+            #[allow(unreachable_patterns)]
+            _ => RFileDecoded::Unknown(Unknown::decode(data, &Some(extra_data))?),
+        };
+
+        Ok(decoded)
     }
 
     /// This function encodes an RFile to binary, optionally caching and returning the data.
@@ -2365,31 +2317,31 @@ impl RFile {
                 previously_decoded = true;
                 let mut buffer = vec![];
                 match &mut **data {
-                    RFileDecoded::Anim(data) => data.encode(&mut buffer, extra_data)?,
-                    RFileDecoded::AnimFragmentBattle(data) => data.encode(&mut buffer, extra_data)?,
-                    RFileDecoded::AnimPack(data) => data.encode(&mut buffer, extra_data)?,
-                    RFileDecoded::AnimsTable(data) => data.encode(&mut buffer, extra_data)?,
-                    RFileDecoded::Atlas(data) => data.encode(&mut buffer, extra_data)?,
-                    RFileDecoded::Audio(data) => data.encode(&mut buffer, extra_data)?,
+                    #[cfg(feature = "format_anim")] RFileDecoded::Anim(data) => data.encode(&mut buffer, extra_data)?,
+                    #[cfg(feature = "format_anim_fragment_battle")] RFileDecoded::AnimFragmentBattle(data) => data.encode(&mut buffer, extra_data)?,
+                    #[cfg(feature = "format_animpack")] RFileDecoded::AnimPack(data) => data.encode(&mut buffer, extra_data)?,
+                    #[cfg(feature = "format_anims_table")] RFileDecoded::AnimsTable(data) => data.encode(&mut buffer, extra_data)?,
+                    #[cfg(feature = "format_atlas")] RFileDecoded::Atlas(data) => data.encode(&mut buffer, extra_data)?,
+                    #[cfg(feature = "format_audio")] RFileDecoded::Audio(data) => data.encode(&mut buffer, extra_data)?,
                     RFileDecoded::BMD(data) => data.encode(&mut buffer, extra_data)?,
                     RFileDecoded::BMDVegetation(data) => data.encode(&mut buffer, extra_data)?,
-                    RFileDecoded::Dat(data) => data.encode(&mut buffer, extra_data)?,
+                    #[cfg(feature = "format_dat")] RFileDecoded::Dat(data) => data.encode(&mut buffer, extra_data)?,
                     RFileDecoded::DB(data) => data.encode(&mut buffer, extra_data)?,
                     RFileDecoded::ESF(data) => data.encode(&mut buffer, extra_data)?,
-                    RFileDecoded::Font(data) => data.encode(&mut buffer, extra_data)?,
-                    RFileDecoded::GroupFormations(data) => data.encode(&mut buffer, extra_data)?,
-                    RFileDecoded::HlslCompiled(data) => data.encode(&mut buffer, extra_data)?,
-                    RFileDecoded::Image(data) => data.encode(&mut buffer, extra_data)?,
+                    #[cfg(feature = "format_font")] RFileDecoded::Font(data) => data.encode(&mut buffer, extra_data)?,
+                    #[cfg(feature = "format_group_formations")] RFileDecoded::GroupFormations(data) => data.encode(&mut buffer, extra_data)?,
+                    #[cfg(feature = "format_hlsl_compiled")] RFileDecoded::HlslCompiled(data) => data.encode(&mut buffer, extra_data)?,
+                    #[cfg(feature = "format_image")] RFileDecoded::Image(data) => data.encode(&mut buffer, extra_data)?,
                     RFileDecoded::Loc(data) => data.encode(&mut buffer, extra_data)?,
-                    RFileDecoded::MatchedCombat(data) => data.encode(&mut buffer, extra_data)?,
+                    #[cfg(feature = "format_matched_combat")] RFileDecoded::MatchedCombat(data) => data.encode(&mut buffer, extra_data)?,
                     RFileDecoded::Pack(data) => data.encode(&mut buffer, extra_data)?,
-                    RFileDecoded::PortraitSettings(data) => data.encode(&mut buffer, extra_data)?,
+                    #[cfg(feature = "format_portrait_settings")] RFileDecoded::PortraitSettings(data) => data.encode(&mut buffer, extra_data)?,
                     RFileDecoded::RigidModel(data) => data.encode(&mut buffer, extra_data)?,
-                    RFileDecoded::SoundBank(data) => data.encode(&mut buffer, extra_data)?,
+                    #[cfg(feature = "format_sound_bank")] RFileDecoded::SoundBank(data) => data.encode(&mut buffer, extra_data)?,
                     RFileDecoded::Text(data) => data.encode(&mut buffer, extra_data)?,
-                    RFileDecoded::TradeRoutes(data) => data.encode(&mut buffer, extra_data)?,
-                    RFileDecoded::UIC(data) => data.encode(&mut buffer, extra_data)?,
-                    RFileDecoded::UnitVariant(data) => data.encode(&mut buffer, extra_data)?,
+                    #[cfg(feature = "format_trade_routes")] RFileDecoded::TradeRoutes(data) => data.encode(&mut buffer, extra_data)?,
+                    #[cfg(feature = "format_uic")] RFileDecoded::UIC(data) => data.encode(&mut buffer, extra_data)?,
+                    #[cfg(feature = "format_unit_variant")] RFileDecoded::UnitVariant(data) => data.encode(&mut buffer, extra_data)?,
                     RFileDecoded::Unknown(data) => data.encode(&mut buffer, extra_data)?,
                     RFileDecoded::Video(data) => data.encode(&mut buffer, extra_data)?,
                     RFileDecoded::VMD(data) => data.encode(&mut buffer, extra_data)?,
@@ -2583,11 +2535,11 @@ impl RFile {
             self.file_type = FileType::RigidModel
         }
 
-        else if path.ends_with(animpack::EXTENSION) {
+        else if path.ends_with(detection::animpack::EXTENSION) {
             self.file_type = FileType::AnimPack
         }
 
-        else if path.ends_with(anim::EXTENSION) {
+        else if path.ends_with(detection::anim::EXTENSION) {
             self.file_type = FileType::Anim
         }
 
@@ -2595,15 +2547,15 @@ impl RFile {
             self.file_type = FileType::Video;
         }
 
-        else if path.ends_with(dat::EXTENSION) {
+        else if path.ends_with(detection::dat::EXTENSION) {
             self.file_type = FileType::Dat;
         }
 
-        else if path.ends_with(font::EXTENSION) {
+        else if path.ends_with(detection::font::EXTENSION) {
             self.file_type = FileType::Font;
         }
 
-        else if audio::EXTENSIONS.iter().any(|x| path.ends_with(x)) {
+        else if detection::audio::EXTENSIONS.iter().any(|x| path.ends_with(x)) {
             self.file_type = FileType::Audio;
         }
 
@@ -2616,15 +2568,15 @@ impl RFile {
             self.file_type = FileType::BMDVegetation;
         }
 
-        else if path.ends_with(sound_bank::EXTENSION) {
+        else if path.ends_with(detection::sound_bank::EXTENSION) {
             self.file_type = FileType::SoundBank;
         }
 
-        else if image::EXTENSIONS.iter().any(|x| path.ends_with(x)) {
+        else if detection::image::EXTENSIONS.iter().any(|x| path.ends_with(x)) {
             self.file_type = FileType::Image;
         }
 
-        else if cfg!(feature = "support_uic") && path.starts_with(uic::BASE_PATH) && uic::EXTENSIONS.iter().any(|x| path.ends_with(x) || !path.contains('.')) {
+        else if cfg!(feature = "support_uic") && path.starts_with(detection::uic::BASE_PATH) && detection::uic::EXTENSIONS.iter().any(|x| path.ends_with(x) || !path.contains('.')) {
             self.file_type = FileType::UIC;
         }
 
@@ -2640,11 +2592,11 @@ impl RFile {
             self.file_type = FileType::Text;
         }
 
-        else if path.ends_with(unit_variant::EXTENSION) {
+        else if path.ends_with(detection::unit_variant::EXTENSION) {
             self.file_type = FileType::UnitVariant
         }
 
-        else if path == group_formations::PATH {
+        else if path == detection::group_formations::PATH {
             self.file_type = FileType::GroupFormations;
         }
 
@@ -2653,15 +2605,15 @@ impl RFile {
         }
 
         // If that failed, try types that need to be in a specific path.
-        else if matched_combat::BASE_PATHS.iter().any(|x| path.starts_with(*x)) && path.ends_with(matched_combat::EXTENSION) {
+        else if detection::matched_combat::BASE_PATHS.iter().any(|x| path.starts_with(*x)) && path.ends_with(detection::matched_combat::EXTENSION) {
             self.file_type = FileType::MatchedCombat;
         }
 
-        else if path.starts_with(anims_table::BASE_PATH) && path.ends_with(anims_table::EXTENSION) {
+        else if path.starts_with(detection::anims_table::BASE_PATH) && path.ends_with(detection::anims_table::EXTENSION) {
             self.file_type = FileType::AnimsTable;
         }
 
-        else if path.ends_with(anim_fragment_battle::EXTENSION_OLD) || (path.starts_with(anim_fragment_battle::BASE_PATH) && path.contains(anim_fragment_battle::MID_PATH) && path.ends_with(anim_fragment_battle::EXTENSION_NEW)) {
+        else if path.ends_with(detection::anim_fragment_battle::EXTENSION_OLD) || (path.starts_with(detection::anim_fragment_battle::BASE_PATH) && path.contains(detection::anim_fragment_battle::MID_PATH) && path.ends_with(detection::anim_fragment_battle::EXTENSION_NEW)) {
             self.file_type = FileType::AnimFragmentBattle;
         }
 
@@ -2671,19 +2623,19 @@ impl RFile {
             self.file_type = FileType::DB;
         }
 
-        else if path.ends_with(portrait_settings::EXTENSION) && REGEX_PORTRAIT_SETTINGS.is_match(&path) {
+        else if path.ends_with(detection::portrait_settings::EXTENSION) && REGEX_PORTRAIT_SETTINGS.is_match(&path) {
             self.file_type = FileType::PortraitSettings;
         }
 
-        else if path.ends_with(atlas::EXTENSION) {
+        else if path.ends_with(detection::atlas::EXTENSION) {
             self.file_type = FileType::Atlas;
         }
 
-        else if path.ends_with(hlsl_compiled::EXTENSION) {
+        else if path.ends_with(detection::hlsl_compiled::EXTENSION) {
             self.file_type = FileType::HlslCompiled;
         }
 
-        else if path.ends_with(trade_routes::EXTENSION) {
+        else if path.ends_with(detection::trade_routes::EXTENSION) {
             self.file_type = FileType::TradeRoutes;
         }
 
@@ -3236,31 +3188,31 @@ impl From<FileType> for String {
 impl From<&RFileDecoded> for FileType {
     fn from(file: &RFileDecoded) -> Self {
         match file {
-            RFileDecoded::Anim(_) => Self::Anim,
-            RFileDecoded::AnimFragmentBattle(_) => Self::AnimFragmentBattle,
-            RFileDecoded::AnimPack(_) => Self::AnimPack,
-            RFileDecoded::AnimsTable(_) => Self::AnimsTable,
-            RFileDecoded::Atlas(_) => Self::Atlas,
-            RFileDecoded::Audio(_) => Self::Audio,
+            #[cfg(feature = "format_anim")] RFileDecoded::Anim(_) => Self::Anim,
+            #[cfg(feature = "format_anim_fragment_battle")] RFileDecoded::AnimFragmentBattle(_) => Self::AnimFragmentBattle,
+            #[cfg(feature = "format_animpack")] RFileDecoded::AnimPack(_) => Self::AnimPack,
+            #[cfg(feature = "format_anims_table")] RFileDecoded::AnimsTable(_) => Self::AnimsTable,
+            #[cfg(feature = "format_atlas")] RFileDecoded::Atlas(_) => Self::Atlas,
+            #[cfg(feature = "format_audio")] RFileDecoded::Audio(_) => Self::Audio,
             RFileDecoded::BMD(_) => Self::BMD,
             RFileDecoded::BMDVegetation(_) => Self::BMDVegetation,
-            RFileDecoded::Dat(_) => Self::Dat,
+            #[cfg(feature = "format_dat")] RFileDecoded::Dat(_) => Self::Dat,
             RFileDecoded::DB(_) => Self::DB,
             RFileDecoded::ESF(_) => Self::ESF,
-            RFileDecoded::Font(_) => Self::Font,
-            RFileDecoded::HlslCompiled(_) => Self::HlslCompiled,
-            RFileDecoded::GroupFormations(_) => Self::GroupFormations,
-            RFileDecoded::Image(_) => Self::Image,
+            #[cfg(feature = "format_font")] RFileDecoded::Font(_) => Self::Font,
+            #[cfg(feature = "format_hlsl_compiled")] RFileDecoded::HlslCompiled(_) => Self::HlslCompiled,
+            #[cfg(feature = "format_group_formations")] RFileDecoded::GroupFormations(_) => Self::GroupFormations,
+            #[cfg(feature = "format_image")] RFileDecoded::Image(_) => Self::Image,
             RFileDecoded::Loc(_) => Self::Loc,
-            RFileDecoded::MatchedCombat(_) => Self::MatchedCombat,
+            #[cfg(feature = "format_matched_combat")] RFileDecoded::MatchedCombat(_) => Self::MatchedCombat,
             RFileDecoded::Pack(_) => Self::Pack,
-            RFileDecoded::PortraitSettings(_) => Self::PortraitSettings,
+            #[cfg(feature = "format_portrait_settings")] RFileDecoded::PortraitSettings(_) => Self::PortraitSettings,
             RFileDecoded::RigidModel(_) => Self::RigidModel,
-            RFileDecoded::SoundBank(_) => Self::SoundBank,
+            #[cfg(feature = "format_sound_bank")] RFileDecoded::SoundBank(_) => Self::SoundBank,
             RFileDecoded::Text(_) => Self::Text,
-            RFileDecoded::TradeRoutes(_) => Self::TradeRoutes,
-            RFileDecoded::UIC(_) => Self::UIC,
-            RFileDecoded::UnitVariant(_) => Self::UnitVariant,
+            #[cfg(feature = "format_trade_routes")] RFileDecoded::TradeRoutes(_) => Self::TradeRoutes,
+            #[cfg(feature = "format_uic")] RFileDecoded::UIC(_) => Self::UIC,
+            #[cfg(feature = "format_unit_variant")] RFileDecoded::UnitVariant(_) => Self::UnitVariant,
             RFileDecoded::Unknown(_) => Self::Unknown,
             RFileDecoded::Video(_) => Self::Video,
             RFileDecoded::VMD(_) => Self::VMD,

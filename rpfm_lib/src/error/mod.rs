@@ -900,18 +900,22 @@ pub enum RLibError {
     LzmaError(#[from] lzma_rs::error::Error),
 
     /// Wrapper for [`image::ImageError`] errors.
+    #[cfg(feature = "format_image")]
     #[error(transparent)]
     ImageError(#[from] image::ImageError),
 
     /// Wrapper for [`dds::DecodingError`] errors.
+    #[cfg(feature = "format_image")]
     #[error(transparent)]
     DDSDecError(#[from] dds::DecodingError),
 
     /// Wrapper for [`dds::EncodingError`] errors.
+    #[cfg(feature = "format_image")]
     #[error(transparent)]
     DDSEncError(#[from] dds::EncodingError),
 
     /// DDS colour format not supported.
+    #[cfg(feature = "format_image")]
     #[error("Unsupported colour format for DDS files.")]
     DecodingDDSColourFormatUnsupported,
 }

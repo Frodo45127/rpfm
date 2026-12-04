@@ -34,8 +34,7 @@ use crate::binary::{ReadBytes, WriteBytes};
 use crate::files::{DecodeableExtraData, Decodeable, EncodeableExtraData, Encodeable};
 use crate::utils::check_size_mismatch;
 
-/// Extension used by portrait settings files.
-pub const EXTENSION: &str = ".bin";
+pub use crate::files::detection::portrait_settings::EXTENSION;
 
 mod versions;
 

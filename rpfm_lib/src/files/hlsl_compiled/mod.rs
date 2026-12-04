@@ -64,8 +64,7 @@ use crate::error::{Result, RLibError};
 use crate::files::{DecodeableExtraData, Decodeable, EncodeableExtraData, Encodeable};
 use crate::utils::check_size_mismatch;
 
-/// File extension for HLSL compiled shader files.
-pub const EXTENSION: &str = ".hlsl_compiled";
+pub use crate::files::detection::hlsl_compiled::EXTENSION;
 
 /// FASTBIN0 file signature.
 ///

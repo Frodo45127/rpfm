@@ -74,8 +74,7 @@ use crate::error::{Result, RLibError};
 use crate::files::{DecodeableExtraData, Decodeable, EncodeableExtraData, Encodeable};
 use crate::utils::check_size_mismatch;
 
-/// File extension for CUF font files.
-pub const EXTENSION: &str = ".cuf";
+pub use crate::files::detection::font::EXTENSION;
 
 #[cfg(test)] mod font_test;
 
