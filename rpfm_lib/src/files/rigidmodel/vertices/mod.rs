@@ -141,6 +141,8 @@ pub struct Vertex {
 
     /// 3D position of the vertex (x, y, z, w).
     /// Often stored as f16 in file, expanded to f32 in memory.
+    /// Terrain blocks (RsTerrain, ProjectedDecalV4): w is the vertex's alpha (0 on the edges and the skirt), not a scale.
+    /// River blocks (RsRiver, RiverOutfield): w is one of the river's parameters (see `normal`).
     position: Vector4<f32>,
 
     /// Primary texture UV coordinates (u, v).
@@ -156,6 +158,8 @@ pub struct Vertex {
 
     /// Vertex normal vector for lighting calculations (x, y, z, w).
     /// Often stored as u8 normalized in file, expanded to f32 in memory.
+    /// River blocks (RsRiver, RiverOutfield): not a normal. With `position.w` it holds the river's parameters: flow speed, width,
+    /// distance along, alpha fade and position across (RsRiver's order; RiverOutfield has them in another order).
     normal: Vector4<f32>,
 
     /// Tangent vector for normal mapping (x, y, z, w).
@@ -178,7 +182,10 @@ pub struct Vertex {
     /// Weighted vertices store one weight that counts: see [`Vertex::skinning_weights`] for the weights the game skins with.
     weights: Vector4<f32>,
 
-    /// Unknown field (version 8+ only, purpose undocumented).
+    /// Four bytes as stored, whose meaning depends on the layout. DefaultMaterial layout: the vertex colour (BGRA; in cloth
+    /// simulation vertices the alpha is the particle's weight, 0 pinned and 255 free). TextureComboVertexWind: the wind weights.
+    /// CustomTerrain: the normal's bytes (z, y, x) and the blend weight in the alpha (0 on the plateau, 255 on the faces).
+    /// Weighted and Cinematic (version 8+), Grass, Uk12, Uk27: unknown.
     uk_1: Vector4<u8>,
 
     /// Second position of the vertex (x, y, z, w). Seen in bow wave vertices and in tree vertices, where it's the LOD position:

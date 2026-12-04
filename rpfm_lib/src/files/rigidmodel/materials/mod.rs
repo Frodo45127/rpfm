@@ -279,17 +279,20 @@ pub struct Material {
     /// They're kept so the file is written back as it was.
     name_padding: Vec<u8>,
 
-    /// Unknown field 1 (only in RsTerrain and projected decal materials).
+    /// Terrain blocks (RsTerrain, and ProjectedDecalV4: BOB's terrain block): the tile's size in metres along x.
+    /// Projected decals, WeightedTextureBlend: unknown. WeightedCloth, CollisionShape: 0 in every Attila file.
     uk_1: u32,
-    /// Unknown field 2 (only in RsTerrain and projected decal materials).
+    /// Terrain blocks: the tile's size in metres along z. ProjectedDecalV2/V3, WeightedTextureBlend: unknown.
     uk_2: u32,
-    /// Unknown field 3 (only in RsTerrain and projected decal materials).
+    /// Terrain blocks: the height samples per row (the size along x plus 1). ProjectedDecalV2/V3, WeightedTextureBlend: unknown.
     uk_3: u32,
-    /// Unknown field 4 (only in RsTerrain and projected decal materials).
+    /// Terrain blocks: 1 in every file. ProjectedDecalV3: the decal box's turn about y in radians, an f32 stored as its bits
+    /// (`f32::from_bits`). WeightedTextureBlend: unknown.
     uk_4: u32,
-    /// Unknown field 5 (only in RsTerrain and projected decal materials).
+    /// Terrain blocks: 16 in every file. WeightedTextureBlend: unknown.
     uk_5: u32,
-    /// Unknown field 6 (only in RsTerrain and projected decal materials).
+    /// ProjectedDecalV4 (BOB's terrain block): the block's index count (BOB counts the indices of its surface triangles).
+    /// WeightedTextureBlend: unknown.
     uk_6: u32,
 
     /// Directory path for texture files (relative to game data directory).
