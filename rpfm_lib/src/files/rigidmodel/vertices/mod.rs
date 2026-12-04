@@ -298,6 +298,11 @@ impl Vertex {
                     v.position = data.read_vector_4_f32_from_vector_4_f16()?;
                     v.normal = data.read_vector_4_f32_from_vector_4_f16()?;
                 },
+                // Up to version 6 this type is a terrain block (RS_TERRAIN_depreciated2), read as RsTerrain's.
+                MaterialType::WeightedTextureBlend if version <= 6 => {
+                    v.position = data.read_vector_4_f32_from_vector_4_f16()?;
+                    v.normal = data.read_vector_4_f32_from_vector_4_f16()?;
+                },
                 MaterialType::WeightedTextureBlend => {
                     v.position = data.read_vector_4_f32_normal_from_vector_4_f16()?;
                     v.normal = data.read_vector_4_f32_normal_from_vector_4_f16()?;
@@ -496,6 +501,10 @@ impl Vertex {
                     data.write_vector_4_u8(self.uk_1)?;
                 }
                 MaterialType::RsTerrain => {
+                    data.write_vector_4_f32_as_vector_4_f16(*self.position())?;
+                    data.write_vector_4_f32_as_vector_4_f16(*self.normal())?;
+                }
+                MaterialType::WeightedTextureBlend if version <= 6 => {
                     data.write_vector_4_f32_as_vector_4_f16(*self.position())?;
                     data.write_vector_4_f32_as_vector_4_f16(*self.normal())?;
                 }

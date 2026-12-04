@@ -283,3 +283,22 @@ fn test_skinning_weights() {
     vertex.set_weights(nalgebra::Vector4::new(0.5, 0.25, 0.125, 0.125));
     assert_eq!(vertex.skinning_weights(VertexFormat::Cinematic), nalgebra::Vector4::new(0.5, 0.25, 0.125, 0.125));
 }
+
+#[test]
+fn test_terrain_v6_type_96_vertex_unscaled() {
+    use super::vertices::{Vertex, VertexFormat};
+
+    // x 2, height 3, z 4, alpha 0.5, then the normal (0, 0, 1, 1), as f16.
+    let bytes = [0x00, 0x40, 0x00, 0x42, 0x00, 0x44, 0x00, 0x38, 0x00, 0x00, 0x00, 0x00, 0x00, 0x3C, 0x00, 0x3C];
+
+    // Version 6: a terrain block, the alpha no scale.
+    let vertex = Vertex::read(&mut std::io::Cursor::new(&bytes), 6, VertexFormat::Static, MaterialType::WeightedTextureBlend).unwrap();
+    assert_eq!(*vertex.position(), nalgebra::Vector4::new(2.0, 3.0, 4.0, 0.5));
+    let mut written = vec![];
+    vertex.write(&mut written, 6, VertexFormat::Static, MaterialType::WeightedTextureBlend).unwrap();
+    assert_eq!(written, bytes);
+
+    // Later versions keep their read.
+    let vertex = Vertex::read(&mut std::io::Cursor::new(&bytes), 7, VertexFormat::Static, MaterialType::WeightedTextureBlend).unwrap();
+    assert_eq!(*vertex.position(), nalgebra::Vector4::new(1.0, 1.5, 2.0, 0.5));
+}
