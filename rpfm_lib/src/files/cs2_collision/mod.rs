@@ -100,7 +100,7 @@ mod versions;
 /// println!("Meshes: {}", collision.collisions_3d().len());
 /// ```
 #[derive(PartialEq, Clone, Debug, Default, Getters, MutGetters, Setters, Serialize, Deserialize)]
-#[getset(get = "pub", get_mut = "pub(crate)")]
+#[getset(get = "pub", get_mut = "pub", set = "pub")]
 pub struct Cs2Collision {
     /// File format identifier.
     magic_number: u32,
@@ -138,7 +138,7 @@ pub struct Cs2Collision {
 /// }
 /// ```
 #[derive(PartialEq, Clone, Debug, Default, Getters, MutGetters, Setters, Serialize, Deserialize)]
-#[getset(get = "pub", get_mut = "pub(crate)")]
+#[getset(get = "pub", get_mut = "pub", set = "pub")]
 pub struct Collision3d {
     /// Name identifier for this collision mesh.
     name: String,
@@ -221,7 +221,7 @@ pub struct Collision3d {
 /// }
 /// ```
 #[derive(PartialEq, Clone, Debug, Default, Getters, MutGetters, Setters, Serialize, Deserialize)]
-#[getset(get = "pub", get_mut = "pub(crate)")]
+#[getset(get = "pub", get_mut = "pub", set = "pub")]
 pub struct CollisionTriangle {
     /// Index identifier for this triangle.
     face_index: i32,
