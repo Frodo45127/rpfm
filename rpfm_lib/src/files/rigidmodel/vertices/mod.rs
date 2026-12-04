@@ -141,8 +141,9 @@ pub struct Vertex {
 
     /// 3D position of the vertex (x, y, z, w).
     /// Often stored as f16 in file, expanded to f32 in memory.
-    /// Terrain blocks (RsTerrain, ProjectedDecalV4): w is the vertex's alpha (0 on the edges and the skirt), not a scale.
-    /// River blocks (RsRiver, RiverOutfield): w is one of the river's parameters (see `normal`).
+    /// Terrain blocks (RsTerrain, and up to version 6 WeightedTextureBlend and ProjectedDecalV4): w is the vertex's alpha (0 on the
+    /// edges and the skirt), not a scale.
+    /// River blocks (RsRiver, RsRiverDeprecated): w is one of the river's parameters (see `normal`).
     position: Vector4<f32>,
 
     /// Primary texture UV coordinates (u, v).
@@ -158,8 +159,8 @@ pub struct Vertex {
 
     /// Vertex normal vector for lighting calculations (x, y, z, w).
     /// Often stored as u8 normalized in file, expanded to f32 in memory.
-    /// River blocks (RsRiver, RiverOutfield): not a normal. With `position.w` it holds the river's parameters: flow speed, width,
-    /// distance along, alpha fade and position across (RsRiver's order; RiverOutfield has them in another order).
+    /// River blocks (RsRiver, RsRiverDeprecated): not a normal. With `position.w` it holds the river's parameters: flow speed, width,
+    /// distance along, alpha fade and position across (RsRiver's order; RsRiverDeprecated has them in another order).
     normal: Vector4<f32>,
 
     /// Tangent vector for normal mapping (x, y, z, w).
@@ -311,7 +312,7 @@ impl Vertex {
                 MaterialType::ProjectedDecalV4 => {
                     v.position = data.read_vector_4_f32_from_vector_4_f16()?;
                 },
-                MaterialType::RiverOutfield |
+                MaterialType::RsRiverDeprecated |
                 MaterialType::RsRiver => {
                     v.position = data.read_vector_4_f32()?;
                     v.normal = data.read_vector_4_f32()?;
@@ -515,7 +516,7 @@ impl Vertex {
                 MaterialType::ProjectedDecalV4 => {
                     data.write_vector_4_f32_as_vector_4_f16(*self.position())?;
                 }
-                MaterialType::RiverOutfield |
+                MaterialType::RsRiverDeprecated |
                 MaterialType::RsRiver => {
                     data.write_vector_4_f32(*self.position())?;
                     data.write_vector_4_f32(*self.normal())?;

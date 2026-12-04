@@ -35,7 +35,7 @@
 //! - **Weighted (65)**: Generic weighted material
 //!
 //! ## Terrain
-//! - **RsTerrain (66)**: Minimal terrain material
+//! - **RsTerrain (66)**: Terrain block of the tiles' meshes (and, up to version 6, WeightedTextureBlend (96) and ProjectedDecalV4 (97))
 //! - **CustomTerrain (49)**, **GlobalTerrain (98)**: Terrain variants
 //! - **WeightedTextureBlend (96)**, **TerrainBlend (86)**: Texture blending
 //! - **TiledDirtmap (63)**: Tiled dirt textures
@@ -47,7 +47,7 @@
 //! - **Rope (93)**: Rope rendering
 //!
 //! ## Projected Decals
-//! - **ProjectedDecal (67)**, **ProjectedDecalV2 (87)**, **ProjectedDecalV3 (95)**, **ProjectedDecalV4 (97)**
+//! - **ProjectedDecal (67)**, **ProjectedDecalV2 (87)**, **ProjectedDecalV3 (95)**, **ProjectedDecalV4 (97, from version 7)**
 //!
 //! # Material Data Structure
 //!
@@ -151,8 +151,9 @@ pub enum MaterialType {
     StaticPointLight = 45,
     /// Debug visualization geometry (wireframe, normals, etc.).
     DebugGeometry = 46,
-    /// Outfield meshes of river tiles, with no material data.
-    RiverOutfield = 48,
+    /// The older river block of the tiles' meshes, inner and outfield alike (the engine's `RS_RIVER_depreciated` in Rome 2, Attila
+    /// and Warhammer III): Rome 2's rivers and Attila's older tiles'.
+    RsRiverDeprecated = 48,
     /// Unknown material, seen in some statues. Has no vertex format.
     Uk54 = 54,
     /// Unknown material, seen in the burning variant of some buildings. Has no vertex data, only indices into the vertices of another mesh.
@@ -175,7 +176,7 @@ pub enum MaterialType {
     ShipAmbientmap = 64,
     /// Generic weighted material (skeletal animation).
     Weighted = 65,
-    /// Minimal terrain material (Rome 2 style).
+    /// Terrain block of the tiles' meshes (the engine's `RS_TERRAIN` in Rome 2, `RS_TERRAIN_depreciated` from Attila on).
     RsTerrain = 66,
     /// Projected decal (first version).
     ProjectedDecal = 67,
@@ -222,7 +223,7 @@ pub enum MaterialType {
     Ignore = 88,
     /// Billboard-style tree material (always faces camera).
     TreeBillboardMaterial = 89,
-    /// River rendering material (Rome 2 style).
+    /// River block of the tiles' meshes (the engine's `RS_RIVER`): Attila's rivers.
     RsRiver = 90,
     /// Water displacement volume (physics interaction).
     WaterDisplaceVolume = 91,
@@ -232,9 +233,13 @@ pub enum MaterialType {
     CampaignVegetation = 94,
     /// Projected decal version 3.
     ProjectedDecalV3 = 95,
-    /// Weighted texture blending.
+    /// Weighted texture blending (the engine's `weighted_texture_blend` in Warhammer III). Up to version 6 (Attila, Thrones of
+    /// Britannia) this id is a terrain block of the tiles' meshes instead, the engine's `RS_TERRAIN_depreciated2`, laid out as
+    /// RsTerrain's.
     WeightedTextureBlend = 96,
-    /// Projected decal version 4 (latest).
+    /// Projected decal version 4 (the engine's `projected_decal_v4` in Warhammer III). Up to version 6 (Attila, Thrones of Britannia)
+    /// this id is the terrain block of the tiles' meshes instead, the engine's `RS_TERRAIN`, as BOB writes them: RsTerrain's layout
+    /// with the block's index count.
     ProjectedDecalV4 = 97,
     /// Global terrain material.
     GlobalTerrain = 98,
@@ -279,7 +284,7 @@ pub struct Material {
     /// They're kept so the file is written back as it was.
     name_padding: Vec<u8>,
 
-    /// Terrain blocks (RsTerrain, and ProjectedDecalV4: BOB's terrain block): the tile's size in metres along x.
+    /// Terrain blocks (RsTerrain, and up to version 6 ProjectedDecalV4): the tile's size in metres along x.
     /// Projected decals, WeightedTextureBlend: unknown. WeightedCloth, CollisionShape: 0 in every Attila file.
     uk_1: u32,
     /// Terrain blocks: the tile's size in metres along z. ProjectedDecalV2/V3, WeightedTextureBlend: unknown.
@@ -291,7 +296,7 @@ pub struct Material {
     uk_4: u32,
     /// Terrain blocks: 16 in every file. WeightedTextureBlend: unknown.
     uk_5: u32,
-    /// ProjectedDecalV4 (BOB's terrain block): the block's index count (BOB counts the indices of its surface triangles).
+    /// ProjectedDecalV4 up to version 6 (a terrain block): the block's index count (BOB counts the indices of its surface triangles).
     /// WeightedTextureBlend: unknown.
     uk_6: u32,
 
@@ -588,7 +593,7 @@ impl Material {
             MaterialType::RsTerrain => Self::read_rs_terrain(data, version)?,
             MaterialType::BowWave |
             MaterialType::DebugGeometry |
-            MaterialType::RiverOutfield |
+            MaterialType::RsRiverDeprecated |
             MaterialType::RsRiver => Self::read_rs_river(data, version)?,
             MaterialType::WeightedTextureBlend => Self::read_weighted_texture_blend(data, version)?,
             MaterialType::ProjectedDecalV4 if version <= 6 => Self::read_projected_decal_v4(data, version)?,
@@ -648,7 +653,7 @@ impl Material {
             MaterialType::RsTerrain => self.write_rs_terrain(buffer, version)?,
             MaterialType::BowWave |
             MaterialType::DebugGeometry |
-            MaterialType::RiverOutfield |
+            MaterialType::RsRiverDeprecated |
             MaterialType::RsRiver => self.write_rs_river(buffer, version)?,
             MaterialType::WeightedTextureBlend => self.write_weighted_texture_blend(buffer, version)?,
             MaterialType::ProjectedDecalV4 if version <= 6 => self.write_projected_decal_v4(buffer, version)?,
@@ -712,7 +717,7 @@ impl TryFrom<u16> for MaterialType {
             _ if value == Self::PointLight as u16 => Ok(Self::PointLight),
             _ if value == Self::StaticPointLight as u16 => Ok(Self::StaticPointLight),
             _ if value == Self::DebugGeometry as u16 => Ok(Self::DebugGeometry),
-            _ if value == Self::RiverOutfield as u16 => Ok(Self::RiverOutfield),
+            _ if value == Self::RsRiverDeprecated as u16 => Ok(Self::RsRiverDeprecated),
             _ if value == Self::Uk54 as u16 => Ok(Self::Uk54),
             _ if value == Self::Uk56 as u16 => Ok(Self::Uk56),
             _ if value == Self::Uk57 as u16 => Ok(Self::Uk57),
