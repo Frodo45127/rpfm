@@ -270,16 +270,19 @@ impl Vertex {
                     v.bitangent = data.read_vector_4_f32_normal_from_vector_4_u8()?;
                     v.uk_1 = data.read_vector_4_u8()?;
                 },
+                // Terrain vertices: x, height, z and an alpha (0 on the edges and the skirt), then the normal. The alpha is no
+                // scale: the game places each vertex at its raw x, height, z.
                 MaterialType::RsTerrain => {
-                    v.position = data.read_vector_4_f32_normal_from_vector_4_f16()?;
-                    v.normal = data.read_vector_4_f32_normal_from_vector_4_f16()?;
+                    v.position = data.read_vector_4_f32_from_vector_4_f16()?;
+                    v.normal = data.read_vector_4_f32_from_vector_4_f16()?;
                 },
                 MaterialType::WeightedTextureBlend => {
                     v.position = data.read_vector_4_f32_normal_from_vector_4_f16()?;
                     v.normal = data.read_vector_4_f32_normal_from_vector_4_f16()?;
                 },
+                // The terrain block BOB writes: x, height, z and an alpha, as RsTerrain's.
                 MaterialType::ProjectedDecalV4 => {
-                    v.position = data.read_vector_4_f32_normal_from_vector_4_f16()?;
+                    v.position = data.read_vector_4_f32_from_vector_4_f16()?;
                 },
                 MaterialType::RiverOutfield |
                 MaterialType::RsRiver => {
@@ -462,15 +465,15 @@ impl Vertex {
                     data.write_vector_4_u8(self.uk_1)?;
                 }
                 MaterialType::RsTerrain => {
-                    data.write_vector_4_f32_normal_as_vector_4_f16(*self.position())?;
-                    data.write_vector_4_f32_normal_as_vector_4_f16(*self.normal())?;
+                    data.write_vector_4_f32_as_vector_4_f16(*self.position())?;
+                    data.write_vector_4_f32_as_vector_4_f16(*self.normal())?;
                 }
                 MaterialType::WeightedTextureBlend => {
                     data.write_vector_4_f32_normal_as_vector_4_f16(*self.position())?;
                     data.write_vector_4_f32_normal_as_vector_4_f16(*self.normal())?;
                 }
                 MaterialType::ProjectedDecalV4 => {
-                    data.write_vector_4_f32_normal_as_vector_4_f16(*self.position())?;
+                    data.write_vector_4_f32_as_vector_4_f16(*self.position())?;
                 }
                 MaterialType::RiverOutfield |
                 MaterialType::RsRiver => {
