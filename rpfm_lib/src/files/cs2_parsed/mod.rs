@@ -126,7 +126,8 @@ mod versions;
 /// println!("Version: {}", parsed.version());
 /// println!("Pieces: {}", parsed.pieces().len());
 /// ```
-#[derive(PartialEq, Clone, Debug, Default, Getters, Setters, Serialize, Deserialize)]
+#[derive(PartialEq, Clone, Debug, Default, Getters, MutGetters, Setters, Serialize, Deserialize)]
+#[getset(get = "pub", get_mut = "pub", set = "pub")]
 pub struct Cs2Parsed {
     /// File format version number.
     version: u32,
@@ -166,7 +167,8 @@ pub struct Cs2Parsed {
 ///     println!("Piece: {} ({} destructs)", piece.name(), piece.destructs().len());
 /// }
 /// ```
-#[derive(PartialEq, Clone, Debug, Default, Getters, Setters, Serialize, Deserialize)]
+#[derive(PartialEq, Clone, Debug, Default, Getters, MutGetters, Setters, Serialize, Deserialize)]
+#[getset(get = "pub", get_mut = "pub", set = "pub")]
 pub struct Piece {
     /// Name identifier for this piece.
     name: String,
@@ -236,7 +238,8 @@ pub struct Piece {
 ///     );
 /// }
 /// ```
-#[derive(PartialEq, Clone, Debug, Default, Getters, Setters, Serialize, Deserialize)]
+#[derive(PartialEq, Clone, Debug, Default, Getters, MutGetters, Setters, Serialize, Deserialize)]
+#[getset(get = "pub", get_mut = "pub", set = "pub")]
 pub struct Destruct {
     /// Name identifier for this destruction state.
     name: String,
@@ -327,7 +330,8 @@ pub struct Destruct {
 ///
 /// * `name` - Name identifier for the flag
 /// * `transform` - Transformation matrix for flag position and orientation
-#[derive(PartialEq, Clone, Debug, Default, Getters, Setters, Serialize, Deserialize)]
+#[derive(PartialEq, Clone, Debug, Default, Getters, MutGetters, Setters, Serialize, Deserialize)]
+#[getset(get = "pub", get_mut = "pub", set = "pub")]
 pub struct UiFlag {
     /// Name identifier for the flag.
     name: String,
@@ -347,7 +351,8 @@ pub struct UiFlag {
 /// * `collision_2` - Second collision mesh
 /// * `uk_1` - Unknown field
 /// * `uk_2` - Unknown field
-#[derive(PartialEq, Clone, Debug, Default, Getters, Setters, Serialize, Deserialize)]
+#[derive(PartialEq, Clone, Debug, Default, Getters, MutGetters, Setters, Serialize, Deserialize)]
+#[getset(get = "pub", get_mut = "pub", set = "pub")]
 pub struct Gate {
     /// First collision mesh.
     collision_1: Collision3d,
@@ -371,7 +376,8 @@ pub struct Gate {
 /// * `name` - Name identifier for this collision outline
 /// * `vertices` - 3D polyline defining the outline
 /// * `uk_1` - Unknown field
-#[derive(PartialEq, Clone, Debug, Default, Getters, Setters, Serialize, Deserialize)]
+#[derive(PartialEq, Clone, Debug, Default, Getters, MutGetters, Setters, Serialize, Deserialize)]
+#[getset(get = "pub", get_mut = "pub", set = "pub")]
 pub struct CollisionOutline {
     /// Name identifier for this collision outline.
     name: String,
@@ -393,7 +399,8 @@ pub struct CollisionOutline {
 /// * `transform` - Transformation matrix
 /// * `uk_1` - Unknown field
 /// * `point_1` - 2D point position
-#[derive(PartialEq, Clone, Debug, Default, Getters, Setters, Serialize, Deserialize)]
+#[derive(PartialEq, Clone, Debug, Default, Getters, MutGetters, Setters, Serialize, Deserialize)]
+#[getset(get = "pub", get_mut = "pub", set = "pub")]
 pub struct SoftCollisions {
     /// Name identifier.
     name: String,
@@ -418,7 +425,8 @@ pub struct SoftCollisions {
 ///
 /// * `name` - Name identifier for this emitter
 /// * `transform` - Transformation matrix for emitter position and orientation
-#[derive(PartialEq, Clone, Debug, Default, Getters, Setters, Serialize, Deserialize)]
+#[derive(PartialEq, Clone, Debug, Default, Getters, MutGetters, Setters, Serialize, Deserialize)]
+#[getset(get = "pub", get_mut = "pub", set = "pub")]
 pub struct ProjectileEmitter {
     /// Name identifier for this emitter.
     name: String,
@@ -438,7 +446,8 @@ pub struct ProjectileEmitter {
 /// * `name` - Name identifier for this attachment
 /// * `transform` - Transformation matrix for attachment position
 /// * `uk_1` - Unknown field (possibly unique ID within the file)
-#[derive(PartialEq, Clone, Debug, Default, Getters, Setters, Serialize, Deserialize)]
+#[derive(PartialEq, Clone, Debug, Default, Getters, MutGetters, Setters, Serialize, Deserialize)]
+#[getset(get = "pub", get_mut = "pub", set = "pub")]
 pub struct FileRef {
     /// Path to the model file to attach.
     key: String,
@@ -459,7 +468,8 @@ pub struct FileRef {
 ///
 /// * `vertex` - 2D vertex position
 /// * `vertex_type` - Type identifier for this vertex
-#[derive(PartialEq, Clone, Debug, Default, Getters, Setters, Serialize, Deserialize)]
+#[derive(PartialEq, Clone, Debug, Default, Getters, MutGetters, Setters, Serialize, Deserialize)]
+#[getset(get = "pub", get_mut = "pub", set = "pub")]
 pub struct OrangeThingy {
     /// 2D vertex position.
     vertex: Point2d,
@@ -490,7 +500,8 @@ pub struct OrangeThingy {
 ///     }
 /// }
 /// ```
-#[derive(PartialEq, Clone, Debug, Default, Getters, Setters, Serialize, Deserialize)]
+#[derive(PartialEq, Clone, Debug, Default, Getters, MutGetters, Setters, Serialize, Deserialize)]
+#[getset(get = "pub", get_mut = "pub", set = "pub")]
 pub struct Platform {
     /// Surface normal vector.
     normal: Point3d,
@@ -526,7 +537,8 @@ pub struct Platform {
 ///     println!("Pipe '{}': {:?}", pipe.name(), pipe.line_type());
 /// }
 /// ```
-#[derive(PartialEq, Clone, Debug, Default, Getters, Setters, Serialize, Deserialize)]
+#[derive(PartialEq, Clone, Debug, Default, Getters, MutGetters, Setters, Serialize, Deserialize)]
+#[getset(get = "pub", get_mut = "pub", set = "pub")]
 pub struct Pipe {
     /// Name identifier for this pipe.
     name: String,
@@ -560,7 +572,8 @@ pub struct Pipe {
 ///     println!("EF Line '{}': {:?}", ef_line.name(), ef_line.action());
 /// }
 /// ```
-#[derive(PartialEq, Clone, Debug, Default, Getters, Setters, Serialize, Deserialize)]
+#[derive(PartialEq, Clone, Debug, Default, Getters, MutGetters, Setters, Serialize, Deserialize)]
+#[getset(get = "pub", get_mut = "pub", set = "pub")]
 pub struct EFLine {
     /// Name identifier for this line.
     name: String,
@@ -592,7 +605,8 @@ pub struct EFLine {
 /// * `start` - Starting point of the line
 /// * `end` - Ending point of the line
 /// * `direction` - Direction vector for docking orientation
-#[derive(PartialEq, Clone, Debug, Default, Getters, Setters, Serialize, Deserialize)]
+#[derive(PartialEq, Clone, Debug, Default, Getters, MutGetters, Setters, Serialize, Deserialize)]
+#[getset(get = "pub", get_mut = "pub", set = "pub")]
 pub struct DockingLine {
     /// Key identifier for this docking line.
     key: String,
@@ -615,7 +629,8 @@ pub struct DockingLine {
 ///
 /// * `key` - Path to the VFX resource
 /// * `matrix_1` - Transformation matrix for VFX position and orientation
-#[derive(PartialEq, Clone, Debug, Default, Getters, Setters, Serialize, Deserialize)]
+#[derive(PartialEq, Clone, Debug, Default, Getters, MutGetters, Setters, Serialize, Deserialize)]
+#[getset(get = "pub", get_mut = "pub", set = "pub")]
 pub struct Vfx {
     /// Path to the VFX resource.
     key: String,
