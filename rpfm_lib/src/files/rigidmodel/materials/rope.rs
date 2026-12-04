@@ -24,15 +24,15 @@ impl Material {
         let node_count = data.read_u32()?;
         let rope = &mut material.rope;
         rope.attachments = Vector4::new(data.read_i32()?, data.read_i32()?, data.read_i32()?, data.read_i32()?);
-        rope.uk_1 = data.read_f32()?;
-        rope.uk_2 = data.read_u32()?;
+        rope.half_width = data.read_f32()?;
+        rope.break_node = data.read_u32()?;
 
         rope.nodes = Vec::with_capacity(node_count as usize);
         for _ in 0..node_count {
             rope.nodes.push(RopeNode {
                 position: Vector3::new(data.read_f32()?, data.read_f32()?, data.read_f32()?),
                 weight: data.read_f32()?,
-                uk_1: data.read_f32()?,
+                texture_v: data.read_f32()?,
             });
         }
 
@@ -61,15 +61,15 @@ impl Material {
         for attachment in rope.attachments.iter() {
             buffer.write_i32(*attachment)?;
         }
-        buffer.write_f32(rope.uk_1)?;
-        buffer.write_u32(rope.uk_2)?;
+        buffer.write_f32(rope.half_width)?;
+        buffer.write_u32(rope.break_node)?;
 
         for node in &rope.nodes {
             buffer.write_f32(node.position.x)?;
             buffer.write_f32(node.position.y)?;
             buffer.write_f32(node.position.z)?;
             buffer.write_f32(node.weight)?;
-            buffer.write_f32(node.uk_1)?;
+            buffer.write_f32(node.texture_v)?;
         }
 
         for link in &rope.links {
