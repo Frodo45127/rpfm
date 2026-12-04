@@ -192,19 +192,19 @@ pub struct Collision3d {
 /// ## Edge 1
 /// * `edge_1_vertex_1`, `edge_1_vertex_2` - Vertex indices for edge 1
 /// * `face_index_1` - Face index (same as face_index)
-/// * `zero_1` - Reserved (always 0)
+/// * `edge_index_1` - The edge's number in the triangle (0)
 /// * `across_face_index_1` - Index of adjacent triangle across edge 1 (-1 if none)
 ///
 /// ## Edge 2
 /// * `edge_2_vertex_1`, `edge_2_vertex_2` - Vertex indices for edge 2
 /// * `face_index_2` - Face index (same as face_index)
-/// * `zero_2` - Reserved (always 0)
+/// * `edge_index_2` - The edge's number in the triangle (1)
 /// * `across_face_index_2` - Index of adjacent triangle across edge 2 (-1 if none)
 ///
 /// ## Edge 3
 /// * `edge_3_vertex_1`, `edge_3_vertex_2` - Vertex indices for edge 3
 /// * `face_index_3` - Face index (same as face_index)
-/// * `zero_3` - Reserved (always 0)
+/// * `edge_index_3` - The edge's number in the triangle (2)
 /// * `across_face_index_3` - Index of adjacent triangle across edge 3 (-1 if none)
 ///
 /// ## Terminator
@@ -247,8 +247,8 @@ pub struct CollisionTriangle {
     /// Face index for edge 1 (same as face_index).
     face_index_1: i32,
 
-    /// Reserved (always 0).
-    zero_1: i32,
+    /// The edge's number in the triangle: 0.
+    edge_index_1: i32,
 
     /// Index of triangle adjacent across edge 1 (-1 if none).
     across_face_index_1: i32,
@@ -262,8 +262,8 @@ pub struct CollisionTriangle {
     /// Face index for edge 2 (same as face_index).
     face_index_2: i32,
 
-    /// Reserved (always 0).
-    zero_2: i32,
+    /// The edge's number in the triangle: 1.
+    edge_index_2: i32,
 
     /// Index of triangle adjacent across edge 2 (-1 if none).
     across_face_index_2: i32,
@@ -277,8 +277,8 @@ pub struct CollisionTriangle {
     /// Face index for edge 3 (same as face_index).
     face_index_3: i32,
 
-    /// Reserved (always 0).
-    zero_3: i32,
+    /// The edge's number in the triangle: 2.
+    edge_index_3: i32,
 
     /// Index of triangle adjacent across edge 3 (-1 if none).
     across_face_index_3: i32,
