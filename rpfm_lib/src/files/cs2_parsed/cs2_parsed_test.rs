@@ -218,7 +218,7 @@ fn test_assladers_begone() {
 
                                     // Remove all collisions.
                                     destruct.collision_outlines.clear();
-                                    destruct.orange_thingies.clear();
+                                    destruct.footprints.clear();
 
                                     // Check if we have prepatched platforms for it, and use them instead of their own.
                                     let patched_path_end = path.strip_prefix(base_path).unwrap();

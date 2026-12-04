@@ -208,7 +208,7 @@ pub struct Piece {
 /// * `doors` - Number of door positions
 /// * `gates` - Gate collision data for wall gates
 /// * `pipes` - Unit movement paths (stairs, ladders, doors, etc.)
-/// * `orange_thingies` - Unknown (possibly no-go zones)
+/// * `footprints` - Footprint rings of the level, beside its collision outlines (x and z)
 /// * `platforms` - Walkable surfaces for units
 /// * `uk_2` - Unknown field
 /// * `bounding_box` - Bounding box for this destruct
@@ -224,7 +224,7 @@ pub struct Piece {
 /// * `f_1` - Unknown field
 /// * `action_vfx` - VFX for actions
 /// * `action_vfx_attachments` - VFX attachment points
-/// * `bin_data` - Unknown binary data (correlates with VFX count)
+/// * `action_vfx_triangles` - Per `action_vfx` entry, the hull triangles it belongs to
 /// * `bin_data_2` - Unknown binary data (present in some Three Kingdoms gates)
 ///
 /// # Examples
@@ -265,8 +265,8 @@ pub struct Destruct {
     /// Unit movement paths between platforms.
     pipes: Vec<Pipe>,
 
-    /// Unknown (possibly no-go zones).
-    orange_thingies: Vec<Vec<OrangeThingy>>,
+    /// Footprint rings of the level, beside its collision outlines: the ground it covers (x and z). Drawn as an orange line in Terry.
+    footprints: Vec<Vec<FootprintCorner>>,
 
     /// Walkable platform surfaces.
     platforms: Vec<Platform>,
@@ -315,8 +315,9 @@ pub struct Destruct {
     /// VFX attachment points.
     action_vfx_attachments: Vec<Vfx>,
 
-    /// Unknown binary data (correlates with VFX count).
-    bin_data: Vec<Vec<i16>>,
+    /// Lists of indices into the level's `collision_3d` triangles, as many lists as `action_vfx` entries, together covering every
+    /// hull triangle once: probably which effect a hit on that part of the hull plays (the pairing by index is not checked in game).
+    action_vfx_triangles: Vec<Vec<i16>>,
 
     /// Unknown binary data (present in some Three Kingdoms gates).
     bin_data_2: Vec<Vec<i16>>,
@@ -462,15 +463,15 @@ pub struct FileRef {
     uk_1: i16,
 }
 
-/// Unknown vertex data (possibly no-go zones).
+/// A corner of a footprint ring.
 ///
 /// # Fields
 ///
-/// * `vertex` - 2D vertex position
-/// * `vertex_type` - Type identifier for this vertex
+/// * `vertex` - Position of the corner (x and z)
+/// * `vertex_type` - Type of the corner (2 on every corner of `bridge_wood_complete`'s rings)
 #[derive(PartialEq, Clone, Debug, Default, Getters, MutGetters, Setters, Serialize, Deserialize)]
 #[getset(get = "pub", get_mut = "pub", set = "pub")]
-pub struct OrangeThingy {
+pub struct FootprintCorner {
     /// 2D vertex position.
     vertex: Point2d,
 
