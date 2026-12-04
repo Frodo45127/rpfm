@@ -69,7 +69,6 @@
 //! - Cloth materials include additional physics data
 
 use getset::{Getters, MutGetters, Setters};
-use half::f16;
 use nalgebra::{Vector2, Vector4};
 use serde::{Deserialize, Serialize};
 
@@ -399,7 +398,7 @@ impl Vertex {
                 v.texture_coordinate = data.read_vector_2_f32_from_vector_2_f16()?;
                 v.texture_coordinate2 = data.read_vector_2_f32_from_vector_2_f16()?;
                 v.uk_2 = data.read_vector_2_f32_from_vector_2_f16()?;
-                v.tree_colour_wind = read_vector_4_f32_from_vector_4_f16(data)?;
+                v.tree_colour_wind = data.read_vector_4_f32_from_vector_4_f16()?;
             }
             VertexFormat::Billboard |
             VertexFormat::Uk8 => {
@@ -407,8 +406,8 @@ impl Vertex {
                 v.texture_coordinate = data.read_vector_2_f32_from_vector_2_f16()?;
             }
             VertexFormat::Uk12 if version <= 6 => {
-                v.position = read_vector_4_f32_from_vector_4_f16(data)?;
-                v.normal = read_vector_4_f32_from_vector_4_f16(data)?;
+                v.position = data.read_vector_4_f32_from_vector_4_f16()?;
+                v.normal = data.read_vector_4_f32_from_vector_4_f16()?;
             }
             VertexFormat::Uk12 => {
                 v.position = data.read_vector_4_f32_normal_from_vector_4_f16()?;
@@ -586,7 +585,7 @@ impl Vertex {
                 data.write_vector_2_f32_as_vector_2_f16(self.texture_coordinate)?;
                 data.write_vector_2_f32_as_vector_2_f16(self.texture_coordinate2)?;
                 data.write_vector_2_f32_as_vector_2_f16(self.uk_2)?;
-                write_vector_4_f32_as_vector_4_f16(data, self.tree_colour_wind)?;
+                data.write_vector_4_f32_as_vector_4_f16(self.tree_colour_wind)?;
             }
             VertexFormat::Billboard |
             VertexFormat::Uk8 => {
@@ -594,8 +593,8 @@ impl Vertex {
                 data.write_vector_2_f32_as_vector_2_f16(self.texture_coordinate)?;
             }
             VertexFormat::Uk12 if version <= 6 => {
-                write_vector_4_f32_as_vector_4_f16(data, self.position)?;
-                write_vector_4_f32_as_vector_4_f16(data, self.normal)?;
+                data.write_vector_4_f32_as_vector_4_f16(self.position)?;
+                data.write_vector_4_f32_as_vector_4_f16(self.normal)?;
             }
             VertexFormat::Uk12 => {
                 data.write_vector_4_f32_normal_as_vector_4_f16(*self.position())?;
@@ -619,20 +618,6 @@ fn static_layout(version: u32, mtype: MaterialType) -> MaterialType {
         MaterialType::TerrainBlend if version <= 6 => MaterialType::DefaultMaterial,
         _ => mtype,
     }
-}
-
-/// Reads four f16 values as they are, without the w scaling of `read_vector_4_f32_normal_from_vector_4_f16`.
-fn read_vector_4_f32_from_vector_4_f16<R: ReadBytes>(data: &mut R) -> Result<Vector4<f32>> {
-    Ok(Vector4::new(data.read_f16()?.to_f32(), data.read_f16()?.to_f32(), data.read_f16()?.to_f32(), data.read_f16()?.to_f32()))
-}
-
-/// Writes four values as f16, without the w scaling of `write_vector_4_f32_normal_as_vector_4_f16`.
-fn write_vector_4_f32_as_vector_4_f16<W: WriteBytes>(data: &mut W, value: Vector4<f32>) -> Result<()> {
-    for component in value.iter() {
-        data.write_f16(f16::from_f32(*component))?;
-    }
-
-    Ok(())
 }
 
 /*
