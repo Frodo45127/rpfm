@@ -249,3 +249,23 @@ fn test_decode_rigidmodel_attila_terrain_blend() {
         assert!(block.mesh().vertices().iter().any(|vertex| vertex.texture_coordinate().x != 0.0 || vertex.texture_coordinate().y != 0.0));
     }
 }
+
+#[test]
+fn test_decode_rigidmodel_attila_custom_terrain() {
+    let data = round_trip_attila("v6_custom_terrain");
+    let blocks = data.lods()[0].mesh_blocks().iter()
+        .filter(|block| *block.mesh().material_type() == MaterialType::CustomTerrain)
+        .collect::<Vec<_>>();
+
+    // The uv is two f16, then two f16 at 0. As two f32, u held both halves' bits (values like 1e-5 or 1e5) and v was 0.
+    assert!(!blocks.is_empty());
+    for block in blocks {
+        for vertex in block.mesh().vertices() {
+            let uv = vertex.texture_coordinate();
+            assert!(uv.x.abs() < 16.0 && uv.y.abs() < 16.0, "uv {uv:?}");
+            assert_eq!(*vertex.texture_coordinate2(), nalgebra::Vector2::new(0.0, 0.0));
+        }
+
+        assert!(block.mesh().vertices().iter().any(|vertex| vertex.texture_coordinate().y != 0.0));
+    }
+}

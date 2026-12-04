@@ -326,6 +326,15 @@ impl Vertex {
                     v.texture_coordinate = data.read_vector_2_f32_from_vector_2_f16()?;
                     v.uk_4 = data.read_f32()?;
                 },
+                // Up to version 6 the last 8 bytes are four f16: the uv, then two the shader passes on (0 in every file).
+                MaterialType::CustomTerrain if version <= 6 => {
+                    v.position = data.read_vector_4_f32()?;
+                    v.uk_1 = data.read_vector_4_u8()?;
+                    v.normal = data.read_vector_4_f32_normal_from_vector_4_u8()?;
+                    v.tangent = data.read_vector_4_f32_normal_from_vector_4_u8()?;
+                    v.texture_coordinate = data.read_vector_2_f32_from_vector_2_f16()?;
+                    v.texture_coordinate2 = data.read_vector_2_f32_from_vector_2_f16()?;
+                },
                 MaterialType::CustomTerrain => {
                     v.position = data.read_vector_4_f32()?;
                     v.uk_1 = data.read_vector_4_u8()?;
@@ -517,6 +526,14 @@ impl Vertex {
                     data.write_vector_4_f32_normal_as_vector_4_f16(self.position2)?;
                     data.write_vector_2_f32_as_vector_2_f16(self.texture_coordinate)?;
                     data.write_f32(self.uk_4)?;
+                }
+                MaterialType::CustomTerrain if version <= 6 => {
+                    data.write_vector_4_f32(self.position)?;
+                    data.write_vector_4_u8(self.uk_1)?;
+                    data.write_vector_4_f32_normal_as_vector_4_u8(self.normal)?;
+                    data.write_vector_4_f32_normal_as_vector_4_u8(self.tangent)?;
+                    data.write_vector_2_f32_as_vector_2_f16(self.texture_coordinate)?;
+                    data.write_vector_2_f32_as_vector_2_f16(self.texture_coordinate2)?;
                 }
                 MaterialType::CustomTerrain => {
                     data.write_vector_4_f32(self.position)?;
