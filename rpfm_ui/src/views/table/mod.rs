@@ -422,7 +422,12 @@ impl TableView {
 
         // Get the dependency data of this Table.
         let table_name_for_ref = if let Some(name) = table_name { name.to_owned() } else { "".to_owned() };
-        let dependency_data = get_reference_data(packed_file_type, &table_name_for_ref, &table_definition, false)?;
+        // Nested tables (no path) are named after their sequence field, which has no schema definition to get references from.
+        let dependency_data = match get_reference_data(packed_file_type, &table_name_for_ref, &table_definition, false) {
+            Ok(data) => data,
+            Err(_) if packed_file_path.is_none() => HashMap::new(),
+            Err(error) => return Err(error),
+        };
 
         // Do not bother getting hashed data for tables that are not modded.
         let vanilla_hashed_tables = {
