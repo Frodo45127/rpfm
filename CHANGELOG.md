@@ -6,6 +6,36 @@ and this project doesn't adhere to [Semantic Versioning](https://semver.org/spec
 
 If you're looking for the changes included in the latest beta (against the latest stable version), check the unreleased section.
 
+## [5.3.4]
+### Added
+- Implemented support for additional victory objective types when generating and extracting startpos.
+- Implemented category editing and cloning in asset variation databases (lib only) (by [@MrJox](https://github.com/MrJox)).
+- Added the tessellation displacement map to the RigidModel texture types.
+
+### Changed
+- Generated startpos are now much closer to the game's ones:
+    - Characters now get their experience, rank, skill points, art set and, for post holders, their office rounds.
+    - Government posts now get their holders, and posts without culture, subculture or faction are given to every faction.
+    - Garrison units now get the equipment stat bonuses of their buildings.
+    - Armies, garrisons, provinces, regions, post groups and trade routes are now written in the same order as the game does.
+    - Loyalty is now clamped to the game's campaign variables.
+    - Regions without religion shares now share every religion evenly.
+    - Trade agreements are now only made once per pair of factions, and only on agreements with a route.
+- Laid the groundwork for startpos generation in Rome 2 and Thrones of Britannia (not enabled yet).
+- Decoded more of RigidModels, Cs2Parsed, Cs2Collision and Tile Database files (lib only).
+- Made 19 file formats (animations, audio, UI, fonts, images...) optional in rpfm_lib, behind `format_*` features (lib only).
+
+### Fixed
+- Fixed RPFM crashing when opening a nested table (double-clicking an editable sequence cell).
+- Fixed "file not found" errors when the same file was open from more than one Pack.
+- Fixed vanilla translations reused by the translator being marked as auto-translated.
+- Fixed lines whose source became empty keeping their old translation in the translator.
+- Fixed settlements without land units getting an empty garrison army in generated startpos.
+- Fixed terrain RigidModel vertices being scaled by their alpha (lib only).
+- Fixed version 6 CustomTerrain RigidModel vertices having their uvs read as f32 (lib only).
+- Fixed Cs2Parsed destructs with effects being read wrong (lib only).
+- Fixed campaign kits' tile database settings failing to load (lib only).
+
 ## [5.3.3]
 ### Fixed
 - Fixed weird errors when trying to open assembly kit files.
@@ -2092,7 +2122,8 @@ If you're looking for the changes included in the latest beta (against the lates
 ## [2.1.4] - 2020-08-15
 - For this update and older ones, check the release page.
 
-[Unreleased]: https://github.com/Frodo45127/rpfm/compare/v5.3.3...HEAD
+[Unreleased]: https://github.com/Frodo45127/rpfm/compare/v5.3.4...HEAD
+[5.3.4]: https://github.com/Frodo45127/rpfm/compare/v5.3.3...v5.3.4
 [5.3.3]: https://github.com/Frodo45127/rpfm/compare/v5.3.2...v5.3.3
 [5.3.2]: https://github.com/Frodo45127/rpfm/compare/v5.3.1...v5.3.2
 [5.3.1]: https://github.com/Frodo45127/rpfm/compare/v5.3.0...v5.3.1
