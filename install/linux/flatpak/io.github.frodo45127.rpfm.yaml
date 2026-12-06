@@ -108,9 +108,9 @@ modules:
       # Main checkout. Only the main repo and the submodules needed for building are fetched.
       - type: git
         url: https://github.com/Frodo45127/rpfm.git
-        tag: v5.1.0
+        tag: v5.3.4
         disable-submodules: true
-        commit: e8992600bf8ea86153e3e530985f8665ecfd301e
+        commit: dd9232e06f9e3ffdc793936c7b5ccd7f2a144ad7
 
       - type: git
         url: https://github.com/Frodo45127/ritual.git

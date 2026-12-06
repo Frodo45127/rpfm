@@ -28,7 +28,6 @@ MANIFEST="$FLATPAK_DIR/io.github.frodo45127.rpfm.yaml"
 CARGO_SOURCES="$FLATPAK_DIR/cargo-sources.json"
 BUILD_DIR="$REPO_ROOT/flatpak-build-dir"
 REPO_DIR="$REPO_ROOT/flatpak-repo"
-BUNDLE="$REPO_ROOT/rpfm.flatpak"
 METAINFO="$FLATPAK_DIR/io.github.frodo45127.rpfm.metainfo.xml"
 
 SKIP_CARGO_SOURCES=false
@@ -40,6 +39,22 @@ for arg in "$@"; do
 done
 
 cd "$REPO_ROOT"
+
+# Read version from Cargo.toml.
+VERSION="$(grep '^version = ' Cargo.toml | head -1 | cut -d'"' -f2)"
+if [ -z "$VERSION" ]; then
+    echo "Error: Could not read version from Cargo.toml" >&2
+    exit 1
+fi
+
+TAG="v${VERSION}"
+BUNDLE="$REPO_ROOT/rpfm-${TAG}.flatpak"
+
+# The manifest builds from the GitHub tag, not the local checkout, so the tag must exist.
+if ! TAG_COMMIT="$(git rev-parse --verify --quiet "${TAG}^{commit}")"; then
+    echo "Error: tag ${TAG} not found. Create and push it before building the Flatpak." >&2
+    exit 1
+fi
 
 if [ ! -f "$REPO_ROOT/.env" ]; then
     echo "Warning: .env not found at repo root; the Flatpak will be built without Sentry DSNs / PostHog keys (telemetry and crash reporting disabled)."
@@ -117,8 +132,11 @@ else
     echo "Skipping cargo-sources.json regeneration (using existing file)."
 fi
 
+# Point the manifest's main rpfm source at the release tag.
+echo "Updating manifest source: tag=${TAG}, commit=${TAG_COMMIT}"
+sed -i "/url: https:\/\/github.com\/Frodo45127\/rpfm.git/,/commit:/{s/tag: .*/tag: ${TAG}/;s/commit: .*/commit: ${TAG_COMMIT}/}" "$MANIFEST"
+
 # Update metainfo version and date from Cargo.toml.
-VERSION=$(grep -m1 '^version' Cargo.toml | sed 's/.*"\(.*\)"/\1/')
 DATE=$(date +%Y-%m-%d)
 echo "Updating metainfo: version=${VERSION}, date=${DATE}"
 sed -i "s/<release version=\"[^\"]*\" date=\"[^\"]*\"/<release version=\"${VERSION}\" date=\"${DATE}\"/" "$METAINFO"
@@ -135,4 +153,4 @@ echo "Creating redistributable bundle: ${BUNDLE}"
 flatpak build-bundle "$REPO_DIR" "$BUNDLE" io.github.frodo45127.rpfm
 
 echo "Done. Bundle created at: ${BUNDLE}"
-echo "Install with: flatpak install --user rpfm.flatpak"
+echo "Install with: flatpak install --user $(basename "$BUNDLE")"
