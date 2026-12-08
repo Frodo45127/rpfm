@@ -271,11 +271,11 @@ pub struct Destruct {
     /// Walkable platform surfaces.
     platforms: Vec<Platform>,
 
-    /// Unknown field.
-    uk_2: i32,
+    /// The hit points below which the building drops to this level (the game's `DESTRUCTION_LEVEL::hit_points_threshold`).
+    hit_points_threshold: i32,
 
-    /// Bounding box for this destruct.
-    bounding_box: Cube,
+    /// The level's bounds (`DESTRUCTION_LEVEL::extents`).
+    extents: Cube,
 
     /// Projectile emitter count for cannons (legacy, moved to map in newer games).
     cannon_emitters: i32,
@@ -309,18 +309,19 @@ pub struct Destruct {
     /// Unknown field.
     f_1: f32,
 
-    /// VFX for actions.
-    action_vfx: Vec<Vfx>,
+    /// The incendiary (fire) effect points of the level's first state (Attila: `DESTRUCTION_LEVEL::incendiary_points[0]`).
+    incendiary_points_1: Vec<Vfx>,
 
-    /// VFX attachment points.
-    action_vfx_attachments: Vec<Vfx>,
+    /// The incendiary effect points of the second state (a gate's open state; `incendiary_points[1]`).
+    incendiary_points_2: Vec<Vfx>,
 
-    /// Lists of indices into the level's `collision_3d` triangles, as many lists as `action_vfx` entries, together covering every
-    /// hull triangle once: probably which effect a hit on that part of the hull plays (the pairing by index is not checked in game).
-    action_vfx_triangles: Vec<Vec<i16>>,
+    /// The first state's surface influence map (`DESTRUCTION_LEVEL::influence_map[0]`, a `WS_SURFACE_INFLUENCE_MAP`): lists of indices
+    /// into the level's `collision_3d` triangles, as many lists as `incendiary_points_1` entries, together covering every hull triangle
+    /// once (which point a hit there burns; the pairing by index is not checked in game).
+    influence_map_1: Vec<Vec<i16>>,
 
-    /// Unknown binary data (present in some Three Kingdoms gates).
-    bin_data_2: Vec<Vec<i16>>,
+    /// The second state's influence map (`influence_map[1]`; present in some gates, e.g. Three Kingdoms').
+    influence_map_2: Vec<Vec<i16>>,
 }
 
 /// UI flag position shown on the minimap.
@@ -398,8 +399,8 @@ pub struct CollisionOutline {
 ///
 /// * `name` - Name identifier
 /// * `transform` - Transformation matrix
-/// * `uk_1` - Unknown field
-/// * `point_1` - 2D point position
+/// * `matrix_node_index` - The matrix stack node it follows
+/// * `radius_height` - Its radius (x) and height (y)
 #[derive(PartialEq, Clone, Debug, Default, Getters, MutGetters, Setters, Serialize, Deserialize)]
 #[getset(get = "pub", get_mut = "pub", set = "pub")]
 pub struct SoftCollisions {
@@ -409,11 +410,11 @@ pub struct SoftCollisions {
     /// Transformation matrix.
     transform: Transform4x4,
 
-    /// Unknown field.
-    uk_1: i16,
+    /// The node of the building's matrix stack the object follows (`SOFT_COLLISION_OBJECT_DATA::matrix_node_index`).
+    matrix_node_index: i16,
 
-    /// 2D point position.
-    point_1: Point2d,
+    /// The object's radius (x) and height (y) (`SOFT_COLLISION_OBJECT_DATA::radius` / `height`).
+    radius_height: Point2d,
 }
 
 /// Projectile emitter position for building-based ranged attacks.
@@ -446,7 +447,7 @@ pub struct ProjectileEmitter {
 /// * `key` - Path to the model file to attach
 /// * `name` - Name identifier for this attachment
 /// * `transform` - Transformation matrix for attachment position
-/// * `uk_1` - Unknown field (possibly unique ID within the file)
+/// * `matrix_node_index` - The matrix stack node it follows
 #[derive(PartialEq, Clone, Debug, Default, Getters, MutGetters, Setters, Serialize, Deserialize)]
 #[getset(get = "pub", get_mut = "pub", set = "pub")]
 pub struct FileRef {
@@ -459,8 +460,8 @@ pub struct FileRef {
     /// Transformation matrix for attachment position.
     transform: Transform4x4,
 
-    /// Unknown field (possibly unique ID within the file).
-    uk_1: i16,
+    /// The node of the building's matrix stack the model follows (the game's `matrix_node_index`).
+    matrix_node_index: i16,
 }
 
 /// A corner of a footprint ring.
@@ -496,7 +497,7 @@ pub struct FootprintCorner {
 ///
 /// ```rust,ignore
 /// for platform in destruct.platforms() {
-///     if *platform.flag_2() {
+///     if *platform.is_ground() {
 ///         println!("Platform '{}' is treated as ground", /* no name field */);
 ///     }
 /// }
@@ -510,14 +511,14 @@ pub struct Platform {
     /// 3D polyline defining platform boundary.
     vertices: Outline3d,
 
-    /// Unknown behavior flag.
-    flag_1: bool,
+    /// No teleporting onto it (the game's `BUILDING_PLATFORM_DESCRIPTION::no_teleport`).
+    no_teleport: bool,
 
-    /// Treats platform as ground if true (units can walk freely).
-    flag_2: bool,
+    /// Treated as ground (units can walk freely; `is_ground`).
+    is_ground: bool,
 
-    /// Unknown flag (set in siege tower ramp platforms).
-    flag_3: bool,
+    /// Disabled (`disabled`; the game doesn't pass it to a building's platform).
+    disabled: bool,
 }
 
 /// A path for unit movement between platforms.
@@ -591,8 +592,8 @@ pub struct EFLine {
     /// Direction vector for unit orientation.
     direction: Point3d,
 
-    /// Parent index for hierarchical relationships.
-    parent_index: u32,
+    /// The platform the line stands on (the game pairs lines and platforms by it: `DESTRUCTION_LEVEL::efline_platform_pairs`).
+    platform_id: u32,
 }
 
 /// Line where siege equipment can attach to walls.

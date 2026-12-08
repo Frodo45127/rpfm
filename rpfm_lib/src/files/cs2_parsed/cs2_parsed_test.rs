@@ -204,14 +204,14 @@ fn test_assladers_begone() {
                                         let mut right = FileRef::default();
                                         right.name = format!("{}_bridging_column_right", file_name_reduced);
                                         right.key = format!("{}_file:{}", piece.name, right.name);
-                                        right.uk_1 = 19;
+                                        right.matrix_node_index = 19;
                                         right.transform = Transform4x4::identity();
                                         destruct.file_refs.push(right);
 
                                         let mut left = FileRef::default();
                                         left.name = format!("{}_bridging_column_left", file_name_reduced);
                                         left.key = format!("{}_file:{}", piece.name, left.name);
-                                        left.uk_1 = 20;
+                                        left.matrix_node_index = 20;
                                         left.transform = Transform4x4::identity();
                                         destruct.file_refs.push(left);
                                     }
@@ -326,7 +326,7 @@ fn test_assladers_begone() {
                                             // If we're changing the closest point, we need to also generate the platform between the edges and the first vertex of our pair.
                                             if prev_closest_point != *closest_point {
                                                 let mut platform = Platform::default();
-                                                platform.flag_2 = true;
+                                                platform.is_ground = true;
                                                 platform.vertices.set_outline(vec![
                                                     closest_point.clone(),
                                                     prev_closest_point.clone(),
@@ -350,7 +350,7 @@ fn test_assladers_begone() {
 
                                             // Generate the platform.
                                             let mut platform = Platform::default();
-                                            platform.flag_2 = true;
+                                            platform.is_ground = true;
                                             platform.vertices.set_outline(vec![
                                                 prev_closest_point.clone(),
                                                 current.clone(),

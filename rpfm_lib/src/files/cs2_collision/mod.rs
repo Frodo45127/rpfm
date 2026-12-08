@@ -143,11 +143,11 @@ pub struct Collision3d {
     /// Name identifier for this collision mesh.
     name: String,
 
-    /// Unknown field (possibly an ID).
-    uk_1: i32,
+    /// The node of the building's matrix stack the mesh follows (the game's `RIGID_DATA::matrix_index`).
+    matrix_index: i32,
 
-    /// Unknown field (appears to be 0 or 1).
-    uk_2: i32,
+    /// Its parent node (`RIGID_DATA::parent_index`).
+    parent_index: i32,
 
     /// List of vertex positions for this mesh.
     vertices: Vec<Point3d>,
@@ -186,7 +186,7 @@ pub struct Collision3d {
 ///
 /// ## Triangle Face
 /// * `face_index` - Index identifier for this triangle
-/// * `padding` - Alignment padding (always 0)
+/// * `used` - The game's `used` flag (0 in the files)
 /// * `vertex_1`, `vertex_2`, `vertex_3` - Indices into the vertex array
 ///
 /// ## Edge 1
@@ -207,8 +207,8 @@ pub struct Collision3d {
 /// * `edge_index_3` - The edge's number in the triangle (2)
 /// * `across_face_index_3` - Index of adjacent triangle across edge 3 (-1 if none)
 ///
-/// ## Terminator
-/// * `zero_4` - Reserved field (always 0)
+/// ## Type
+/// * `triangle_type` - The game's triangle type (0 in the files)
 ///
 /// # Examples
 ///
@@ -226,8 +226,8 @@ pub struct CollisionTriangle {
     /// Index identifier for this triangle.
     face_index: i32,
 
-    /// Alignment padding (always 0).
-    padding: i8,
+    /// The game's `UTILITYLIB::TRIANGLE::used` (a byte bool; 0 in the files).
+    used: i8,
 
     /// First vertex index.
     vertex_1: i32,
@@ -283,8 +283,8 @@ pub struct CollisionTriangle {
     /// Index of triangle adjacent across edge 3 (-1 if none).
     across_face_index_3: i32,
 
-    /// Reserved terminator field (always 0).
-    zero_4: i32,
+    /// The triangle's type (the game's `UTILITYLIB::TRIANGLE::type`; 0 in the files).
+    triangle_type: i32,
 }
 
 //---------------------------------------------------------------------------//

@@ -30,8 +30,8 @@ impl Cs2Collision {
             let mut collision_3d = Collision3d::default();
             collision_3d.name = data.read_sized_string_u8()?;
 
-            collision_3d.uk_1 = data.read_i32()?;
-            collision_3d.uk_2 = data.read_i32()?;
+            collision_3d.matrix_index = data.read_i32()?;
+            collision_3d.parent_index = data.read_i32()?;
 
             for _ in 0..data.read_u32()? {
                 collision_3d.vertices.push(Point3d::decode(data, &None)?);
@@ -41,7 +41,7 @@ impl Cs2Collision {
                 let mut collision_triangle = CollisionTriangle::default();
 
                 collision_triangle.face_index = data.read_i32()?;
-                collision_triangle.padding = data.read_i8()?;
+                collision_triangle.used = data.read_i8()?;
                 collision_triangle.vertex_1 = data.read_i32()?;
                 collision_triangle.vertex_2 = data.read_i32()?;
                 collision_triangle.vertex_3 = data.read_i32()?;
@@ -60,7 +60,7 @@ impl Cs2Collision {
                 collision_triangle.face_index_3 = data.read_i32()?;
                 collision_triangle.edge_index_3 = data.read_i32()?;
                 collision_triangle.across_face_index_3 = data.read_i32()?;
-                collision_triangle.zero_4 = data.read_i32()?;
+                collision_triangle.triangle_type = data.read_i32()?;
 
                 collision_3d.triangles.push(collision_triangle);
             }
@@ -80,8 +80,8 @@ impl Cs2Collision {
         for collision_3d in &mut self.collisions_3d {
             buffer.write_sized_string_u8(&collision_3d.name)?;
 
-            buffer.write_i32(collision_3d.uk_1)?;
-            buffer.write_i32(collision_3d.uk_2)?;
+            buffer.write_i32(collision_3d.matrix_index)?;
+            buffer.write_i32(collision_3d.parent_index)?;
 
             buffer.write_u32(collision_3d.vertices.len() as u32)?;
             for vertex in &mut collision_3d.vertices {
@@ -91,7 +91,7 @@ impl Cs2Collision {
             buffer.write_u32(collision_3d.triangles.len() as u32)?;
             for triangle in &mut collision_3d.triangles {
                 buffer.write_i32(triangle.face_index)?;
-                buffer.write_i8(triangle.padding)?;
+                buffer.write_i8(triangle.used)?;
                 buffer.write_i32(triangle.vertex_1)?;
                 buffer.write_i32(triangle.vertex_2)?;
                 buffer.write_i32(triangle.vertex_3)?;
@@ -110,7 +110,7 @@ impl Cs2Collision {
                 buffer.write_i32(triangle.face_index_3)?;
                 buffer.write_i32(triangle.edge_index_3)?;
                 buffer.write_i32(triangle.across_face_index_3)?;
-                buffer.write_i32(triangle.zero_4)?;
+                buffer.write_i32(triangle.triangle_type)?;
 
             }
 

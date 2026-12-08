@@ -25,7 +25,7 @@ impl Cs2Parsed {
         destruct.collision_3d.read_v0(data)?;
 
         for _ in 0..data.read_u32()? {
-            destruct.action_vfx.push(Vfx {
+            destruct.incendiary_points_1.push(Vfx {
                 key: data.read_sized_string_u16()?,
                 matrix_1: Transform4x4::decode(data, &None)?,
             });
@@ -36,7 +36,7 @@ impl Cs2Parsed {
             for _ in 0..data.read_u32()? {
                 vec.push(data.read_i16()?);
             }
-            destruct.action_vfx_triangles.push(vec);
+            destruct.influence_map_1.push(vec);
         }
 
         piece.destructs.push(destruct);
@@ -50,14 +50,14 @@ impl Cs2Parsed {
             for destruct in &mut piece.destructs {
                 destruct.collision_3d.write_v0(buffer)?;
 
-                buffer.write_u32(destruct.action_vfx.len() as u32)?;
-                for vfx in &mut destruct.action_vfx {
+                buffer.write_u32(destruct.incendiary_points_1.len() as u32)?;
+                for vfx in &mut destruct.incendiary_points_1 {
                     buffer.write_sized_string_u16(&vfx.key)?;
                     vfx.matrix_1.encode(buffer, &None)?;
                 }
 
-                buffer.write_u32(destruct.action_vfx_triangles.len() as u32)?;
-                for triangles in &destruct.action_vfx_triangles {
+                buffer.write_u32(destruct.influence_map_1.len() as u32)?;
+                for triangles in &destruct.influence_map_1 {
                     buffer.write_u32(triangles.len() as u32)?;
                     for triangle in triangles {
                         buffer.write_i16(*triangle)?;

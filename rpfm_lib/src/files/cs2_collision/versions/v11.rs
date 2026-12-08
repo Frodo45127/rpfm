@@ -24,8 +24,8 @@ impl Collision3d {
     pub(crate) fn read_v11<R: ReadBytes>(&mut self, data: &mut R) -> Result<()> {
         self.name = data.read_sized_string_u16()?;
 
-        self.uk_1 = data.read_i32()?;
-        self.uk_2 = data.read_i32()?;
+        self.matrix_index = data.read_i32()?;
+        self.parent_index = data.read_i32()?;
 
         for _ in 0..data.read_u32()? {
             self.vertices.push(Point3d::decode(data, &None)?);
@@ -35,7 +35,7 @@ impl Collision3d {
             let mut collision_triangle = CollisionTriangle::default();
 
             collision_triangle.face_index = data.read_i32()?;
-            collision_triangle.padding = data.read_i8()?;
+            collision_triangle.used = data.read_i8()?;
             collision_triangle.vertex_1 = data.read_i32()?;
             collision_triangle.vertex_2 = data.read_i32()?;
             collision_triangle.vertex_3 = data.read_i32()?;
@@ -54,7 +54,7 @@ impl Collision3d {
             collision_triangle.face_index_3 = data.read_i32()?;
             collision_triangle.edge_index_3 = data.read_i32()?;
             collision_triangle.across_face_index_3 = data.read_i32()?;
-            collision_triangle.zero_4 = data.read_i32()?;
+            collision_triangle.triangle_type = data.read_i32()?;
 
             self.triangles.push(collision_triangle);
         }
@@ -65,8 +65,8 @@ impl Collision3d {
     pub(crate) fn write_v11<W: WriteBytes>(&mut self, buffer: &mut W) -> Result<()> {
         buffer.write_sized_string_u16(&self.name)?;
 
-        buffer.write_i32(self.uk_1)?;
-        buffer.write_i32(self.uk_2)?;
+        buffer.write_i32(self.matrix_index)?;
+        buffer.write_i32(self.parent_index)?;
 
         buffer.write_u32(self.vertices.len() as u32)?;
         for vertex in &mut self.vertices {
@@ -76,7 +76,7 @@ impl Collision3d {
         buffer.write_u32(self.triangles.len() as u32)?;
         for triangle in &mut self.triangles {
             buffer.write_i32(triangle.face_index)?;
-            buffer.write_i8(triangle.padding)?;
+            buffer.write_i8(triangle.used)?;
             buffer.write_i32(triangle.vertex_1)?;
             buffer.write_i32(triangle.vertex_2)?;
             buffer.write_i32(triangle.vertex_3)?;
@@ -95,7 +95,7 @@ impl Collision3d {
             buffer.write_i32(triangle.face_index_3)?;
             buffer.write_i32(triangle.edge_index_3)?;
             buffer.write_i32(triangle.across_face_index_3)?;
-            buffer.write_i32(triangle.zero_4)?;
+            buffer.write_i32(triangle.triangle_type)?;
         }
 
         Ok(())

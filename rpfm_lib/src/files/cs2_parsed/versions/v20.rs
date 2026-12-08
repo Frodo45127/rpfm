@@ -76,15 +76,15 @@ impl Cs2Parsed {
                     destruct.platforms.push(Platform {
                         normal: Point3d::decode(data, &None)?,
                         vertices: Outline3d::decode(data, &None)?,
-                        flag_1: data.read_bool()?,
-                        flag_2: data.read_bool()?,
-                        flag_3: data.read_bool()?,
+                        no_teleport: data.read_bool()?,
+                        is_ground: data.read_bool()?,
+                        disabled: data.read_bool()?,
                     });
                 }
 
-                destruct.uk_2 = data.read_i32()?;
+                destruct.hit_points_threshold = data.read_i32()?;
 
-                destruct.bounding_box = Cube::decode(data, &None)?;
+                destruct.extents = Cube::decode(data, &None)?;
 
                 destruct.cannon_emitters = data.read_i32()?;
 
@@ -101,8 +101,8 @@ impl Cs2Parsed {
                     destruct.soft_collisions.push(SoftCollisions {
                         name: data.read_sized_string_u16()?,
                         transform: Transform4x4::decode(data, &None)?,
-                        uk_1: data.read_i16()?,
-                        point_1: Point2d::decode(data, &None)?,
+                        matrix_node_index: data.read_i16()?,
+                        radius_height: Point2d::decode(data, &None)?,
                     });
                 }
 
@@ -114,7 +114,7 @@ impl Cs2Parsed {
                         key: data.read_sized_string_u8()?,
                         name: data.read_sized_string_u8()?,
                         transform: Transform4x4::decode(data, &None)?,
-                        uk_1: data.read_i16()?
+                        matrix_node_index: data.read_i16()?
                     });
                 }
 
@@ -126,7 +126,7 @@ impl Cs2Parsed {
                         start: Point3d::decode(data, &None)?,
                         end: Point3d::decode(data, &None)?,
                         direction: Point3d::decode(data, &None)?,
-                        parent_index: data.read_u32()?
+                        platform_id: data.read_u32()?
                     });
                 }
 
@@ -143,14 +143,14 @@ impl Cs2Parsed {
                 destruct.f_1 = data.read_f32()?;
 
                 for _ in 0..data.read_u32()? {
-                    destruct.action_vfx.push(Vfx {
+                    destruct.incendiary_points_1.push(Vfx {
                         key: data.read_sized_string_u8()?,
                         matrix_1: Transform4x4::decode(data, &None)?,
                     });
                 }
 
                 for _ in 0..data.read_u32()? {
-                    destruct.action_vfx_attachments.push(Vfx {
+                    destruct.incendiary_points_2.push(Vfx {
                         key: data.read_sized_string_u8()?,
                         matrix_1: Transform4x4::decode(data, &None)?,
                     });
@@ -161,7 +161,7 @@ impl Cs2Parsed {
                     for _ in 0..data.read_u32()? {
                         vec.push(data.read_i16()?);
                     }
-                    destruct.action_vfx_triangles.push(vec);
+                    destruct.influence_map_1.push(vec);
                 }
 
                 for _ in 0..data.read_u32()? {
@@ -169,7 +169,7 @@ impl Cs2Parsed {
                     for _ in 0..data.read_u32()? {
                         vec.push(data.read_i16()?);
                     }
-                    destruct.bin_data_2.push(vec.clone());
+                    destruct.influence_map_2.push(vec.clone());
                 }
 
                 piece.destructs.push(destruct);
@@ -230,13 +230,13 @@ impl Cs2Parsed {
                     platform.normal.encode(buffer, &None)?;
                     platform.vertices.encode(buffer, &None)?;
 
-                    buffer.write_bool(platform.flag_1)?;
-                    buffer.write_bool(platform.flag_2)?;
-                    buffer.write_bool(platform.flag_3)?;
+                    buffer.write_bool(platform.no_teleport)?;
+                    buffer.write_bool(platform.is_ground)?;
+                    buffer.write_bool(platform.disabled)?;
                 }
 
-                buffer.write_i32(destruct.uk_2)?;
-                destruct.bounding_box.encode(buffer, &None)?;
+                buffer.write_i32(destruct.hit_points_threshold)?;
+                destruct.extents.encode(buffer, &None)?;
                 buffer.write_i32(destruct.cannon_emitters)?;
 
                 buffer.write_u32(destruct.arrow_emitters.len() as u32)?;
@@ -251,8 +251,8 @@ impl Cs2Parsed {
                 for soft_collision in &mut destruct.soft_collisions {
                     buffer.write_sized_string_u16(&soft_collision.name)?;
                     soft_collision.transform.encode(buffer, &None)?;
-                    buffer.write_i16(soft_collision.uk_1)?;
-                    soft_collision.point_1.encode(buffer, &None)?;
+                    buffer.write_i16(soft_collision.matrix_node_index)?;
+                    soft_collision.radius_height.encode(buffer, &None)?;
                 }
 
                 buffer.write_i32(destruct.uk_7)?;
@@ -263,7 +263,7 @@ impl Cs2Parsed {
                     buffer.write_sized_string_u8(&file_ref.name)?;
 
                     file_ref.transform.encode(buffer, &None)?;
-                    buffer.write_i16(file_ref.uk_1)?;
+                    buffer.write_i16(file_ref.matrix_node_index)?;
                 }
 
                 buffer.write_u32(destruct.ef_lines.len() as u32)?;
@@ -273,7 +273,7 @@ impl Cs2Parsed {
                     ef_line.start.encode(buffer, &None)?;
                     ef_line.end.encode(buffer, &None)?;
                     ef_line.direction.encode(buffer, &None)?;
-                    buffer.write_u32(ef_line.parent_index)?;
+                    buffer.write_u32(ef_line.platform_id)?;
                 }
 
                 buffer.write_u32(destruct.docking_lines.len() as u32)?;
@@ -286,28 +286,28 @@ impl Cs2Parsed {
 
                 buffer.write_f32(destruct.f_1)?;
 
-                buffer.write_u32(destruct.action_vfx.len() as u32)?;
-                for vfx in &mut destruct.action_vfx {
+                buffer.write_u32(destruct.incendiary_points_1.len() as u32)?;
+                for vfx in &mut destruct.incendiary_points_1 {
                     buffer.write_sized_string_u8(&vfx.key)?;
                     vfx.matrix_1.encode(buffer, &None)?;
                 }
 
-                buffer.write_u32(destruct.action_vfx_attachments.len() as u32)?;
-                for vfx in &mut destruct.action_vfx_attachments {
+                buffer.write_u32(destruct.incendiary_points_2.len() as u32)?;
+                for vfx in &mut destruct.incendiary_points_2 {
                     buffer.write_sized_string_u8(&vfx.key)?;
                     vfx.matrix_1.encode(buffer, &None)?;
                 }
 
-                buffer.write_u32(destruct.action_vfx_triangles.len() as u32)?;
-                for triangles in &destruct.action_vfx_triangles {
+                buffer.write_u32(destruct.influence_map_1.len() as u32)?;
+                for triangles in &destruct.influence_map_1 {
                     buffer.write_u32(triangles.len() as u32)?;
                     for triangle in triangles {
                         buffer.write_i16(*triangle)?;
                     }
                 }
 
-                buffer.write_u32(destruct.bin_data_2.len() as u32)?;
-                for bin_data in &destruct.bin_data_2 {
+                buffer.write_u32(destruct.influence_map_2.len() as u32)?;
+                for bin_data in &destruct.influence_map_2 {
                     buffer.write_u32(bin_data.len() as u32)?;
                     for bin_data in bin_data {
                         buffer.write_i16(*bin_data)?;
