@@ -186,7 +186,7 @@ pub struct Vertex {
     /// Four bytes as stored, whose meaning depends on the layout. DefaultMaterial layout: the vertex colour (BGRA; in cloth
     /// simulation vertices the alpha is the particle's weight, 0 pinned and 255 free). TextureComboVertexWind: the wind weights.
     /// CustomTerrain: the normal's bytes (z, y, x) and the blend weight in the alpha (0 on the plateau, 255 on the faces).
-    /// Weighted and Cinematic (version 8+), Grass, Uk12, Uk27: unknown.
+    /// Weighted and Cinematic (version 8+), Grass, Uk12, StandardSimple: unknown.
     uk_1: Vector4<u8>,
 
     /// Second position of the vertex (x, y, z, w). Seen in bow wave vertices and in tree vertices, where it's the LOD position:
@@ -276,14 +276,14 @@ impl Vertex {
         match vtype {
             VertexFormat::Static => match static_layout(version, mtype) {
                 MaterialType::TiledDirtmap |
-                MaterialType::ShipAmbientmap |
+                MaterialType::StandardAmbient |
                 MaterialType::Decal |
                 MaterialType::DecalDirtmap |
                 MaterialType::Dirtmap |
                 MaterialType::Cloth |
                 MaterialType::Unlit |
                 MaterialType::WaterDisplaceVolume |
-                MaterialType::Uk54 |
+                MaterialType::StandardV4 |
                 MaterialType::DefaultMaterial => {
                     v.position = data.read_vector_4_f32_normal_from_vector_4_f16()?;
                     v.texture_coordinate = data.read_vector_2_f32_from_vector_2_f16()?;
@@ -324,8 +324,9 @@ impl Vertex {
                 },
                 // These store no vertex data: their indices point to the vertices of another mesh.
                 MaterialType::StaticPointLight |
-                MaterialType::Uk56 |
-                MaterialType::Uk57 => {},
+                MaterialType::NonRenderable |
+                MaterialType::BurningFrameV3 |
+                MaterialType::RainV3 => {},
                 MaterialType::TextureCombo |
                 MaterialType::TextureComboVertexWind => {
                     v.position = data.read_vector_4_f32_normal_from_vector_4_f16()?;
@@ -335,7 +336,7 @@ impl Vertex {
                     v.bitangent = data.read_vector_4_f32_normal_from_vector_4_u8()?;
                     v.uk_1 = data.read_vector_4_u8()?;
                 },
-                MaterialType::Uk27 => {
+                MaterialType::StandardSimple => {
                     v.position = data.read_vector_4_f32_from_vec_3_f32()?;
                     v.texture_coordinate = Vector2::new(data.read_f32()?, data.read_f32()?);
                     v.texture_coordinate2 = Vector2::new(data.read_f32()?, data.read_f32()?);
@@ -482,14 +483,14 @@ impl Vertex {
         match vtype {
             VertexFormat::Static => match static_layout(version, mtype) {
                 MaterialType::TiledDirtmap |
-                MaterialType::ShipAmbientmap |
+                MaterialType::StandardAmbient |
                 MaterialType::Decal |
                 MaterialType::DecalDirtmap |
                 MaterialType::Dirtmap |
                 MaterialType::Cloth |
                 MaterialType::Unlit |
                 MaterialType::WaterDisplaceVolume |
-                MaterialType::Uk54 |
+                MaterialType::StandardV4 |
                 MaterialType::DefaultMaterial => {
                     data.write_vector_4_f32_normal_as_vector_4_f16(self.position)?;
                     data.write_vector_2_f32_as_vector_2_f16(self.texture_coordinate)?;
@@ -527,8 +528,9 @@ impl Vertex {
                     data.write_vector_4_f32(*self.position())?;
                 }
                 MaterialType::StaticPointLight |
-                MaterialType::Uk56 |
-                MaterialType::Uk57 => {}
+                MaterialType::NonRenderable |
+                MaterialType::BurningFrameV3 |
+                MaterialType::RainV3 => {}
                 MaterialType::TextureCombo |
                 MaterialType::TextureComboVertexWind => {
                     data.write_vector_4_f32_normal_as_vector_4_f16(self.position)?;
@@ -538,7 +540,7 @@ impl Vertex {
                     data.write_vector_4_f32_normal_as_vector_4_u8(self.bitangent)?;
                     data.write_vector_4_u8(self.uk_1)?;
                 }
-                MaterialType::Uk27 => {
+                MaterialType::StandardSimple => {
                     data.write_vector_4_f32_to_vector_3_f32(self.position)?;
                     data.write_f32(self.texture_coordinate.x)?;
                     data.write_f32(self.texture_coordinate.y)?;

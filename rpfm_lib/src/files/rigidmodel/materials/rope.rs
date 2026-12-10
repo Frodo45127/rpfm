@@ -14,18 +14,24 @@ use super::*;
 //                            Implementation
 //---------------------------------------------------------------------------//
 
-/// Rope materials of version 6 RigidModels: the default material, followed by the rope as a chain of nodes.
+/// Rope materials (Rope and RopeV5, the engine's `RS_ROPE_V6` and `RS_ROPE_V5`): the default material, then the rope's header
+/// (`ROPE_HEADER_V6`, 28 bytes; `ROPE_HEADER_V5` has no low point index, 24), its nodes (20 bytes each) and the links between them.
 ///
 /// There's one link fewer than nodes, and the file doesn't store their count.
 impl Material {
-    pub fn read_rope<R: ReadBytes>(data: &mut R, version: u32) -> Result<Self> {
+    pub fn read_rope<R: ReadBytes>(data: &mut R, version: u32, mtype: MaterialType) -> Result<Self> {
         let mut material = Self::read_default(data, version)?;
 
         let node_count = data.read_u32()?;
         let rope = &mut material.rope;
-        rope.attachments = Vector4::new(data.read_i32()?, data.read_i32()?, data.read_i32()?, data.read_i32()?);
-        rope.half_width = data.read_f32()?;
-        rope.break_node = data.read_u32()?;
+        rope.first_connection = data.read_i32()?;
+        rope.first_mesh_index = data.read_i32()?;
+        rope.last_connection = data.read_i32()?;
+        rope.last_mesh_index = data.read_i32()?;
+        rope.radius = data.read_f32()?;
+        if mtype != MaterialType::RopeV5 {
+            rope.low_point_index = data.read_u32()?;
+        }
 
         rope.nodes = Vec::with_capacity(node_count as usize);
         for _ in 0..node_count {
@@ -49,7 +55,7 @@ impl Material {
         Ok(material)
     }
 
-    pub fn write_rope<W: WriteBytes>(&self, buffer: &mut W, version: u32) -> Result<()> {
+    pub fn write_rope<W: WriteBytes>(&self, buffer: &mut W, version: u32, mtype: MaterialType) -> Result<()> {
         let rope = &self.rope;
         if rope.links.len() != rope.nodes.len().saturating_sub(1) {
             return Err(RLibError::EncodingRigidModelRopeLinkCountMismatch(rope.nodes.len(), rope.links.len()));
@@ -58,11 +64,14 @@ impl Material {
         self.write_default(buffer, version)?;
 
         buffer.write_u32(rope.nodes.len() as u32)?;
-        for attachment in rope.attachments.iter() {
-            buffer.write_i32(*attachment)?;
+        buffer.write_i32(rope.first_connection)?;
+        buffer.write_i32(rope.first_mesh_index)?;
+        buffer.write_i32(rope.last_connection)?;
+        buffer.write_i32(rope.last_mesh_index)?;
+        buffer.write_f32(rope.radius)?;
+        if mtype != MaterialType::RopeV5 {
+            buffer.write_u32(rope.low_point_index)?;
         }
-        buffer.write_f32(rope.half_width)?;
-        buffer.write_u32(rope.break_node)?;
 
         for node in &rope.nodes {
             buffer.write_f32(node.position.x)?;

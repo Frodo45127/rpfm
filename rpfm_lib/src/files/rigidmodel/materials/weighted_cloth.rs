@@ -10,20 +10,21 @@
 
 use super::*;
 
-/// Size in bytes of the name of a cloth bone.
-const CLOTH_BONE_NAME_SIZE: usize = 32;
+/// Size in bytes of the name of a cloth bone: 32 UTF-16 characters (the engine's `BONE_DATA::m_name`).
+const CLOTH_BONE_NAME_SIZE: usize = 64;
 
 //---------------------------------------------------------------------------//
 //                            Implementation
 //---------------------------------------------------------------------------//
 
-/// Weighted cloth materials of version 6 RigidModels: the default material, followed by the bones of the cloth simulation.
+/// Weighted cloth materials of version 6 RigidModels (the engine's `RS_WEIGHTED_CLOTH_V5`, its `WEIGHTED_CLOTH_MESH`): the default
+/// material, then the bone count, the main bone count and the bones (`BONE_DATA`, 124 bytes each).
 impl Material {
     pub fn read_weighted_cloth<R: ReadBytes>(data: &mut R, version: u32) -> Result<Self> {
         let mut material = Self::read_default(data, version)?;
 
         let bone_count = data.read_u32()?;
-        material.uk_1 = data.read_u32()?;
+        material.main_bone_count = data.read_u32()?;
         material.cloth_bones = Vec::with_capacity(bone_count as usize);
 
         for _ in 0..bone_count {
@@ -31,13 +32,7 @@ impl Material {
             material.cloth_bones.push(ClothBone {
                 name,
                 name_padding,
-                uk_1: Vector3::new(data.read_f32()?, data.read_f32()?, data.read_f32()?),
-                uk_2: data.read_u32()?,
-                uk_3: data.read_u32()?,
-                uk_4: data.read_u32()?,
-                uk_5: data.read_u32()?,
-                uk_6: data.read_u32()?,
-                free: data.read_f32()?,
+                weight: data.read_f32()?,
                 matrix: Matrix3x4::new(
                     data.read_f32()?, data.read_f32()?, data.read_f32()?, data.read_f32()?,
                     data.read_f32()?, data.read_f32()?, data.read_f32()?, data.read_f32()?,
@@ -55,19 +50,11 @@ impl Material {
         self.write_default(buffer, version)?;
 
         buffer.write_u32(self.cloth_bones.len() as u32)?;
-        buffer.write_u32(self.uk_1)?;
+        buffer.write_u32(self.main_bone_count)?;
 
         for bone in &self.cloth_bones {
             write_string_0padded_with_tail(buffer, &bone.name, &bone.name_padding, CLOTH_BONE_NAME_SIZE, true)?;
-            buffer.write_f32(bone.uk_1.x)?;
-            buffer.write_f32(bone.uk_1.y)?;
-            buffer.write_f32(bone.uk_1.z)?;
-            buffer.write_u32(bone.uk_2)?;
-            buffer.write_u32(bone.uk_3)?;
-            buffer.write_u32(bone.uk_4)?;
-            buffer.write_u32(bone.uk_5)?;
-            buffer.write_u32(bone.uk_6)?;
-            buffer.write_f32(bone.free)?;
+            buffer.write_f32(bone.weight)?;
 
             // The matrix is stored row by row, while nalgebra iterates matrices column by column.
             for row in bone.matrix.row_iter() {

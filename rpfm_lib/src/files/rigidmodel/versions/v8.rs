@@ -57,7 +57,7 @@ impl RigidModel {
                 mesh.mesh.material_type = MaterialType::try_from(data.read_u16()?)?;
 
                 // Possible mesh lenght.
-                let _render_flags = data.read_u16()?;
+                mesh.mesh.render_flags = data.read_u16()?;
                 let _mesh_section_size = data.read_u32()?;
                 let _vertex_offset = data.read_u32()?;
                 let vertex_count = data.read_u32()?;
@@ -147,7 +147,7 @@ impl RigidModel {
                 let mut mesh_header = vec![];
                 mesh_header.write_u16(u16::from(mesh.mesh.material_type))?;
 
-                mesh_header.write_u16(0)?;
+                mesh_header.write_u16(mesh.mesh.render_flags)?;
                 mesh_header.write_u32(24 + mesh_data.len() as u32)?;
                 mesh_header.write_u32(24 + offset_start_vertices as u32)?;
 

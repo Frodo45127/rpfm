@@ -41,7 +41,7 @@
 //! - **Standard rendering**: DefaultMaterial, Decal, Tree, Grass, Water
 //! - **Skeletal animation**: WeightedSkin, WeightedCloth
 //! - **Terrain**: RsTerrain, WeightedTextureBlend, TiledDirtmap
-//! - **Special effects**: Collision, DebugGeometry, PointLight
+//! - **Special effects**: Collision, DebugGeometry, StaticPointLight
 //!
 //! Each material type determines:
 //! - Which vertex format is used (affects vertex compression and available data)
@@ -215,6 +215,9 @@ pub struct Mesh {
 
     /// Material type determines vertex format and material data structure.
     material_type: MaterialType,
+
+    /// The block's render flags (the engine's `MESH_HEADER_V3::m_render_flags`, which it reads at draw time). 0 in every Attila file.
+    render_flags: u16,
 
     /// Raw shader parameter data (format not fully documented).
     shader_params: ShaderParams,

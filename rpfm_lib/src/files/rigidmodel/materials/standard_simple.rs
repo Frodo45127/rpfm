@@ -16,7 +16,7 @@ use super::*;
 
 /// Materials of type 27: the strings of the default material.
 impl Material {
-    pub fn read_uk_27<R: ReadBytes>(data: &mut R, version: u32) -> Result<Self> {
+    pub fn read_standard_simple<R: ReadBytes>(data: &mut R, version: u32) -> Result<Self> {
         Ok(Self {
             name: read_padded_string(data, version, PADDED_SIZE_32)?,
             texture_directory: read_padded_string(data, version, PADDED_SIZE_256)?,
@@ -25,7 +25,7 @@ impl Material {
         })
     }
 
-    pub fn write_uk_27<W: WriteBytes>(&self, data: &mut W, version: u32) -> Result<()> {
+    pub fn write_standard_simple<W: WriteBytes>(&self, data: &mut W, version: u32) -> Result<()> {
         write_padded_string(data, version, &self.name, PADDED_SIZE_32)?;
         write_padded_string(data, version, &self.texture_directory, PADDED_SIZE_256)?;
         write_padded_string(data, version, &self.filters, PADDED_SIZE_256)

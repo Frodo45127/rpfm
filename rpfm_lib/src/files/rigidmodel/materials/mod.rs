@@ -43,7 +43,7 @@
 //! ## Special Effects
 //! - **Collision (61)**, **CollisionShape (62)**: Collision meshes (invisible)
 //! - **DebugGeometry (46)**: Debug visualization
-//! - **PointLight (38)**, **StaticPointLight (45)**: Light sources
+//! - **VertexWindV2 (38)**, **StaticPointLight (45)**: Light sources
 //! - **Rope (93)**: Rope rendering
 //!
 //! ## Projected Decals
@@ -97,13 +97,14 @@ mod cloth;
 mod collision_shape;
 mod custom_terrain;
 mod default;
+mod non_renderable;
 mod rs_terrain;
 mod rope;
 mod rs_river;
 mod static_point_light;
 mod texture_combo;
-mod uk_27;
-mod uk_54;
+mod standard_simple;
+mod standard_v4;
 mod weighted_cloth;
 mod projected_decal;
 mod projected_decal_v4;
@@ -122,7 +123,7 @@ mod weighted_texture_blend;
 ///
 /// # Categories
 ///
-/// - **22-46**: Effects and special materials (BowWave, PointLight, DebugGeometry)
+/// - **22-46**: Effects and special materials (BowWave, VertexWindV2, DebugGeometry)
 /// - **49-64**: Terrain and campaign materials
 /// - **65-82**: Weighted (skeletal) materials and variants
 /// - **83-100**: Water, unlit, terrain blends, projected decals
@@ -131,35 +132,44 @@ mod weighted_texture_blend;
 pub enum MaterialType {
     /// Boat bow wave effect (water displacement).
     BowWave = 22,
-    /// Non-rendered material (collision, occlusion, etc.).
+    /// A placeholder the game draws nothing of (the engine's `RS_NO_RENDER`): a name and a transform, like the points ships hang their
+    /// flags from. Its vertices store no data: the vertex count is kept, and the indices.
     NonRenderable = 26,
-    /// Unknown material, seen in an old test skybox.
-    Uk27 = 27,
+    /// The engine's `RS_STANDARD_SIMPLE`, seen in versions 1 and 3 (Attila's `test_box` skybox). Attila's engine draws nothing of it.
+    StandardSimple = 27,
+    /// The engine's `RS_POINT_LIGHT`, an older point light. Attila's engine draws nothing of it, and no layout is known.
+    PointLight = 28,
     /// Texture combo with vertex-based wind animation.
     TextureComboVertexWind = 29,
     /// Combined texture material.
     TextureCombo = 30,
     /// Waterfall decal effect.
     DecalWaterfall = 31,
-    /// Simplified standard material.
-    StandardSimple = 32,
-    /// Campaign map tree rendering.
-    CampaignTrees = 34,
-    /// Dynamic point light source.
-    PointLight = 38,
-    /// Static baked point light.
+    /// The engine's `RS_STANDARD_V3`. Attila's engine draws nothing of it, and no layout is known.
+    StandardV3 = 32,
+    /// The engine's `RS_BURNING_PANEL_V2`. Attila's engine draws nothing of it, and no layout is known.
+    BurningPanelV2 = 34,
+    /// The engine's `RS_VERTEX_WIND_V2`. Attila's engine draws nothing of it, and no layout is known.
+    VertexWindV2 = 38,
+    /// The engine's `RS_TREE_CAMPAIGN_V2`: a campaign tree. Attila's engine reads two names from its header, but its full layout isn't
+    /// known and no file has one, so it isn't read.
+    TreeCampaignV2 = 40,
+    /// A point light (the engine's `RS_POINT_LIGHT_V2`): the name of a light of `lighting/lights.xml` and its position.
     StaticPointLight = 45,
     /// Debug visualization geometry (wireframe, normals, etc.).
     DebugGeometry = 46,
     /// The older river block of the tiles' meshes, inner and outfield alike (the engine's `RS_RIVER_depreciated` in Rome 2, Attila
     /// and Warhammer III): Rome 2's rivers and Attila's older tiles'.
     RsRiverDeprecated = 48,
-    /// Unknown material, seen in some statues. Has no vertex format.
-    Uk54 = 54,
-    /// Unknown material, seen in the burning variant of some buildings. Has no vertex data, only indices into the vertices of another mesh.
-    Uk56 = 56,
-    /// Unknown material, seen in the rain variant of some buildings. Has no vertex data, only indices into the vertices of another mesh.
-    Uk57 = 57,
+    /// The engine's `RS_STANDARD_V4`, seen in versions 1 and 3 (statues, the Greek agora buildings). Has no vertex format. Attila's
+    /// engine draws nothing of it.
+    StandardV4 = 54,
+    /// The engine's `RS_BURNING_FRAME_V3`, seen in versions 1 and 3 (the burning variant of some buildings). Has no vertex data, only
+    /// indices into the vertices of another mesh. Attila's engine draws nothing of it.
+    BurningFrameV3 = 56,
+    /// The engine's `RS_RAIN_V3`, seen in versions 1 and 3 (the rain variant of some buildings). Has no vertex data, only indices into
+    /// the vertices of another mesh. Attila's engine draws nothing of it.
+    RainV3 = 57,
     /// Custom terrain material variant.
     CustomTerrain = 49,
     /// Cloth material with skeletal weights and physics.
@@ -172,8 +182,8 @@ pub enum MaterialType {
     CollisionShape = 62,
     /// Tiled dirt texture mapping.
     TiledDirtmap = 63,
-    /// Ship ambient mapping (possibly incorrect identification).
-    ShipAmbientmap = 64,
+    /// The standard material with an ambient occlusion map (the engine's `RS_STANDARD_AMBIENT_V5`; ships, buildings).
+    StandardAmbient = 64,
     /// Generic weighted material (skeletal animation).
     Weighted = 65,
     /// Terrain block of the tiles' meshes (the engine's `RS_TERRAIN` in Rome 2, `RS_TERRAIN_depreciated` from Attila on).
@@ -227,7 +237,9 @@ pub enum MaterialType {
     RsRiver = 90,
     /// Water displacement volume (physics interaction).
     WaterDisplaceVolume = 91,
-    /// Rope rendering material.
+    /// A rope of the older layout (the engine's `RS_ROPE_V5`): as Rope's, without the header's low point index.
+    RopeV5 = 92,
+    /// A rope (the engine's `RS_ROPE_V6`): the default material, then the rope's header and its nodes and links.
     Rope = 93,
     /// Campaign map vegetation.
     CampaignVegetation = 94,
@@ -284,22 +296,41 @@ pub struct Material {
     /// They're kept so the file is written back as it was.
     name_padding: Vec<u8>,
 
-    /// Terrain blocks (RsTerrain, and up to version 6 ProjectedDecalV4): the tile's size in metres along x.
-    /// Projected decals, WeightedTextureBlend: unknown. WeightedCloth, CollisionShape: 0 in every Attila file.
+    /// WeightedTextureBlend from version 7 (Warhammer): the six values after its name, whose meaning isn't known (`uk_1` to `uk_6`).
     uk_1: u32,
-    /// Terrain blocks: the tile's size in metres along z. ProjectedDecalV2/V3, WeightedTextureBlend: unknown.
     uk_2: u32,
-    /// Terrain blocks: the height samples per row (the size along x plus 1). ProjectedDecalV2/V3, WeightedTextureBlend: unknown.
     uk_3: u32,
-    /// Terrain blocks: 1 in every file. ProjectedDecalV3: the decal box's turn about y in radians, an f32 stored as its bits
-    /// (`f32::from_bits`). WeightedTextureBlend: unknown.
     uk_4: u32,
-    /// Terrain blocks: 16 in every file. WeightedTextureBlend: unknown.
     uk_5: u32,
-    /// ProjectedDecalV4 up to version 6 (a terrain block): the block's index count (BOB counts the indices of its surface triangles).
-    /// WeightedTextureBlend: unknown.
     uk_6: u32,
-
+    /// Terrain blocks (RsTerrain; up to version 6 WeightedTextureBlend and ProjectedDecalV4): the header's second name, empty in every
+    /// Attila file (the engine's `RIGID_TERRAIN_MESH_HEADER::m_duplicate_name`).
+    duplicate_name: String,
+    /// Terrain blocks: the tile's size along x, in metres (`m_tile_dimension_x`).
+    tile_dimension_x: u32,
+    /// Terrain blocks: the tile's size along z, in metres (`m_tile_dimension_y`).
+    tile_dimension_y: u32,
+    /// Terrain blocks: the height samples per row, the size along x plus 1 (`m_tile_pitch`).
+    tile_pitch: u32,
+    /// Terrain blocks: the step between samples, 1 in every file (`m_tile_step`).
+    tile_step: u32,
+    /// Terrain blocks: the overlap size, 16 in every file (`m_overlap_size`).
+    overlap_size: u32,
+    /// Terrain blocks with the second header (up to version 6 WeightedTextureBlend and ProjectedDecalV4): the shadow index count
+    /// (`RIGID_TERRAIN_MESH_HEADER_V2::m_shadow_indices`; BOB counts the indices of the block's surface triangles).
+    shadow_indices: u32,
+    /// Projected decals: the decal's type (`PROJECTED_DECAL_HEADER::m_decal_type`).
+    decal_type: u32,
+    /// ProjectedDecalV2 and V3: the decal's parallax scale (`m_parallax_scale`).
+    parallax_scale: f32,
+    /// ProjectedDecalV2 and V3: whether the decal is tiled, as a float (`m_tiled`).
+    tiled: f32,
+    /// ProjectedDecalV3: the decal box's turn about y, in radians (`m_decal_angle`).
+    decal_angle: f32,
+    /// CollisionShape: the shape (`COLLISION_SHAPE_HEADER_V5::m_shape`: 0 sphere, 1 ellipse, 2 box, 3 cylinder; 0 in every Attila file).
+    collision_shape: u32,
+    /// WeightedCloth: the main bone count (`WEIGHTED_CLOTH_MESH::m_num_main_bones`; 0 in every Attila file).
+    main_bone_count: u32,
     /// Directory path for texture files (relative to game data directory).
     texture_directory: String,
 
@@ -353,7 +384,8 @@ pub struct Material {
     /// Texture list with type and path for each texture.
     textures: Vec<Texture>,
     
-    /// String shader parameters (index, value pairs).
+    /// String shader parameters (index, value pairs). No Attila file has any, and Attila's engine steps over them as fixed 24-byte
+    /// records (its in-memory `PARAM_STRING_ENTRY`, which holds a pointer), so their layout here (an i32 and a sized string) is a guess.
     params_string: Vec<(i32, String)>,
     /// Float shader parameters (index, value pairs).
     params_f32: Vec<(i32, f32)>,
@@ -395,15 +427,25 @@ pub struct AttachmentPointEntry {
 #[getset(get = "pub", get_mut = "pub", set = "pub")]
 pub struct Rope {
 
-    /// Unknown indices, or -1. Likely what the rope is attached to.
-    attachments: Vector4<i32>,
+    /// The connection the rope's first node is tied to, or -1 (the engine's `ROPE_HEADER_V6::m_first_connection`).
+    first_connection: i32,
 
-    /// Half the width of the drawn rope ribbon, in model units (around 0.03). The simulation doesn't read it.
-    half_width: f32,
+    /// The mesh the first connection is on, or -1 (`m_first_mesh_index`).
+    first_mesh_index: i32,
 
-    /// Probably the node released when the rope breaks under ship damage (0, 3, 8, 16, 32 or 64): the game frees this node and
-    /// detaches the rope entry with it. Not checked in game.
-    break_node: u32,
+    /// The connection the rope's last node is tied to, or -1 (`m_last_connection`). When it's set, the game walks the nodes from the
+    /// last to the first.
+    last_connection: i32,
+
+    /// The mesh the last connection is on, or -1 (`m_last_mesh_index`).
+    last_mesh_index: i32,
+
+    /// The rope's radius, in model units (around 0.03): half the width of the drawn ribbon (`m_radius`).
+    radius: f32,
+
+    /// The rope's low point, a node index (`m_low_point_index`; 0, 3, 8, 16, 32 or 64 in Attila's files). Only in Rope (version 6 of
+    /// the header): RopeV5 doesn't store it, and reads as 0.
+    low_point_index: u32,
 
     /// Nodes of the rope, from one end to the other.
     nodes: Vec<RopeNode>,
@@ -447,41 +489,25 @@ pub struct RopeLink {
 #[getset(get = "pub", get_mut = "pub", set = "pub")]
 pub struct ClothBone {
 
-    /// Name of the bone.
+    /// Name of the bone: 32 UTF-16 characters (the engine's `BONE_DATA::m_name`).
     name: String,
 
-    /// Bytes found after the end of `name` in its padded field, usually leftovers of the program that wrote the file.
-    /// They're kept so the file is written back as it was.
+    /// Bytes found after the end of `name` in its padded field, leftovers of the program that wrote the file: in Attila's files the
+    /// second half of the field holds the same bytes in every bone of a mesh (once read as unknown values). They're kept so the file
+    /// is written back as it was.
     name_padding: Vec<u8>,
 
-    /// Unknown values. (100, 200, 400) in every Attila file.
-    uk_1: Vector3<f32>,
+    /// The bone's weight in the simulation (`m_weight`): 1 when its particle is free, 0 when it's pinned, as the pin state of its
+    /// simulation vertex.
+    weight: f32,
 
-    /// Unknown value. 12 in every Attila file.
-    uk_2: u32,
-
-    /// Unknown value. 64 in every Attila file.
-    uk_3: u32,
-
-    /// Unknown value, the same for all the bones of a mesh: likely a pointer the exporter left behind.
-    uk_4: u32,
-
-    /// Unknown value. 24 or 25.
-    uk_5: u32,
-
-    /// Unknown value. 24 or 25.
-    uk_6: u32,
-
-    /// 1 when the bone's particle is free, 0 when it's pinned: a copy of the pin state of its simulation vertex.
-    free: f32,
-
-    /// Transform of the bone.
+    /// Transform of the bone: its inverse bind pose (`m_matrix`).
     matrix: Matrix3x4<f32>,
 
-    /// Index of the parent bone, or -1.
+    /// Index of the parent bone, or -1 (`m_parent_index`).
     parent_index: i32,
 
-    /// Index of the vertex of the mesh the bone is attached to.
+    /// Index of the vertex of the mesh the bone is attached to (`m_vertex_index`).
     vertex_index: u32,
 }
 
@@ -603,20 +629,22 @@ impl Material {
             MaterialType::CustomTerrain => Self::read_custom_terrain(data, version)?,
             MaterialType::CollisionShape => Self::read_collision_shape(data, version)?,
             MaterialType::WeightedCloth if version <= 6 => Self::read_weighted_cloth(data, version)?,
-            MaterialType::Rope if version <= 6 => Self::read_rope(data, version)?,
+            MaterialType::RopeV5 |
+            MaterialType::Rope if version <= 6 => Self::read_rope(data, version, mtype)?,
+            MaterialType::NonRenderable => Self::read_non_renderable(data, version)?,
             MaterialType::TextureCombo |
             MaterialType::TextureComboVertexWind => Self::read_texture_combo(data, version)?,
             MaterialType::StaticPointLight => Self::read_static_point_light(data, version)?,
-            MaterialType::Uk27 => Self::read_uk_27(data, version)?,
-            MaterialType::Uk54 |
-            MaterialType::Uk56 |
-            MaterialType::Uk57 => Self::read_uk_54(data, version, mtype)?,
+            MaterialType::StandardSimple => Self::read_standard_simple(data, version)?,
+            MaterialType::StandardV4 |
+            MaterialType::BurningFrameV3 |
+            MaterialType::RainV3 => Self::read_standard_v4(data, version, mtype)?,
             MaterialType::AlphaBlend => Self::read_alpha_blend(data, version)?,
             MaterialType::Cloth => Self::read_cloth(data, version)?,
             MaterialType::ProjectedDecalV4 |
             MaterialType::Water |
             MaterialType::TiledDirtmap |
-            MaterialType::ShipAmbientmap |
+            MaterialType::StandardAmbient |
             MaterialType::TerrainBlend |
             MaterialType::Weighted |
             MaterialType::Grass |
@@ -629,8 +657,11 @@ impl Material {
             MaterialType::WeightedDecal |
             MaterialType::WeightedDecalDirtmap |
             MaterialType::WeightedDirtmap |
+            MaterialType::WeightedSkinDecal |
+            MaterialType::WeightedSkinDecalDirtmap |
             MaterialType::WeightedSkinDirtmap |
             MaterialType::Unlit |
+            MaterialType::WeightedUnlit |
             MaterialType::TreeBillboardMaterial |
             MaterialType::WaterDisplaceVolume |
             MaterialType::CampaignVegetation |
@@ -663,20 +694,22 @@ impl Material {
             MaterialType::CustomTerrain => self.write_custom_terrain(buffer, version)?,
             MaterialType::CollisionShape => self.write_collision_shape(buffer, version)?,
             MaterialType::WeightedCloth if version <= 6 => self.write_weighted_cloth(buffer, version)?,
-            MaterialType::Rope if version <= 6 => self.write_rope(buffer, version)?,
+            MaterialType::RopeV5 |
+            MaterialType::Rope if version <= 6 => self.write_rope(buffer, version, mtype)?,
+            MaterialType::NonRenderable => self.write_non_renderable(buffer, version)?,
             MaterialType::TextureCombo |
             MaterialType::TextureComboVertexWind => self.write_texture_combo(buffer, version)?,
             MaterialType::StaticPointLight => self.write_static_point_light(buffer, version)?,
-            MaterialType::Uk27 => self.write_uk_27(buffer, version)?,
-            MaterialType::Uk54 |
-            MaterialType::Uk56 |
-            MaterialType::Uk57 => self.write_uk_54(buffer, version, mtype)?,
+            MaterialType::StandardSimple => self.write_standard_simple(buffer, version)?,
+            MaterialType::StandardV4 |
+            MaterialType::BurningFrameV3 |
+            MaterialType::RainV3 => self.write_standard_v4(buffer, version, mtype)?,
             MaterialType::AlphaBlend => self.write_alpha_blend(buffer, version)?,
             MaterialType::Cloth => self.write_cloth(buffer, version)?,
             MaterialType::ProjectedDecalV4 |
             MaterialType::Water |
             MaterialType::TiledDirtmap |
-            MaterialType::ShipAmbientmap |
+            MaterialType::StandardAmbient |
             MaterialType::TerrainBlend |
             MaterialType::Weighted |
             MaterialType::Grass |
@@ -689,8 +722,11 @@ impl Material {
             MaterialType::WeightedDecal |
             MaterialType::WeightedDecalDirtmap |
             MaterialType::WeightedDirtmap |
+            MaterialType::WeightedSkinDecal |
+            MaterialType::WeightedSkinDecalDirtmap |
             MaterialType::WeightedSkinDirtmap |
             MaterialType::Unlit |
+            MaterialType::WeightedUnlit |
             MaterialType::TreeBillboardMaterial |
             MaterialType::WaterDisplaceVolume |
             MaterialType::CampaignVegetation |
@@ -708,26 +744,28 @@ impl TryFrom<u16> for MaterialType {
         match value {
             _ if value == Self::BowWave as u16 => Ok(Self::BowWave),
             _ if value == Self::NonRenderable as u16 => Ok(Self::NonRenderable),
-            _ if value == Self::Uk27 as u16 => Ok(Self::Uk27),
+            _ if value == Self::StandardSimple as u16 => Ok(Self::StandardSimple),
+            _ if value == Self::PointLight as u16 => Ok(Self::PointLight),
             _ if value == Self::TextureComboVertexWind as u16 => Ok(Self::TextureComboVertexWind),
             _ if value == Self::TextureCombo as u16 => Ok(Self::TextureCombo),
             _ if value == Self::DecalWaterfall as u16 => Ok(Self::DecalWaterfall),
-            _ if value == Self::StandardSimple as u16 => Ok(Self::StandardSimple),
-            _ if value == Self::CampaignTrees as u16 => Ok(Self::CampaignTrees),
-            _ if value == Self::PointLight as u16 => Ok(Self::PointLight),
+            _ if value == Self::StandardV3 as u16 => Ok(Self::StandardV3),
+            _ if value == Self::BurningPanelV2 as u16 => Ok(Self::BurningPanelV2),
+            _ if value == Self::VertexWindV2 as u16 => Ok(Self::VertexWindV2),
+            _ if value == Self::TreeCampaignV2 as u16 => Ok(Self::TreeCampaignV2),
             _ if value == Self::StaticPointLight as u16 => Ok(Self::StaticPointLight),
             _ if value == Self::DebugGeometry as u16 => Ok(Self::DebugGeometry),
             _ if value == Self::RsRiverDeprecated as u16 => Ok(Self::RsRiverDeprecated),
-            _ if value == Self::Uk54 as u16 => Ok(Self::Uk54),
-            _ if value == Self::Uk56 as u16 => Ok(Self::Uk56),
-            _ if value == Self::Uk57 as u16 => Ok(Self::Uk57),
+            _ if value == Self::StandardV4 as u16 => Ok(Self::StandardV4),
+            _ if value == Self::BurningFrameV3 as u16 => Ok(Self::BurningFrameV3),
+            _ if value == Self::RainV3 as u16 => Ok(Self::RainV3),
             _ if value == Self::CustomTerrain as u16 => Ok(Self::CustomTerrain),
             _ if value == Self::WeightedCloth as u16 => Ok(Self::WeightedCloth),
             _ if value == Self::Cloth as u16 => Ok(Self::Cloth),
             _ if value == Self::Collision as u16 => Ok(Self::Collision),
             _ if value == Self::CollisionShape as u16 => Ok(Self::CollisionShape),
             _ if value == Self::TiledDirtmap as u16 => Ok(Self::TiledDirtmap),
-            _ if value == Self::ShipAmbientmap as u16 => Ok(Self::ShipAmbientmap),
+            _ if value == Self::StandardAmbient as u16 => Ok(Self::StandardAmbient),
             _ if value == Self::Weighted as u16 => Ok(Self::Weighted),
             _ if value == Self::RsTerrain as u16 => Ok(Self::RsTerrain),
             _ if value == Self::ProjectedDecal as u16 => Ok(Self::ProjectedDecal),
@@ -754,6 +792,7 @@ impl TryFrom<u16> for MaterialType {
             _ if value == Self::TreeBillboardMaterial as u16 => Ok(Self::TreeBillboardMaterial),
             _ if value == Self::RsRiver as u16 => Ok(Self::RsRiver),
             _ if value == Self::WaterDisplaceVolume as u16 => Ok(Self::WaterDisplaceVolume),
+            _ if value == Self::RopeV5 as u16 => Ok(Self::RopeV5),
             _ if value == Self::Rope as u16 => Ok(Self::Rope),
             _ if value == Self::CampaignVegetation as u16 => Ok(Self::CampaignVegetation),
             _ if value == Self::ProjectedDecalV3 as u16 => Ok(Self::ProjectedDecalV3),

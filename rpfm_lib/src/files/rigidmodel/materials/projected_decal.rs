@@ -14,8 +14,9 @@ use super::*;
 //                            Implementation
 //---------------------------------------------------------------------------//
 
-/// Projected decal materials of version 6 RigidModels: the decal's texture path, a flag, and since `ProjectedDecalV2`,
-/// the box the decal is projected in.
+/// Projected decal materials of version 6 RigidModels (the engine's `PROJECTED_DECAL_HEADER`, `_V2` and `_V3`): the decal's texture
+/// path and its type, and since ProjectedDecalV2 the box the decal is projected in, its parallax scale and tiling, and in
+/// ProjectedDecalV3 its angle.
 impl Material {
     pub fn read_projected_decal<R: ReadBytes>(data: &mut R, version: u32, mtype: MaterialType) -> Result<Self> {
         let mut material = Self {
@@ -28,15 +29,15 @@ impl Material {
             material.decal_size = Vector3::new(data.read_f32()?, data.read_f32()?, data.read_f32()?);
         }
 
-        material.uk_1 = data.read_u32()?;
+        material.decal_type = data.read_u32()?;
 
         if mtype != MaterialType::ProjectedDecal {
-            material.uk_2 = data.read_u32()?;
-            material.uk_3 = data.read_u32()?;
+            material.parallax_scale = data.read_f32()?;
+            material.tiled = data.read_f32()?;
         }
 
         if mtype == MaterialType::ProjectedDecalV3 {
-            material.uk_4 = data.read_u32()?;
+            material.decal_angle = data.read_f32()?;
         }
 
         Ok(material)
@@ -54,15 +55,15 @@ impl Material {
             data.write_f32(self.decal_size.z)?;
         }
 
-        data.write_u32(self.uk_1)?;
+        data.write_u32(self.decal_type)?;
 
         if mtype != MaterialType::ProjectedDecal {
-            data.write_u32(self.uk_2)?;
-            data.write_u32(self.uk_3)?;
+            data.write_f32(self.parallax_scale)?;
+            data.write_f32(self.tiled)?;
         }
 
         if mtype == MaterialType::ProjectedDecalV3 {
-            data.write_u32(self.uk_4)?;
+            data.write_f32(self.decal_angle)?;
         }
 
         Ok(())

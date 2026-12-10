@@ -8,7 +8,6 @@
 // https://github.com/Frodo45127/rpfm/blob/master/LICENSE.
 //---------------------------------------------------------------------------//
 
-use crate::files::rigidmodel::PADDED_SIZE_64;
 
 use super::*;
 
@@ -16,29 +15,14 @@ use super::*;
 //                            Implementation
 //---------------------------------------------------------------------------//
 
+/// ProjectedDecalV4 up to version 6, where this id is a terrain block of the tiles' meshes (the engine's `RS_TERRAIN_V4`): the terrain
+/// header with the shadow index count, as BOB writes it (see `rs_terrain.rs`).
 impl Material {
     pub fn read_projected_decal_v4<R: ReadBytes>(data: &mut R, version: u32) -> Result<Self> {
-        Ok(Self {
-            name: read_padded_string(data, version, PADDED_SIZE_64)?,
-            uk_1: data.read_u32()?,
-            uk_2: data.read_u32()?,
-            uk_3: data.read_u32()?,
-            uk_4: data.read_u32()?,
-            uk_5: data.read_u32()?,
-            uk_6: data.read_u32()?,
-            ..Default::default()
-        })
+        Self::read_terrain_header(data, version, true)
     }
 
     pub fn write_projected_decal_v4<W: WriteBytes>(&self, data: &mut W, version: u32) -> Result<()> {
-        write_padded_string(data, version, self.name(), PADDED_SIZE_64)?;
-        data.write_u32(*self.uk_1())?;
-        data.write_u32(*self.uk_2())?;
-        data.write_u32(*self.uk_3())?;
-        data.write_u32(*self.uk_4())?;
-        data.write_u32(*self.uk_5())?;
-        data.write_u32(*self.uk_6())?;
-
-        Ok(())
+        self.write_terrain_header(data, version, true)
     }
 }
