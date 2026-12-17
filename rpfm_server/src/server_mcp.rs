@@ -287,6 +287,19 @@ impl IntoCallToolResult for JobToolResponse {
 #[tool_handler(router = self.tool_router)]
 impl rmcp::ServerHandler for McpServer {
 
+    /// Advertises only stateful MCP protocol revisions.
+    ///
+    /// Per SEP-2567, `2026-07-28` requests are served statelessly by `rmcp` (creating a fresh
+    /// session on every request), which breaks stateful tools like `open_packfiles` and `set_game_selected`.
+    fn supported_protocol_versions(&self) -> std::borrow::Cow<'static, [rmcp::model::ProtocolVersion]> {
+        std::borrow::Cow::Borrowed(&[
+            rmcp::model::ProtocolVersion::V_2024_11_05,
+            rmcp::model::ProtocolVersion::V_2025_03_26,
+            rmcp::model::ProtocolVersion::V_2025_06_18,
+            rmcp::model::ProtocolVersion::V_2025_11_25,
+        ])
+    }
+
     async fn discover(&self, _context: RequestContext<RoleServer>) -> Result<DiscoverResult, McpError> {
         Ok(DiscoverResult::from_server_info(self.supported_protocol_versions().into_owned(), self.get_info())
             .with_ttl_ms(MCP_CACHE_TTL_MS)
