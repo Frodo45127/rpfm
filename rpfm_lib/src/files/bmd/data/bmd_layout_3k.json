@@ -1,0 +1,459 @@
+{
+ "BATTLE_MAP_DEFINITION_DATA@27": [
+  ["e", "BATTLEFIELD_BUILDING_LIST"], ["e", "BATTLEFIELD_BUILDING_LIST_FAR"], ["e", "CAPTURE_LOCATION_SET"], ["e", "EF_LINE_LIST"],
+  ["e", "GO_OUTLINES"], ["e", "NON_TERRAIN_OUTLINES"], ["e", "ZONES_TEMPLATE_LIST"], ["e", "PREFAB_INSTANCE_LIST"],
+  ["e", "BMD_OUTLINE_LIST"], ["e", "TERRAIN_OUTLINES"], ["e", "LITE_BUILDING_OUTLINES"], ["e", "CAMERA_ZONES"],
+  ["e", "CIVILIAN_DEPLOYMENT_LIST"], ["e", "CIVILIAN_SHELTER_LIST"], ["e", "PROP_LIST"], ["e", "PARTICLE_EMITTER_LIST"], ["e", "AI_HINTS"],
+  ["e", "LIGHT_PROBE_LIST"], ["e", "TERRAIN_STENCIL_TRIANGLE_LIST"], ["e", "POINT_LIGHT_LIST"], ["e", "BUILDING_PROJECTILE_EMITTER_LIST"],
+  ["e", "PLAYABLE_AREA"], ["e", "CUSTOM_MATERIAL_MESH_LIST"], ["e", "TERRAIN_STENCIL_BLEND_TRIANGLE_LIST"], ["e", "SPOT_LIGHT_LIST"],
+  ["e", "SOUND_SHAPE_LIST"], ["e", "COMPOSITE_SCENE_LIST"], ["e", "BUILDING_SLOT_LIST"], ["e", "DEPLOYMENT_LIST"],
+  ["e", "BMD_CATCHMENT_AREA_LIST"], ["e", "LF_FLATTEN_TRIANGLE_LIST"], ["e", "TREE_LIST_REFERENCE_LIST"], ["e", "GRASS_LIST_REFERENCE_LIST"]
+ ],
+ "BATTLE_MAP_DEFINITION_DATA@28": [
+  ["e", "META_DATA_KEYS"], ["e", "BATTLEFIELD_BUILDING_LIST"], ["e", "BATTLEFIELD_BUILDING_LIST_FAR"], ["e", "CAPTURE_LOCATION_SET"],
+  ["e", "EF_LINE_LIST"], ["e", "GO_OUTLINES"], ["e", "NON_TERRAIN_OUTLINES"], ["e", "ZONES_TEMPLATE_LIST"], ["e", "PREFAB_INSTANCE_LIST"],
+  ["e", "BMD_OUTLINE_LIST"], ["e", "TERRAIN_OUTLINES"], ["e", "LITE_BUILDING_OUTLINES"], ["e", "CAMERA_ZONES"],
+  ["e", "CIVILIAN_DEPLOYMENT_LIST"], ["e", "CIVILIAN_SHELTER_LIST"], ["e", "PROP_LIST"], ["e", "PARTICLE_EMITTER_LIST"], ["e", "AI_HINTS"],
+  ["e", "LIGHT_PROBE_LIST"], ["e", "TERRAIN_STENCIL_TRIANGLE_LIST"], ["e", "POINT_LIGHT_LIST"], ["e", "BUILDING_PROJECTILE_EMITTER_LIST"],
+  ["e", "PLAYABLE_AREA"], ["e", "CUSTOM_MATERIAL_MESH_LIST"], ["e", "TERRAIN_STENCIL_BLEND_TRIANGLE_LIST"], ["e", "SPOT_LIGHT_LIST"],
+  ["e", "SOUND_SHAPE_LIST"], ["e", "COMPOSITE_SCENE_LIST"], ["e", "BUILDING_SLOT_LIST"], ["e", "DEPLOYMENT_LIST"],
+  ["e", "BMD_CATCHMENT_AREA_LIST"], ["e", "LF_FLATTEN_TRIANGLE_LIST"], ["e", "TREE_LIST_REFERENCE_LIST"], ["e", "GRASS_LIST_REFERENCE_LIST"]
+ ],
+ "BATTLE_MAP_DEFINITION_DATA@29": [
+  ["e", "META_TAG_KEYS"], ["e", "META_DATA_KEYS"], ["e", "BATTLEFIELD_BUILDING_LIST"], ["e", "BATTLEFIELD_BUILDING_LIST_FAR"],
+  ["e", "CAPTURE_LOCATION_SET"], ["e", "EF_LINE_LIST"], ["e", "GO_OUTLINES"], ["e", "NON_TERRAIN_OUTLINES"], ["e", "ZONES_TEMPLATE_LIST"],
+  ["e", "PREFAB_INSTANCE_LIST"], ["e", "BMD_OUTLINE_LIST"], ["e", "TERRAIN_OUTLINES"], ["e", "LITE_BUILDING_OUTLINES"],
+  ["e", "CAMERA_ZONES"], ["e", "CIVILIAN_DEPLOYMENT_LIST"], ["e", "CIVILIAN_SHELTER_LIST"], ["e", "PROP_LIST"],
+  ["e", "PARTICLE_EMITTER_LIST"], ["e", "AI_HINTS"], ["e", "LIGHT_PROBE_LIST"], ["e", "TERRAIN_STENCIL_TRIANGLE_LIST"],
+  ["e", "POINT_LIGHT_LIST"], ["e", "BUILDING_PROJECTILE_EMITTER_LIST"], ["e", "PLAYABLE_AREA"], ["e", "CUSTOM_MATERIAL_MESH_LIST"],
+  ["e", "TERRAIN_STENCIL_BLEND_TRIANGLE_LIST"], ["e", "SPOT_LIGHT_LIST"], ["e", "SOUND_SHAPE_LIST"], ["e", "COMPOSITE_SCENE_LIST"],
+  ["e", "BUILDING_SLOT_LIST"], ["e", "DEPLOYMENT_LIST"], ["e", "BMD_CATCHMENT_AREA_LIST"], ["e", "LF_FLATTEN_TRIANGLE_LIST"],
+  ["e", "TREE_LIST_REFERENCE_LIST"], ["e", "GRASS_LIST_REFERENCE_LIST"]
+ ],
+ "BATTLE_MAP_DEFINITION_DATA@30": [
+  ["e", "META_TAG_KEYS"], ["e", "META_DATA_KEYS"], ["e", "BATTLEFIELD_BUILDING_LIST"], ["e", "BATTLEFIELD_BUILDING_LIST_FAR"],
+  ["e", "CAPTURE_LOCATION_SET"], ["e", "EF_LINE_LIST"], ["e", "GO_OUTLINES"], ["e", "NON_TERRAIN_OUTLINES"], ["e", "ZONES_TEMPLATE_LIST"],
+  ["e", "PREFAB_INSTANCE_LIST"], ["e", "BMD_OUTLINE_LIST"], ["e", "TERRAIN_OUTLINES"], ["e", "LITE_BUILDING_OUTLINES"],
+  ["e", "CAMERA_ZONES"], ["e", "CIVILIAN_DEPLOYMENT_LIST"], ["e", "CIVILIAN_SHELTER_LIST"], ["e", "PROP_LIST"],
+  ["e", "PARTICLE_EMITTER_LIST"], ["e", "AI_HINTS"], ["e", "LIGHT_PROBE_LIST"], ["e", "TERRAIN_STENCIL_TRIANGLE_LIST"],
+  ["e", "POINT_LIGHT_LIST"], ["e", "BUILDING_PROJECTILE_EMITTER_LIST"], ["e", "PLAYABLE_AREA"], ["e", "CUSTOM_MATERIAL_MESH_LIST"],
+  ["e", "TERRAIN_STENCIL_BLEND_TRIANGLE_LIST"], ["e", "SPOT_LIGHT_LIST"], ["e", "SOUND_SHAPE_LIST"], ["e", "COMPOSITE_SCENE_LIST"],
+  ["e", "BUILDING_SLOT_LIST"], ["e", "DEPLOYMENT_LIST"], ["e", "BMD_CATCHMENT_AREA_LIST"], ["e", "LF_FLATTEN_TRIANGLE_LIST"],
+  ["e", "TREE_LIST_REFERENCE_LIST"], ["e", "GRASS_LIST_REFERENCE_LIST"]
+ ],
+ "BATTLE_MAP_DEFINITION_DATA@30#2": [
+  ["e", "META_TAG_KEYS"], ["e", "META_DATA_KEYS"], ["e", "BATTLEFIELD_BUILDING_LIST"], ["e", "BATTLEFIELD_BUILDING_LIST_FAR"],
+  ["e", "CAPTURE_LOCATION_SET"], ["e", "EF_LINE_LIST"], ["e", "GO_OUTLINES"], ["e", "NON_TERRAIN_OUTLINES"], ["e", "ZONES_TEMPLATE_LIST"],
+  ["e", "PREFAB_INSTANCE_LIST"], ["e", "BMD_OUTLINE_LIST"], ["e", "TERRAIN_OUTLINES"], ["e", "LITE_BUILDING_OUTLINES"],
+  ["e", "CAMERA_ZONES"], ["e", "CIVILIAN_DEPLOYMENT_LIST"], ["e", "CIVILIAN_SHELTER_LIST"], ["e", "PROP_LIST"],
+  ["e", "PARTICLE_EMITTER_LIST"], ["e", "AI_HINTS"], ["e", "LIGHT_PROBE_LIST"], ["e", "TERRAIN_STENCIL_TRIANGLE_LIST"],
+  ["e", "POINT_LIGHT_LIST"], ["e", "BUILDING_PROJECTILE_EMITTER_LIST"], ["e", "PLAYABLE_AREA"], ["e", "CUSTOM_MATERIAL_MESH_LIST"],
+  ["e", "TERRAIN_STENCIL_BLEND_TRIANGLE_LIST"], ["e", "SPOT_LIGHT_LIST"], ["e", "SOUND_SHAPE_LIST"], ["e", "COMPOSITE_SCENE_LIST"],
+  ["e", "BUILDING_SLOT_LIST"], ["e", "DEPLOYMENT_LIST"], ["e", "BMD_CATCHMENT_AREA_LIST"], ["e", "LF_FLATTEN_TRIANGLE_LIST"],
+  ["e", "BMD_ROAD_SPLINE_LIST"], ["e", "TREE_LIST_REFERENCE_LIST"], ["e", "GRASS_LIST_REFERENCE_LIST"]
+ ],
+ "BATTLE_MAP_DEFINITION_DATA@31": [
+  ["e", "META_TAG_KEYS"], ["e", "META_DATA_KEYS"], ["e", "PREMERGE_DATA"], ["e", "BATTLEFIELD_BUILDING_LIST"],
+  ["e", "BATTLEFIELD_BUILDING_LIST_FAR"], ["e", "CAPTURE_LOCATION_SET"], ["e", "EF_LINE_LIST"], ["e", "GO_OUTLINES"],
+  ["e", "NON_TERRAIN_OUTLINES"], ["e", "ZONES_TEMPLATE_LIST"], ["e", "PREFAB_INSTANCE_LIST"], ["e", "BMD_OUTLINE_LIST"],
+  ["e", "TERRAIN_OUTLINES"], ["e", "LITE_BUILDING_OUTLINES"], ["e", "CAMERA_ZONES"], ["e", "CIVILIAN_DEPLOYMENT_LIST"],
+  ["e", "CIVILIAN_SHELTER_LIST"], ["e", "PROP_LIST"], ["e", "PARTICLE_EMITTER_LIST"], ["e", "AI_HINTS"], ["e", "LIGHT_PROBE_LIST"],
+  ["e", "TERRAIN_STENCIL_TRIANGLE_LIST"], ["e", "POINT_LIGHT_LIST"], ["e", "BUILDING_PROJECTILE_EMITTER_LIST"], ["e", "PLAYABLE_AREA"],
+  ["e", "CUSTOM_MATERIAL_MESH_LIST"], ["e", "TERRAIN_STENCIL_BLEND_TRIANGLE_LIST"], ["e", "SPOT_LIGHT_LIST"], ["e", "SOUND_SHAPE_LIST"],
+  ["e", "COMPOSITE_SCENE_LIST"], ["e", "BUILDING_SLOT_LIST"], ["e", "DEPLOYMENT_LIST"], ["e", "BMD_CATCHMENT_AREA_LIST"],
+  ["e", "LF_FLATTEN_TRIANGLE_LIST"], ["e", "TREE_LIST_REFERENCE_LIST"], ["e", "GRASS_LIST_REFERENCE_LIST"]
+ ],
+ "BATTLE_MAP_DEFINITION_DATA@32": [
+  ["e", "META_TAG_KEYS"], ["e", "META_DATA_KEYS"], ["e", "PREMERGE_DATA"], ["e", "BATTLEFIELD_BUILDING_LIST"],
+  ["e", "BATTLEFIELD_BUILDING_LIST_FAR"], ["e", "CAPTURE_LOCATION_SET"], ["e", "EF_LINE_LIST"], ["e", "GO_OUTLINES"],
+  ["e", "NON_TERRAIN_OUTLINES"], ["e", "ZONES_TEMPLATE_LIST"], ["e", "PREFAB_INSTANCE_LIST"], ["e", "BMD_OUTLINE_LIST"],
+  ["e", "TERRAIN_OUTLINES"], ["e", "LITE_BUILDING_OUTLINES"], ["e", "CAMERA_ZONES"], ["e", "CIVILIAN_DEPLOYMENT_LIST"],
+  ["e", "CIVILIAN_SHELTER_LIST"], ["e", "PROP_LIST"], ["e", "PARTICLE_EMITTER_LIST"], ["e", "AI_HINTS"], ["e", "LIGHT_PROBE_LIST"],
+  ["e", "TERRAIN_STENCIL_TRIANGLE_LIST"], ["e", "POINT_LIGHT_LIST"], ["e", "BUILDING_PROJECTILE_EMITTER_LIST"], ["e", "PLAYABLE_AREA"],
+  ["e", "CUSTOM_MATERIAL_MESH_LIST"], ["e", "TERRAIN_STENCIL_BLEND_TRIANGLE_LIST"], ["e", "SPOT_LIGHT_LIST"], ["e", "SOUND_SHAPE_LIST"],
+  ["e", "COMPOSITE_SCENE_LIST"], ["e", "BUILDING_SLOT_LIST"], ["e", "DEPLOYMENT_LIST"], ["e", "BMD_CATCHMENT_AREA_LIST"],
+  ["e", "LF_FLATTEN_TRIANGLE_LIST"], ["e", "LAYER_INSTANCE_LIST"], ["e", "TREE_LIST_REFERENCE_LIST"], ["e", "GRASS_LIST_REFERENCE_LIST"]
+ ],
+ "BATTLE_MAP_DEFINITION_DATA@33": [
+  ["e", "META_TAG_KEYS"], ["e", "META_DATA_KEYS"], ["e", "PREMERGE_DATA"], ["e", "BATTLEFIELD_BUILDING_LIST"],
+  ["e", "BATTLEFIELD_BUILDING_LIST_FAR"], ["e", "CAPTURE_LOCATION_SET"], ["e", "EF_LINE_LIST"], ["e", "GO_OUTLINES"],
+  ["e", "NON_TERRAIN_OUTLINES"], ["e", "ZONES_TEMPLATE_LIST"], ["e", "PREFAB_INSTANCE_LIST"], ["e", "BMD_OUTLINE_LIST"],
+  ["e", "TERRAIN_OUTLINES"], ["e", "LITE_BUILDING_OUTLINES"], ["e", "CAMERA_ZONES"], ["e", "CIVILIAN_DEPLOYMENT_LIST"],
+  ["e", "CIVILIAN_SHELTER_LIST"], ["e", "PROP_LIST"], ["e", "PARTICLE_EMITTER_LIST"], ["e", "AI_HINTS"], ["e", "LIGHT_PROBE_LIST"],
+  ["e", "TERRAIN_STENCIL_TRIANGLE_LIST"], ["e", "POINT_LIGHT_LIST"], ["e", "BUILDING_PROJECTILE_EMITTER_LIST"], ["e", "PLAYABLE_AREA"],
+  ["e", "CUSTOM_MATERIAL_MESH_LIST"], ["e", "TERRAIN_STENCIL_BLEND_TRIANGLE_LIST"], ["e", "SPOT_LIGHT_LIST"], ["e", "SOUND_SHAPE_LIST"],
+  ["e", "COMPOSITE_SCENE_LIST"], ["e", "BUILDING_SLOT_LIST"], ["e", "DEPLOYMENT_LIST"], ["e", "BMD_CATCHMENT_AREA_LIST"],
+  ["e", "LF_FLATTEN_TRIANGLE_LIST"], ["e", "BMD_ROAD_SPLINE_LIST"], ["e", "LAYER_INSTANCE_LIST"], ["e", "TREE_LIST_REFERENCE_LIST"],
+  ["e", "GRASS_LIST_REFERENCE_LIST"]
+ ],
+ "BATTLE_MAP_DEFINITION_DATA@35": [
+  ["e", "META_TAG_KEYS"], ["e", "META_DATA_KEYS"], ["e", "PREMERGE_DATA"], ["e", "BATTLEFIELD_BUILDING_LIST"],
+  ["e", "BATTLEFIELD_BUILDING_LIST_FAR"], ["e", "CAPTURE_LOCATION_SET"], ["e", "EF_LINE_LIST"], ["e", "GO_OUTLINES"],
+  ["e", "NON_TERRAIN_OUTLINES"], ["e", "ZONES_TEMPLATE_LIST"], ["e", "PREFAB_INSTANCE_LIST"], ["e", "BMD_OUTLINE_LIST"],
+  ["e", "TERRAIN_OUTLINES"], ["e", "LITE_BUILDING_OUTLINES"], ["e", "CAMERA_ZONES"], ["e", "CIVILIAN_DEPLOYMENT_LIST"],
+  ["e", "CIVILIAN_SHELTER_LIST"], ["e", "PROP_LIST"], ["e", "PARTICLE_EMITTER_LIST"], ["e", "AI_HINTS"], ["e", "LIGHT_PROBE_LIST"],
+  ["e", "TERRAIN_STENCIL_TRIANGLE_LIST"], ["e", "POINT_LIGHT_LIST"], ["e", "BUILDING_PROJECTILE_EMITTER_LIST"], ["e", "PLAYABLE_AREA"],
+  ["e", "CUSTOM_MATERIAL_MESH_LIST"], ["e", "TERRAIN_STENCIL_BLEND_TRIANGLE_LIST"], ["e", "SPOT_LIGHT_LIST"], ["e", "SOUND_SHAPE_LIST"],
+  ["e", "COMPOSITE_SCENE_LIST"], ["e", "BUILDING_SLOT_LIST"], ["e", "DEPLOYMENT_LIST"], ["e", "BMD_CATCHMENT_AREA_LIST"],
+  ["e", "LF_FLATTEN_TRIANGLE_LIST"], ["e", "LF_FLATTEN_TRIANGLE_LIST_LIST"], ["e", "ENVIRONMENT_LIST"], ["e", "BMD_ROAD_SPLINE_LIST"],
+  ["e", "LAYER_INSTANCE_LIST"], ["e", "TREE_LIST_REFERENCE_LIST"], ["e", "GRASS_LIST_REFERENCE_LIST"]
+ ],
+ "META_TAG_KEYS@1": [["a", "meta_data_checksum", "u32"], ["l", "meta_data_entries", "meta_data_entry"]],
+ "meta_data_entry@1": [["a", "name", "str"], ["l", "values", "value"]],
+ "value": [["t", "str"]],
+ "META_DATA_KEYS@1": [["l", "items", "item"]],
+ "item": [["t", "str"]],
+ "PREMERGE_DATA@1": [["a", "premerge", "bool"], ["a", "flags", "u64"]],
+ "BATTLEFIELD_BUILDING_LIST@1": [["l", "BUILDINGS", "BUILDING"]],
+ "BUILDING@8": [
+  ["a", "building_id", "str"], ["a", "parent_building_index", "u16"], ["a", "building_key", "str"], ["a", "position_type", "str"],
+  ["e", "transform"], ["e", "properties"], ["a", "height_mode", "str"]
+ ],
+ "BUILDING@9": [
+  ["a", "building_id", "str"], ["e", "meta_tags"], ["a", "parent_building_index", "u16"], ["a", "building_key", "str"],
+  ["a", "position_type", "str"], ["e", "transform"], ["e", "properties"], ["a", "height_mode", "str"]
+ ],
+ "BUILDING@10": [
+  ["a", "building_id", "str"], ["e", "meta_tags"], ["a", "parent_building_index", "u16"], ["a", "building_key", "str"],
+  ["a", "position_type", "str"], ["e", "transform"], ["e", "properties"], ["a", "height_mode", "str"]
+ ],
+ "BUILDING@12": [
+  ["a", "building_id", "str"], ["e", "meta_tags"], ["a", "parent_building_index", "i32"], ["a", "building_key", "str"],
+  ["a", "position_type", "str"], ["e", "transform"], ["e", "properties"], ["a", "height_mode", "str"], ["e", "tint"],
+  ["e", "faction_colour"], ["a", "alpha", "u8"]
+ ],
+ "BUILDING@13": [
+  ["a", "building_id", "str"], ["e", "meta_tags"], ["a", "parent_building_index", "i32"], ["a", "building_key", "str"],
+  ["a", "position_type", "str"], ["e", "transform"], ["e", "properties"], ["a", "height_mode", "str"], ["e", "tint"],
+  ["e", "faction_colour"], ["a", "alpha", "u8"], ["a", "destruction_is_linked", "bool"]
+ ],
+ "BUILDING@14": [
+  ["a", "building_id", "str"], ["e", "meta_tags"], ["e", "parent_building_reference"], ["a", "building_key", "str"],
+  ["a", "position_type", "str"], ["e", "transform"], ["e", "properties"], ["a", "height_mode", "str"], ["e", "tint"],
+  ["e", "faction_colour"], ["a", "alpha", "u8"], ["a", "destruction_is_linked", "bool"]
+ ],
+ "meta_tags@1": [["a", "flags", "u64"], ["a", "mask", "u64"]],
+ "parent_building_reference@1": [["a", "building_index", "i32"]],
+ "transform": [
+  ["a", "m00", "f32"], ["a", "m01", "f32"], ["a", "m02", "f32"], ["a", "m10", "f32"], ["a", "m11", "f32"], ["a", "m12", "f32"],
+  ["a", "m20", "f32"], ["a", "m21", "f32"], ["a", "m22", "f32"], ["a", "m30", "f32"], ["a", "m31", "f32"], ["a", "m32", "f32"]
+ ],
+ "BUILDING>properties@4": [
+  ["a", "building_id", "str"], ["a", "starting_damage_unary", "f32"], ["a", "on_fire", "bool"], ["a", "start_disabled", "bool"],
+  ["a", "weak_point", "bool"], ["a", "ai_breachable", "bool"], ["a", "indestructible", "bool"], ["a", "dockable", "bool"],
+  ["a", "toggleable", "bool"], ["a", "lite", "bool"], ["a", "clamp_to_surface", "bool"], ["a", "cast_shadows", "bool"]
+ ],
+ "BUILDING>properties@5": [
+  ["a", "building_id", "str"], ["a", "starting_damage_unary", "f32"], ["a", "on_fire", "bool"], ["a", "start_disabled", "bool"],
+  ["a", "weak_point", "bool"], ["a", "ai_breachable", "bool"], ["a", "indestructible", "bool"], ["a", "dockable", "bool"],
+  ["a", "toggleable", "bool"], ["a", "lite", "bool"], ["a", "clamp_to_surface", "bool"], ["a", "cast_shadows", "bool"],
+  ["a", "dont_merge_building", "bool"]
+ ],
+ "BUILDING>properties@6": [
+  ["a", "building_id", "str"], ["a", "starting_damage_unary", "f32"], ["a", "on_fire", "bool"], ["a", "start_disabled", "bool"],
+  ["a", "weak_point", "bool"], ["a", "ai_breachable", "bool"], ["a", "indestructible", "bool"], ["a", "dockable", "bool"],
+  ["a", "toggleable", "bool"], ["a", "lite", "bool"], ["a", "clamp_to_surface", "bool"], ["a", "cast_shadows", "bool"],
+  ["a", "dont_merge_building", "bool"], ["a", "is_prop_in_outfield", "bool"]
+ ],
+ "BUILDING>properties@7": [
+  ["a", "building_id", "str"], ["a", "starting_damage_unary", "f32"], ["a", "on_fire", "bool"], ["a", "start_disabled", "bool"],
+  ["a", "weak_point", "bool"], ["a", "ai_breachable", "bool"], ["a", "indestructible", "bool"], ["a", "dockable", "bool"],
+  ["a", "toggleable", "bool"], ["a", "lite", "bool"], ["a", "clamp_to_surface", "bool"], ["a", "cast_shadows", "bool"],
+  ["a", "dont_merge_building", "bool"], ["a", "is_prop_in_outfield", "bool"], ["a", "tint_inherit_from_parent", "bool"]
+ ],
+ "tint": [["a", "r", "u8"], ["a", "g", "u8"], ["a", "b", "u8"], ["a", "a", "u8"]],
+ "faction_colour": [["a", "r", "u8"], ["a", "g", "u8"], ["a", "b", "u8"], ["a", "a", "u8"]],
+ "BATTLEFIELD_BUILDING_LIST_FAR@1": [["l", "BUILDINGS", "BUILDING"]],
+ "CAPTURE_LOCATION_SET@2": [["l", "CAPTURE_LOCATION_SET", "CAPTURE_LOCATION_LIST", "CAPTURE_LOCATION_SET_V2"]],
+ "CAPTURE_LOCATION_SET@3": [["l", "CAPTURE_LOCATION_SET", "CAPTURE_LOCATION_LIST"]],
+ "CAPTURE_LOCATION_SET>CAPTURE_LOCATION_LIST": [["l", "CAPTURE_LOCATION_LIST", "CAPTURE_LOCATION"], ["e", "meta_tags"]],
+ "CAPTURE_LOCATION": [
+  ["e", "location"], ["a", "radius", "f32"], ["a", "valid_for_min_num_players", "u32"], ["a", "valid_for_max_num_players", "u32"],
+  ["a", "capture_point_type", "str"], ["l", "location_points", "point"], ["a", "database_key", "str"], ["e", "flag_facing"],
+  ["l", "building_links", "building_link"]
+ ],
+ "CAPTURE_LOCATION>location": [["a", "x", "f32"], ["a", "y", "f32"]],
+ "location_points>point": [["a", "x", "f32"], ["a", "y", "f32"]],
+ "flag_facing": [["a", "x", "f32"], ["a", "y", "f32"]],
+ "building_link@1": [["a", "building_index", "i32"], ["a", "prefab_index", "i32"], ["a", "prefab_building_key", "str"]],
+ "building_link@2": [["e", "building_reference"], ["a", "prefab_index", "i32"], ["a", "prefab_building_key", "str"]],
+ "building_reference@1": [["a", "building_index", "i32"]],
+ "CAPTURE_LOCATION_SET_V2>CAPTURE_LOCATION_LIST": [["l", "CAPTURE_LOCATION_LIST", "CAPTURE_LOCATION"]],
+ "EF_LINE_LIST": [["l", "LINES", "LINE"]],
+ "GO_OUTLINES": [["L", "GO_OUTLINE"]],
+ "GO_OUTLINE": [["l", "OUTLINE", "position"]],
+ "OUTLINE>position": [["a", "x", "f32"], ["a", "y", "f32"]],
+ "NON_TERRAIN_OUTLINES": [["L", "EMPIRE_OUTLINE"]],
+ "EMPIRE_OUTLINE": [["l", "OUTLINE", "position"]],
+ "ZONES_TEMPLATE_LIST@1": [["l", "ZONES", "ZONE", "ZONES_V1"]],
+ "ZONES_TEMPLATE_LIST@2": [["l", "ZONES", "ZONE"]],
+ "ZONES>ZONE": [
+  ["l", "outline", "position", "OUTLINE"], ["a", "zone_name", "str"], ["a", "formation_template", "str"], ["l", "lines", "ZONE_LINE"],
+  ["e", "transform4x4"], ["e", "meta_tags"]
+ ],
+ "transform4x4": [
+  ["a", "m00", "f32"], ["a", "m01", "f32"], ["a", "m02", "f32"], ["a", "m03", "f32"], ["a", "m10", "f32"], ["a", "m11", "f32"],
+  ["a", "m12", "f32"], ["a", "m13", "f32"], ["a", "m20", "f32"], ["a", "m21", "f32"], ["a", "m22", "f32"], ["a", "m23", "f32"],
+  ["a", "m30", "f32"], ["a", "m31", "f32"], ["a", "m32", "f32"], ["a", "m33", "f32"]
+ ],
+ "ZONES_V1>ZONE": [
+  ["l", "outline", "position", "OUTLINE"], ["a", "zone_name", "str"], ["a", "formation_template", "str"], ["l", "lines", "ZONE_LINE"],
+  ["e", "transform4x4"]
+ ],
+ "PREFAB_INSTANCE_LIST@1": [["l", "PREFAB_INSTANCE", "PREFAB_INSTANCE"]],
+ "PREFAB_INSTANCE>PREFAB_INSTANCE@6": [
+  ["a", "key", "str"], ["e", "transform"], ["e", "property_overrides"], ["a", "campaign_type_mask", "u32"],
+  ["a", "campaign_region_key", "str"], ["a", "clamp_to_surface", "bool"], ["a", "height_mode", "str"]
+ ],
+ "PREFAB_INSTANCE>PREFAB_INSTANCE@7": [
+  ["a", "key", "str"], ["e", "transform"], ["e", "property_overrides"], ["a", "campaign_type_mask", "u32"],
+  ["a", "campaign_region_key", "str"], ["a", "clamp_to_surface", "bool"], ["a", "height_mode", "str"], ["e", "meta_tags"]
+ ],
+ "PREFAB_INSTANCE>PREFAB_INSTANCE@9": [
+  ["a", "key", "str"], ["e", "transform"], ["e", "property_overrides"], ["a", "campaign_type_mask", "u32"],
+  ["a", "campaign_region_key", "str"], ["a", "clamp_to_surface", "bool"], ["a", "height_mode", "str"], ["e", "meta_tags"],
+  ["a", "convert_buildings_to_props", "bool"], ["e", "tint"], ["e", "faction_colour"], ["a", "alpha", "u8"]
+ ],
+ "PREFAB_INSTANCE>transform": [
+  ["a", "m00", "f32"], ["a", "m01", "f32"], ["a", "m02", "f32"], ["a", "m03", "f32"], ["a", "m10", "f32"], ["a", "m11", "f32"],
+  ["a", "m12", "f32"], ["a", "m13", "f32"], ["a", "m20", "f32"], ["a", "m21", "f32"], ["a", "m22", "f32"], ["a", "m23", "f32"],
+  ["a", "m30", "f32"], ["a", "m31", "f32"], ["a", "m32", "f32"], ["a", "m33", "f32"]
+ ],
+ "property_overrides": [["L", "property_override"]],
+ "property_override@4": [
+  ["a", "building_id", "str"], ["a", "starting_damage_unary", "f32"], ["a", "on_fire", "bool"], ["a", "start_disabled", "bool"],
+  ["a", "weak_point", "bool"], ["a", "ai_breachable", "bool"], ["a", "indestructible", "bool"], ["a", "dockable", "bool"],
+  ["a", "toggleable", "bool"], ["a", "lite", "bool"], ["a", "clamp_to_surface", "bool"], ["a", "cast_shadows", "bool"]
+ ],
+ "property_override@7": [
+  ["a", "building_id", "str"], ["a", "starting_damage_unary", "f32"], ["a", "on_fire", "bool"], ["a", "start_disabled", "bool"],
+  ["a", "weak_point", "bool"], ["a", "ai_breachable", "bool"], ["a", "indestructible", "bool"], ["a", "dockable", "bool"],
+  ["a", "toggleable", "bool"], ["a", "lite", "bool"], ["a", "clamp_to_surface", "bool"], ["a", "cast_shadows", "bool"],
+  ["a", "dont_merge_building", "bool"], ["a", "is_prop_in_outfield", "bool"], ["a", "tint_inherit_from_parent", "bool"]
+ ],
+ "BMD_OUTLINE_LIST@1": [["l", "BMD_OUTLINES", "BMD_OUTLINE"]],
+ "TERRAIN_OUTLINES": [["L", "EMPIRE_OUTLINE"]],
+ "LITE_BUILDING_OUTLINES": [["L", "LITE_BUILDING_OUTLINE"]],
+ "CAMERA_ZONES@1": [["l", "BMD_OUTLINES", "BMD_OUTLINE"]],
+ "CIVILIAN_DEPLOYMENT_LIST": [["L", "CIVILIAN_DEPLOYMENT"]],
+ "CIVILIAN_DEPLOYMENT@2": [["a", "kind", "str"], ["a", "size", "str"], ["l", "area", "point", "points"], ["e", "meta_tags"]],
+ "points>point": [["a", "x", "f32"], ["a", "y", "f32"]],
+ "CIVILIAN_SHELTER_LIST": [["L", "CIVILIAN_SHELTER"]],
+ "CIVILIAN_SHELTER@2": [["e", "rectangle"], ["a", "capacity", "u32"], ["e", "meta_tags"]],
+ "rectangle": [["a", "min_x", "f32"], ["a", "min_y", "f32"], ["a", "max_x", "f32"], ["a", "max_y", "f32"]],
+ "PROP_LIST@2": [["l", "KEYS", "KEY"], ["l", "PROPS", "PROP"]],
+ "KEY": [["t", "str"]],
+ "PROP@14": [
+  ["a", "key_index", "i32"], ["e", "transform"], ["a", "decal", "bool"], ["a", "logic_decal", "bool"], ["a", "is_fauna", "bool"],
+  ["a", "snow_inside", "bool"], ["a", "snow_outside", "bool"], ["a", "destruction_inside", "bool"], ["a", "destruction_outside", "bool"],
+  ["a", "animated", "bool"], ["a", "decal_parallax_scale", "f32"], ["a", "decal_tiling", "f32"],
+  ["a", "decal_override_gbuffer_normal", "bool"], ["e", "flags"], ["a", "visible_in_shroud", "bool"],
+  ["a", "decal_apply_to_terrain", "bool"], ["a", "decal_apply_to_gbuffer_objects", "bool"], ["a", "decal_render_above_snow", "bool"],
+  ["a", "height_mode", "str"], ["a", "pdlc_mask", "i32"], ["a", "cast_shadows", "bool"], ["a", "has_height_patch", "bool"]
+ ],
+ "PROP@15": [
+  ["a", "key_index", "i32"], ["e", "meta_tags"], ["e", "transform"], ["a", "decal", "bool"], ["a", "logic_decal", "bool"],
+  ["a", "is_fauna", "bool"], ["a", "snow_inside", "bool"], ["a", "snow_outside", "bool"], ["a", "destruction_inside", "bool"],
+  ["a", "destruction_outside", "bool"], ["a", "animated", "bool"], ["a", "decal_parallax_scale", "f32"], ["a", "decal_tiling", "f32"],
+  ["a", "decal_override_gbuffer_normal", "bool"], ["e", "flags"], ["a", "visible_in_shroud", "bool"],
+  ["a", "decal_apply_to_terrain", "bool"], ["a", "decal_apply_to_gbuffer_objects", "bool"], ["a", "decal_render_above_snow", "bool"],
+  ["a", "height_mode", "str"], ["a", "pdlc_mask", "i32"], ["a", "cast_shadows", "bool"], ["a", "has_height_patch", "bool"]
+ ],
+ "PROP@16": [
+  ["a", "key_index", "i32"], ["e", "meta_tags"], ["e", "transform"], ["a", "decal", "bool"], ["a", "logic_decal", "bool"],
+  ["a", "is_fauna", "bool"], ["a", "snow_inside", "bool"], ["a", "snow_outside", "bool"], ["a", "destruction_inside", "bool"],
+  ["a", "destruction_outside", "bool"], ["a", "animated", "bool"], ["a", "decal_parallax_scale", "f32"], ["a", "decal_tiling", "f32"],
+  ["a", "decal_override_gbuffer_normal", "bool"], ["e", "flags"], ["a", "visible_in_shroud", "bool"],
+  ["a", "decal_apply_to_terrain", "bool"], ["a", "decal_apply_to_gbuffer_objects", "bool"], ["a", "decal_render_above_snow", "bool"],
+  ["a", "height_mode", "str"], ["a", "pdlc_mask", "i32"], ["a", "cast_shadows", "bool"], ["a", "has_height_patch", "bool"], ["e", "tint"],
+  ["e", "faction_colour"], ["a", "alpha", "u8"]
+ ],
+ "PROP@18": [
+  ["a", "key_index", "i32"], ["e", "meta_tags"], ["e", "transform"], ["a", "decal", "bool"], ["a", "logic_decal", "bool"],
+  ["a", "is_fauna", "bool"], ["a", "snow_inside", "bool"], ["a", "snow_outside", "bool"], ["a", "destruction_inside", "bool"],
+  ["a", "destruction_outside", "bool"], ["a", "animated", "bool"], ["a", "decal_parallax_scale", "f32"], ["a", "decal_tiling", "f32"],
+  ["a", "decal_override_gbuffer_normal", "bool"], ["e", "flags"], ["a", "visible_in_shroud", "bool"],
+  ["a", "decal_apply_to_terrain", "bool"], ["a", "decal_apply_to_gbuffer_objects", "bool"], ["a", "decal_render_above_snow", "bool"],
+  ["a", "height_mode", "str"], ["a", "pdlc_mask", "i32"], ["a", "cast_shadows", "bool"], ["a", "has_height_patch", "bool"], ["e", "tint"],
+  ["e", "faction_colour"], ["a", "alpha", "u8"], ["e", "parent_building_reference"], ["a", "tile_alpha_channel", "bool"]
+ ],
+ "PROP@19": [
+  ["a", "key_index", "i32"], ["e", "meta_tags"], ["e", "transform"], ["a", "decal", "bool"], ["a", "logic_decal", "bool"],
+  ["a", "is_fauna", "bool"], ["a", "snow_inside", "bool"], ["a", "snow_outside", "bool"], ["a", "destruction_inside", "bool"],
+  ["a", "destruction_outside", "bool"], ["a", "animated", "bool"], ["a", "decal_parallax_scale", "f32"], ["a", "decal_tiling", "f32"],
+  ["a", "decal_override_gbuffer_normal", "bool"], ["e", "flags"], ["a", "visible_in_shroud", "bool"],
+  ["a", "decal_apply_to_terrain", "bool"], ["a", "decal_apply_to_gbuffer_objects", "bool"], ["a", "decal_render_above_snow", "bool"],
+  ["a", "height_mode", "str"], ["a", "pdlc_mask", "i32"], ["a", "cast_shadows", "bool"], ["a", "has_height_patch", "bool"], ["e", "tint"],
+  ["e", "faction_colour"], ["a", "alpha", "u8"], ["e", "parent_building_reference"], ["a", "tile_alpha_channel", "bool"],
+  ["a", "is_merged_prop", "bool"]
+ ],
+ "PROP@20": [
+  ["a", "key_index", "i32"], ["e", "meta_tags"], ["e", "transform"], ["a", "decal", "bool"], ["a", "logic_decal", "bool"],
+  ["a", "is_fauna", "bool"], ["a", "snow_inside", "bool"], ["a", "snow_outside", "bool"], ["a", "destruction_inside", "bool"],
+  ["a", "destruction_outside", "bool"], ["a", "animated", "bool"], ["a", "decal_parallax_scale", "f32"], ["a", "decal_tiling", "f32"],
+  ["a", "decal_override_gbuffer_normal", "bool"], ["e", "flags"], ["a", "visible_in_shroud", "bool"],
+  ["a", "decal_apply_to_terrain", "bool"], ["a", "decal_apply_to_gbuffer_objects", "bool"], ["a", "decal_render_above_snow", "bool"],
+  ["a", "height_mode", "str"], ["a", "pdlc_mask", "i32"], ["a", "cast_shadows", "bool"], ["a", "has_height_patch", "bool"], ["e", "tint"],
+  ["e", "faction_colour"], ["a", "alpha", "u8"], ["e", "parent_building_reference"], ["a", "tile_alpha_channel", "bool"],
+  ["a", "is_merged_prop", "bool"], ["a", "apply_height_patch", "bool"]
+ ],
+ "flags@2": [
+  ["a", "allow_in_outfield", "bool"], ["a", "clamp_to_surface", "bool"], ["a", "clamp_to_water_surface", "bool"], ["a", "spring", "bool"],
+  ["a", "summer", "bool"], ["a", "autumn", "bool"], ["a", "winter", "bool"]
+ ],
+ "flags@3": [
+  ["a", "allow_in_outfield", "bool"], ["a", "clamp_to_surface", "bool"], ["a", "clamp_to_water_surface", "bool"], ["e", "meta_datas"]
+ ],
+ "flags@4": [
+  ["a", "allow_in_outfield", "bool"], ["a", "clamp_to_surface", "bool"], ["a", "clamp_to_water_surface", "bool"], ["e", "meta_datas"],
+  ["a", "visible_in_seen_shroud", "bool"]
+ ],
+ "meta_datas@1": [["a", "meta_datas", "u32"]],
+ "PARTICLE_EMITTER_LIST@1": [["l", "PARTICLE_EMITTERS", "PARTICLE_EMITTER"]],
+ "PARTICLE_EMITTER@5": [
+  ["a", "key", "str"], ["e", "transform"], ["a", "emission_rate", "f32"], ["a", "instance_name", "str"], ["e", "flags"],
+  ["a", "height_mode", "str"], ["a", "pdlc_mask", "i32"], ["e", "meta_tags"]
+ ],
+ "PARTICLE_EMITTER@6": [
+  ["a", "key", "str"], ["e", "transform"], ["a", "emission_rate", "f32"], ["a", "instance_name", "str"], ["e", "flags"],
+  ["a", "height_mode", "str"], ["a", "pdlc_mask", "i32"], ["e", "meta_tags"], ["e", "parent_building_reference"]
+ ],
+ "AI_HINTS@1": [["e", "separators"], ["e", "directed_points"], ["e", "polylines"], ["e", "polylines_list"]],
+ "separators@1": [["l", "SEPARATORS", "SEPARATOR"]],
+ "SEPARATOR@2": [["a", "type", "str"], ["l", "points", "point", "points"], ["e", "meta_tags"]],
+ "directed_points@1": [["l", "DIRECTED_POINTS", "DIRECTED_POINT"]],
+ "polylines@1": [["l", "HINT_POLYLINES", "HINT_POLYLINE"]],
+ "HINT_POLYLINE@1": [["a", "type", "str"], ["l", "points", "point"]],
+ "HINT_POLYLINE@2": [["a", "type", "str"], ["l", "points", "point"], ["e", "meta_tags"]],
+ "polylines_list@1": [["l", "HINT_POLYLINES", "HINT_POLYLINE", "polylines_list"]],
+ "polylines_list>HINT_POLYLINE@1": [["a", "type", "str"], ["l", "polygons", "polygon"]],
+ "polylines_list>HINT_POLYLINE@2": [["a", "type", "str"], ["l", "polygons", "polygon"], ["e", "meta_tags"]],
+ "polygons>polygon": [["l", "points", "point"]],
+ "LIGHT_PROBE_LIST@1": [["l", "LIGHT_PROBES", "LIGHT_PROBE"]],
+ "LIGHT_PROBE@2": [["e", "position"], ["a", "radius", "f32"], ["a", "is_primary", "bool"], ["a", "height_mode", "str"]],
+ "LIGHT_PROBE@3": [["e", "position"], ["a", "radius", "f32"], ["a", "is_primary", "bool"], ["a", "height_mode", "str"], ["e", "meta_tags"]],
+ "position": [["a", "x", "f32"], ["a", "y", "f32"], ["a", "z", "f32"]],
+ "TERRAIN_STENCIL_TRIANGLE_LIST@1": [["l", "TERRAIN_STENCIL_TRIANGLES", "TERRAIN_STENCIL_TRIANGLE"]],
+ "TERRAIN_STENCIL_TRIANGLE@3": [
+  ["e", "position_0"], ["e", "position_1"], ["e", "position_2"], ["a", "height_mode", "str"], ["e", "meta_tags"]
+ ],
+ "TERRAIN_STENCIL_TRIANGLE@4": [
+  ["e", "position_0"], ["e", "position_1"], ["e", "position_2"], ["a", "height_mode", "str"], ["e", "meta_tags"],
+  ["a", "parent_building_index", "i32"]
+ ],
+ "position_0": [["a", "x", "f32"], ["a", "y", "f32"], ["a", "z", "f32"]],
+ "position_1": [["a", "x", "f32"], ["a", "y", "f32"], ["a", "z", "f32"]],
+ "position_2": [["a", "x", "f32"], ["a", "y", "f32"], ["a", "z", "f32"]],
+ "POINT_LIGHT_LIST@1": [["l", "POINT_LIGHTS", "POINT_LIGHT"]],
+ "POINT_LIGHT@5": [
+  ["e", "position"], ["a", "radius", "f32"], ["e", "colour"], ["a", "colour_scale", "f32"], ["a", "animation_type", "u8"], ["e", "params"],
+  ["a", "colour_min", "f32"], ["a", "random_offset", "f32"], ["a", "falloff_type", "str"], ["a", "lf_relative", "u8"],
+  ["a", "height_mode", "str"], ["a", "light_probes_only", "bool"], ["a", "pdlc_mask", "i32"], ["e", "meta_tags"]
+ ],
+ "POINT_LIGHT@6": [
+  ["e", "position"], ["a", "radius", "f32"], ["e", "colour"], ["a", "colour_scale", "f32"], ["a", "animation_type", "u8"], ["e", "params"],
+  ["a", "colour_min", "f32"], ["a", "random_offset", "f32"], ["a", "falloff_type", "str"], ["a", "lf_relative", "bool"],
+  ["a", "height_mode", "str"], ["a", "light_probes_only", "bool"], ["a", "pdlc_mask", "i32"], ["e", "meta_tags"], ["e", "flags"]
+ ],
+ "colour": [["a", "r", "f32"], ["a", "g", "f32"], ["a", "b", "f32"]],
+ "params": [["a", "x", "f32"], ["a", "y", "f32"]],
+ "BUILDING_PROJECTILE_EMITTER_LIST@1": [["l", "BUILDING_PROJECTILE_EMITTERS", "BUILDING_PROJECTILE_EMITTER"]],
+ "BUILDING_PROJECTILE_EMITTER@2": [["e", "position"], ["e", "direction"], ["a", "building_index", "i32"], ["a", "height_mode", "str"]],
+ "BUILDING_PROJECTILE_EMITTER@4": [
+  ["e", "position"], ["e", "direction"], ["a", "building_index", "i32"], ["a", "specialized_building_projectile_emitter_key", "str"],
+  ["a", "height_mode", "str"], ["e", "meta_tags"]
+ ],
+ "direction": [["a", "x", "f32"], ["a", "y", "f32"], ["a", "z", "f32"]],
+ "PLAYABLE_AREA@2": [
+  ["e", "area"], ["a", "has_been_set", "bool"], ["a", "valid_north", "bool"], ["a", "valid_south", "bool"], ["a", "valid_east", "bool"],
+  ["a", "valid_west", "bool"]
+ ],
+ "PLAYABLE_AREA>area": [["a", "min_x", "f32"], ["a", "min_y", "f32"], ["a", "max_x", "f32"], ["a", "max_y", "f32"]],
+ "CUSTOM_MATERIAL_MESH_LIST@1": [["l", "CUSTOM_MATERIAL_MESH_LIST", "CUSTOM_MATERIAL_MESH"]],
+ "CUSTOM_MATERIAL_MESH@2": [["l", "vertices", "vertex"], ["l", "indices", "index"], ["a", "material", "str"], ["a", "height_mode", "str"]],
+ "CUSTOM_MATERIAL_MESH@3": [
+  ["l", "vertices", "vertex"], ["l", "indices", "index"], ["a", "material", "str"], ["a", "height_mode", "str"], ["e", "meta_tags"]
+ ],
+ "CUSTOM_MATERIAL_MESH@4": [
+  ["l", "vertices", "vertex"], ["l", "indices", "index"], ["a", "material", "str"], ["a", "height_mode", "str"], ["e", "meta_tags"],
+  ["a", "flag_bits", "u32"]
+ ],
+ "vertex": [["a", "x", "f32"], ["a", "y", "f32"], ["a", "z", "f32"]],
+ "index": [["t", "u16"]],
+ "TERRAIN_STENCIL_BLEND_TRIANGLE_LIST@1": [["l", "TERRAIN_BLEND_TRIANGLES", "TERRAIN_BLEND_TRIANGLE"]],
+ "SPOT_LIGHT_LIST@1": [["l", "SPOT_LIGHTS", "SPOT_LIGHT"]],
+ "SPOT_LIGHT@5": [
+  ["e", "position"], ["e", "end"], ["a", "length", "f32"], ["a", "inner_angle", "f32"], ["a", "outer_angle", "f32"], ["e", "colour"],
+  ["a", "falloff", "f32"], ["a", "gobo", "str"], ["a", "volumetric", "bool"], ["a", "height_mode", "str"], ["a", "pdlc_version", "i32"],
+  ["e", "meta_tags"]
+ ],
+ "end": [["a", "i", "f32"], ["a", "j", "f32"], ["a", "k", "f32"], ["a", "w", "f32"]],
+ "SOUND_SHAPE_LIST@1": [["l", "SOUND_SHAPES", "SOUND_SHAPE"]],
+ "SOUND_SHAPE@6": [
+  ["a", "key", "str"], ["a", "type", "str"], ["l", "points", "point", "sound_points"], ["a", "inner_radius", "f32"],
+  ["a", "outer_radius", "f32"], ["e", "inner_cube"], ["e", "outer_cube"], ["l", "river_nodes", "river_node"],
+  ["a", "clamp_to_surface", "bool"], ["a", "height_mode", "str"], ["a", "campaign_type_mask", "u32"], ["a", "pdlc_mask", "i32"]
+ ],
+ "SOUND_SHAPE@7": [
+  ["a", "key", "str"], ["a", "type", "str"], ["l", "points", "point", "sound_points"], ["a", "inner_radius", "f32"],
+  ["a", "outer_radius", "f32"], ["e", "inner_cube"], ["e", "outer_cube"], ["l", "river_nodes", "river_node"],
+  ["a", "clamp_to_surface", "bool"], ["a", "height_mode", "str"], ["a", "campaign_type_mask", "u32"], ["a", "pdlc_mask", "i32"],
+  ["e", "meta_tags"]
+ ],
+ "sound_points>point": [["a", "x", "f32"], ["a", "y", "f32"], ["a", "z", "f32"]],
+ "inner_cube": [
+  ["a", "min_x", "f32"], ["a", "min_y", "f32"], ["a", "min_z", "f32"], ["a", "max_x", "f32"], ["a", "max_y", "f32"], ["a", "max_z", "f32"]
+ ],
+ "outer_cube": [
+  ["a", "min_x", "f32"], ["a", "min_y", "f32"], ["a", "min_z", "f32"], ["a", "max_x", "f32"], ["a", "max_y", "f32"], ["a", "max_z", "f32"]
+ ],
+ "river_node@1": [["e", "vertex"], ["a", "width", "f32"], ["a", "flow_speed", "f32"]],
+ "COMPOSITE_SCENE_LIST@1": [["l", "COMPOSITE_SCENE_LIST", "COMPOSITE_SCENE_REFERENCE"]],
+ "COMPOSITE_SCENE_REFERENCE@6": [
+  ["e", "transform"], ["a", "scene_file", "str"], ["a", "height_mode", "str"], ["a", "pdlc_mask", "i32"], ["a", "autoplay", "bool"],
+  ["e", "meta_tags"], ["e", "flags"]
+ ],
+ "BUILDING_SLOT_LIST@1": [["l", "BUILDING_SLOTS", "BUILDING_SLOT"]],
+ "BUILDING_SLOT@1": [["a", "slot_id", "u32"], ["a", "group_name", "str"], ["e", "transform"], ["a", "height_mode", "str"]],
+ "BUILDING_SLOT@4": [
+  ["a", "slot_id", "u32"], ["a", "group_name", "str"], ["e", "transform"], ["a", "height_mode", "str"], ["e", "meta_tags"],
+  ["a", "pdlc_mask", "i32"], ["e", "tint"], ["e", "faction_colour"], ["a", "alpha", "u8"]
+ ],
+ "BUILDING_SLOT>transform": [
+  ["a", "m00", "f32"], ["a", "m01", "f32"], ["a", "m02", "f32"], ["a", "m03", "f32"], ["a", "m10", "f32"], ["a", "m11", "f32"],
+  ["a", "m12", "f32"], ["a", "m13", "f32"], ["a", "m20", "f32"], ["a", "m21", "f32"], ["a", "m22", "f32"], ["a", "m23", "f32"],
+  ["a", "m30", "f32"], ["a", "m31", "f32"], ["a", "m32", "f32"], ["a", "m33", "f32"]
+ ],
+ "DEPLOYMENT_LIST@1": [["l", "DEPLOYMENT_AREAS", "DEPLOYMENT_AREA"]],
+ "DEPLOYMENT_AREA@1": [["a", "category", "str"], ["l", "DEPLOYMENT_ZONES", "DEPLOYMENT_ZONE"]],
+ "DEPLOYMENT_AREA@2": [["a", "category", "str"], ["l", "DEPLOYMENT_ZONES", "DEPLOYMENT_ZONE"], ["e", "meta_tags"]],
+ "DEPLOYMENT_ZONE@1": [["l", "DEPLOYMENT_ZONE_REGIONS", "DEPLOYMENT_ZONE_REGION"]],
+ "DEPLOYMENT_ZONE_REGION@1": [
+  ["l", "BOUNDARY_LIST", "BOUNDARY"], ["a", "orientation", "f32"], ["a", "snap_facing", "bool"], ["a", "id", "u32"]
+ ],
+ "BOUNDARY_LIST>BOUNDARY@1": [["a", "DEPLOYMENT_AREA_BOUNDARY_TYPE", "str"], ["l", "BOUNDARY", "position"]],
+ "BOUNDARY>position": [["a", "x", "f32"], ["a", "y", "f32"]],
+ "BMD_CATCHMENT_AREA_LIST@1": [["l", "BMD_CATCHMENT_AREAS", "BMD_CATCHMENT_AREA"]],
+ "BMD_CATCHMENT_AREA@8": [
+  ["a", "name", "str"], ["e", "rectangle"], ["a", "battle_type", "str"], ["a", "defending_faction_restriction", "str"],
+  ["e", "valid_location_flags"], ["e", "meta_tags"], ["a", "tile_path", "str"]
+ ],
+ "valid_location_flags@1": [
+  ["a", "valid_north", "bool"], ["a", "valid_south", "bool"], ["a", "valid_east", "bool"], ["a", "valid_west", "bool"]
+ ],
+ "LF_FLATTEN_TRIANGLE_LIST@2": [["a", "strength", "f32"], ["l", "LF_FLATTEN_TRIANGLE_LIST", "LF_FLATTEN_TRIANGLE"]],
+ "LF_FLATTEN_TRIANGLE_LIST@3": [["a", "strength", "f32"], ["e", "meta_tags"], ["l", "LF_FLATTEN_TRIANGLE_LIST", "LF_FLATTEN_TRIANGLE"]],
+ "LF_FLATTEN_TRIANGLE@1": [["a", "x", "f32"], ["a", "y", "f32"], ["a", "weight", "f32"]],
+ "LF_FLATTEN_TRIANGLE_LIST_LIST@1": [["l", "LF_FLATTEN_TRIANGLE_LIST_LIST", "LF_FLATTEN_TRIANGLE_LIST"]],
+ "ENVIRONMENT_LIST@1": [["l", "ENVIRONMENT_LIST", "ENVIRONMENT"]],
+ "ENVIRONMENT@2": [
+  ["a", "path", "str"], ["a", "weight", "f32"], ["e", "position"], ["a", "radius", "f32"], ["a", "shape", "str"], ["e", "meta_tags"]
+ ],
+ "BMD_ROAD_SPLINE_LIST@1": [["l", "BMD_ROAD_SPLINES", "BMD_ROAD_SPLINE"]],
+ "LAYER_INSTANCE_LIST@1": [["l", "LAYER_INSTANCES", "LAYER_INSTANCE"]],
+ "LAYER_INSTANCE@7": [["a", "path", "str"], ["e", "meta_tags"], ["a", "unknown_bool", "bool"]],
+ "TREE_LIST_REFERENCE_LIST@1": [["l", "TREE_LIST_REFERENCES", "TREE_LIST_REFERENCE"]],
+ "TREE_LIST_REFERENCE@1": [["a", "tree_list_reference_file", "str"], ["e", "meta_tags"]],
+ "GRASS_LIST_REFERENCE_LIST@1": [["l", "GRASS_LIST_REFERENCES", "GRASS_LIST_REFERENCE"]],
+ "GRASS_LIST_REFERENCE@1": [["a", "grass_list_reference_file", "str"], ["e", "meta_tags"]]
+}

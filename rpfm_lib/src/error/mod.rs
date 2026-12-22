@@ -346,6 +346,14 @@ pub enum RLibError {
     #[error("The {0} section has data, but its layout in this version is unknown.")]
     DecodingFastBinUnknownSection(String),
 
+    /// Element of a Bmd of Three Kingdoms that doesn't fit its layout.
+    #[error("The element {0} of this Bmd can't be written: {1}.")]
+    EncodingBmdInvalidElement(String, String),
+
+    /// Bmd of Three Kingdoms, whose contents can't be exported.
+    #[error("The Bmd files of Three Kingdoms can't be exported to Terry.")]
+    ExportingBmdTree,
+
     // RigidModel Errors
 
     /// RigidModel signature not supported.
