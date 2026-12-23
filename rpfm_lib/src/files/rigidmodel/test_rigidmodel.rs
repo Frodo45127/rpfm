@@ -350,3 +350,32 @@ fn test_river_vertex() {
     vertex.write(&mut written, 8, format, MaterialType::DefaultMaterial).unwrap();
     assert_eq!(written, bytes);
 }
+
+#[test]
+fn test_rigidmodel_v8_indices_before_vertices() {
+    let usual_order = std::fs::read("../test_files/test_decode_rigidmodel_v8.rigid_model_v2").unwrap();
+    let read_u32 = |offset: usize| u32::from_le_bytes(usual_order[offset..offset + 4].try_into().unwrap()) as usize;
+
+    // The 140 bytes of the file's header are followed by the one of the first LOD, which has the position of its first mesh.
+    let start = read_u32(140 + 12);
+    let end = start + read_u32(start + 4);
+    let vertex_offset = read_u32(start + 8);
+    let index_offset = read_u32(start + 16);
+    let (vertices, indices) = (start + vertex_offset..start + index_offset, start + index_offset..end);
+    assert!(!vertices.is_empty() && !indices.is_empty());
+
+    // Swap its vertices and its indices, changing their offsets to match.
+    let mut indices_first = usual_order.clone();
+    indices_first[start + vertex_offset..end].copy_from_slice(&[&usual_order[indices.clone()], &usual_order[vertices]].concat());
+    indices_first[start + 8..start + 12].copy_from_slice(&((vertex_offset + indices.len()) as u32).to_le_bytes());
+    indices_first[start + 16..start + 20].copy_from_slice(&(vertex_offset as u32).to_le_bytes());
+    assert_ne!(indices_first, usual_order);
+
+    let mut data = RigidModel::decode(&mut std::io::Cursor::new(&indices_first), &None).unwrap();
+    assert_eq!(data, RigidModel::decode(&mut std::io::Cursor::new(&usual_order), &None).unwrap());
+
+    // They're written in the usual order.
+    let mut after = vec![];
+    data.encode(&mut after, &None).unwrap();
+    assert_eq!(after, usual_order);
+}
