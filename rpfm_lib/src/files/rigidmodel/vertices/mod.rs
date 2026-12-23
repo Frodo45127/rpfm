@@ -30,6 +30,7 @@
 //! | Rope      | 11 | Ropes (meshes without vertices)  | No           |
 //! | Uk8       | 8  | Unknown (seen in water planes)   | Unknown      |
 //! | Uk12      | 12 | Unknown (coral shrubs; campaign vegetation in v6) | Unknown |
+//! | River     | 13 | Rivers of Three Kingdoms and Warhammer III | No |
 //! | ClothSim  | 25 | Cloth physics simulation         | Yes          |
 //!
 //! # Compression Techniques
@@ -109,6 +110,8 @@ pub enum VertexFormat {
     Uk8 = 8,
     /// Unknown format (observed in sea_coral_shrubs_02 models).
     Uk12 = 12,
+    /// River vertices, with the position and the UVs as f32.
+    River = 13,
     /// Cloth simulation vertices with physics data.
     ClothSim = 25,
 }
@@ -165,6 +168,7 @@ pub struct Vertex {
 
     /// Tangent vector for normal mapping (x, y, z, w).
     /// Often stored as u8 normalized in file, expanded to f32 in memory.
+    /// In the rivers of Three Kingdoms it goes along v, and the bitangent along u, instead of the other way around.
     tangent: Vector4<f32>,
 
     /// Bitangent vector for normal mapping (x, y, z, w).
@@ -186,7 +190,7 @@ pub struct Vertex {
     /// Four bytes as stored, whose meaning depends on the layout. DefaultMaterial layout: the vertex colour (BGRA; in cloth
     /// simulation vertices the alpha is the particle's weight, 0 pinned and 255 free). TextureComboVertexWind: the wind weights.
     /// CustomTerrain: the normal's bytes (z, y, x) and the blend weight in the alpha (0 on the plateau, 255 on the faces).
-    /// Weighted and Cinematic (version 8+), Grass, Uk12, StandardSimple: unknown.
+    /// Weighted and Cinematic (version 8+), Grass, Uk12, StandardSimple: unknown. River: 0 in every known file.
     uk_1: Vector4<u8>,
 
     /// Second position of the vertex (x, y, z, w). Seen in bow wave vertices and in tree vertices, where it's the LOD position:
@@ -222,6 +226,7 @@ impl TryFrom<u16> for VertexFormat {
             _ if value == Self::Rope as u16 => Ok(Self::Rope),
             _ if value == Self::Uk8 as u16 => Ok(Self::Uk8),
             _ if value == Self::Uk12 as u16 => Ok(Self::Uk12),
+            _ if value == Self::River as u16 => Ok(Self::River),
             _ if value == Self::ClothSim as u16 => Ok(Self::ClothSim),
             _ => Err(RLibError::DecodingRigidModelUnknownVertexFormat(value))
         }
@@ -454,6 +459,16 @@ impl Vertex {
                 v.texture_coordinate2 = data.read_vector_2_f32_from_vector_2_f16()?;
                 v.uk_1 = data.read_vector_4_u8()?;
             }
+
+            VertexFormat::River => {
+                v.position = data.read_vector_4_f32()?;
+                v.texture_coordinate = Vector2::new(data.read_f32()?, data.read_f32()?);
+                v.texture_coordinate2 = Vector2::new(data.read_f32()?, data.read_f32()?);
+                v.normal = data.read_vector_4_f32_normal_from_vector_4_u8()?;
+                v.tangent = data.read_vector_4_f32_normal_from_vector_4_u8()?;
+                v.bitangent = data.read_vector_4_f32_normal_from_vector_4_u8()?;
+                v.uk_1 = data.read_vector_4_u8()?;
+            }
             _ => return Err(RLibError::DecodingRigidModelUnknownVertexFormat(vtype.into()))
         }
 
@@ -651,6 +666,18 @@ impl Vertex {
                 data.write_vector_4_f32_normal_as_vector_4_f16(*self.position())?;
                 data.write_vector_2_f32_as_vector_2_f16(self.texture_coordinate)?;
                 data.write_vector_2_f32_as_vector_2_f16(self.texture_coordinate2)?;
+                data.write_vector_4_u8(self.uk_1)?;
+            }
+
+            VertexFormat::River => {
+                data.write_vector_4_f32(self.position)?;
+                data.write_f32(self.texture_coordinate.x)?;
+                data.write_f32(self.texture_coordinate.y)?;
+                data.write_f32(self.texture_coordinate2.x)?;
+                data.write_f32(self.texture_coordinate2.y)?;
+                data.write_vector_4_f32_normal_as_vector_4_u8(self.normal)?;
+                data.write_vector_4_f32_normal_as_vector_4_u8(self.tangent)?;
+                data.write_vector_4_f32_normal_as_vector_4_u8(self.bitangent)?;
                 data.write_vector_4_u8(self.uk_1)?;
             }
             _ => return Err(RLibError::DecodingRigidModelUnknownVertexFormat(vtype.into()))

@@ -321,3 +321,32 @@ fn test_terrain_v7_type_96_vertex() {
         assert_eq!(written, bytes[..8]);
     }
 }
+
+#[test]
+fn test_river_vertex() {
+    use super::vertices::{Vertex, VertexFormat};
+
+    // Position and both UVs as f32. Then normal, tangent and bitangent as four u8 each, and four more bytes.
+    let mut bytes = vec![];
+    for value in [1.0f32, 2.0, 3.0, 1.0, 0.25, 0.5, 0.75, -1.0] {
+        bytes.extend_from_slice(&value.to_le_bytes());
+    }
+    bytes.extend_from_slice(&[0, 0, 255, 0, 255, 0, 0, 0, 0, 255, 0, 0, 10, 20, 30, 40]);
+
+    let format = VertexFormat::try_from(13).unwrap();
+    let mut cursor = std::io::Cursor::new(&bytes);
+    let vertex = Vertex::read(&mut cursor, 8, format, MaterialType::DefaultMaterial).unwrap();
+    assert_eq!(format, VertexFormat::River);
+    assert_eq!(cursor.position(), 48);
+    assert_eq!(*vertex.position(), nalgebra::Vector4::new(1.0, 2.0, 3.0, 1.0));
+    assert_eq!(*vertex.texture_coordinate(), nalgebra::Vector2::new(0.25, 0.5));
+    assert_eq!(*vertex.texture_coordinate2(), nalgebra::Vector2::new(0.75, -1.0));
+    assert_eq!(*vertex.normal(), nalgebra::Vector4::new(-1.0, -1.0, 1.0, -1.0));
+    assert_eq!(*vertex.tangent(), nalgebra::Vector4::new(1.0, -1.0, -1.0, -1.0));
+    assert_eq!(*vertex.bitangent(), nalgebra::Vector4::new(-1.0, 1.0, -1.0, -1.0));
+    assert_eq!(*vertex.uk_1(), nalgebra::Vector4::new(10, 20, 30, 40));
+
+    let mut written = vec![];
+    vertex.write(&mut written, 8, format, MaterialType::DefaultMaterial).unwrap();
+    assert_eq!(written, bytes);
+}
