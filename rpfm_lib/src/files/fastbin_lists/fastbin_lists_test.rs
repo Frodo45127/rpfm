@@ -54,6 +54,38 @@ fn check_broken<T: Decodeable>(bytes: &[u8]) {
     assert!(!is_read(&wrong_count));
 }
 
+/// Position and scale, rotation, and `is_freeform` of a tree.
+type FakeTree = ([f32; 4], u8, u8);
+
+/// Returns a tree list file as Three Kingdoms and the Warhammer games have them, with three trees of two models.
+fn fake_tree_list_3k(version: u16) -> Vec<u8> {
+    let models: [(&str, &[FakeTree]); 2] = [
+        ("trees/test_oak.rigid_model_v2", &[([1.5, -2.25, 300.125, 0.75], 72, 1), ([4.0, 5.0, 6.0, 1.25], 255, 0)]),
+        ("trees/test_pine.rigid_model_v2", &[([-7.0, 8.0, -9.0, 2.0], 3, 1)]),
+    ];
+
+    let mut bytes = SIGNATURE.to_vec();
+    bytes.extend_from_slice(&version.to_le_bytes());
+    bytes.extend_from_slice(&(models.len() as u32).to_le_bytes());
+    for (key, trees) in models {
+        push_str(&mut bytes, key);
+        bytes.extend_from_slice(&(trees.len() as u32).to_le_bytes());
+        for (position_and_scale, rotation, is_freeform) in trees {
+            for value in position_and_scale {
+                bytes.extend_from_slice(&value.to_le_bytes());
+            }
+
+            if version == 3 {
+                bytes.push(*rotation);
+            }
+
+            bytes.push(*is_freeform);
+        }
+    }
+
+    bytes
+}
+
 /// Returns a grass list file of version 2, with two types of grass, one of them without positions.
 fn fake_grass_list_v2() -> Vec<u8> {
     let mut bytes = SIGNATURE.to_vec();
@@ -81,6 +113,7 @@ fn test_encode_tree_list_files() {
     for (name, version, has_is_burnable) in [("tree_list_v1", 1, false), ("tree_list_v2", 2, true), ("tree_list_v3", 3, false)] {
         let file: TreeListFile = round_trip(name);
         assert_eq!(*file.tree_list().serialise_version(), version);
+        assert!(!file.tree_list().three_kingdoms());
 
         let trees = file.tree_list().tree_list();
         assert!(!trees.is_empty());
@@ -88,6 +121,44 @@ fn test_encode_tree_list_files() {
         assert_eq!(trees.iter().flat_map(|trees| trees.value()).any(|tree| *tree.is_burnable() != 0), has_is_burnable);
         assert!(trees.iter().flat_map(|trees| trees.value()).all(|tree| *tree.scale() > 0.0 && *tree.rotation() == 0));
     }
+}
+
+#[test]
+fn test_encode_tree_list_files_3k() {
+    for version in [2, 3] {
+        let file: TreeListFile = round_trip_bytes("fake_tree_list_3k", &fake_tree_list_3k(version));
+        assert_eq!(*file.tree_list().serialise_version(), version);
+        assert!(file.tree_list().three_kingdoms());
+
+        let trees = file.tree_list().tree_list();
+        assert_eq!(trees.len(), 2);
+        assert_eq!(trees[0].key(), "trees/test_oak.rigid_model_v2");
+        assert_eq!(trees[0].value().len(), 2);
+        assert_eq!(trees[1].key(), "trees/test_pine.rigid_model_v2");
+        assert_eq!(trees[1].value().len(), 1);
+
+        let tree = &trees[0].value()[0];
+        assert_eq!([*tree.x(), *tree.y(), *tree.z(), *tree.scale()], [1.5, -2.25, 300.125, 0.75]);
+        assert_eq!(*tree.rotation(), if version == 3 { 72 } else { 0 });
+        assert_eq!(*tree.flags(), 1);
+        assert_eq!(*trees[0].value()[1].flags(), 0);
+    }
+}
+
+#[test]
+fn test_encode_tree_list_files_without_trees() {
+    for version in [2u16, 3] {
+        let bytes = [SIGNATURE.as_slice(), &version.to_le_bytes(), &[0; 4]].concat();
+        let file: TreeListFile = round_trip_bytes("without_trees", &bytes);
+
+        assert!(!file.tree_list().three_kingdoms());
+    }
+}
+
+#[test]
+fn test_decode_broken_tree_list_files_3k() {
+    check_broken::<TreeListFile>(&fake_tree_list_3k(2));
+    check_broken::<TreeListFile>(&fake_tree_list_3k(3));
 }
 
 #[test]

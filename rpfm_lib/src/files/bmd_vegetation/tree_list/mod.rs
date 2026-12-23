@@ -23,6 +23,8 @@
 //! # Supported Versions
 //!
 //! - **Versions 1 to 3**: Total War: Attila (scale as a byte, no rotation, version 2 adds `is_burnable`)
+//! - **Version 2**: Total War: Warhammer II, Three Kingdoms and Warhammer III (scale as a f32, no rotation)
+//! - **Version 3**: Total War: Three Kingdoms (adds the rotation)
 //! - **Version 4**: Current format used in Total War: Warhammer III
 //!
 //! # Examples
@@ -46,6 +48,8 @@ use getset::*;
 use rand::RngExt;
 use serde_derive::{Serialize, Deserialize};
 
+use std::io::SeekFrom;
+
 use crate::binary::{ReadBytes, WriteBytes};
 use crate::error::{Result, RLibError};
 use crate::files::{Bmd, bmd::ToLayer, Decodeable, EncodeableExtraData, Encodeable};
@@ -53,6 +57,7 @@ use crate::files::{Bmd, bmd::ToLayer, Decodeable, EncodeableExtraData, Encodeabl
 use super::DecodeableExtraData;
 
 mod v1;
+mod v2_3k;
 mod v4;
 
 //---------------------------------------------------------------------------//
@@ -66,7 +71,8 @@ mod v4;
 ///
 /// # Fields
 ///
-/// * `serialise_version` - File format version (1 to 3 in Attila, 4 in later games)
+/// * `serialise_version` - File format version (1 to 3 in Attila, 1 and 2 in Warhammer II, 2 and 3 in Three Kingdoms, 1, 2 and 4 in Warhammer III)
+/// * `three_kingdoms` - If versions 2 and 3 have the layout of Three Kingdoms and the Warhammer games
 /// * `tree_list` - Vector of tree groups, each containing instances of a specific tree model
 ///
 /// # Examples
@@ -80,6 +86,11 @@ mod v4;
 pub struct TreeList {
     /// File format version number.
     serialise_version: u16,
+
+    /// If versions 2 and 3 have the layout of Three Kingdoms and the Warhammer games, instead of Attila's.
+    ///
+    /// A file without trees is the same in both layouts, and it's read as Attila's.
+    three_kingdoms: bool,
 
     /// List of tree instance groups, organized by model path.
     tree_list: Vec<BattleTreeItemVector>,
@@ -155,19 +166,19 @@ pub struct BattleTreeItem {
     /// Z coordinate in world space.
     z: f32,
 
-    /// Y-axis rotation (0-255 maps to 0-360 degrees). Version 4 only.
+    /// Y-axis rotation (0-255 maps to 0-360 degrees). Version 4, and version 3 of Three Kingdoms.
     ///
     /// To convert to degrees: `rotation as f32 * 1.40625`
     rotation: u8,
 
-    /// Uniform scale factor. In versions 1 to 3 it is stored as a byte, 127 being 1.0.
+    /// Uniform scale factor. In version 1, and in Attila's versions 2 and 3, it is stored as a byte, 127 being 1.0.
     scale: f32,
 
     /// Behavior flags for this tree instance. In versions 1 to 3 the byte is the tree's `is_freeform`: 1 keeps the stored height, 0 puts
     /// the tree on the terrain.
     flags: u8,
 
-    /// Version 2 only: whether the tree can burn. Always 1 in Attila.
+    /// Version 2 of Attila only: whether the tree can burn. Always 1.
     is_burnable: u8,
 }
 
@@ -182,7 +193,8 @@ impl Decodeable for TreeList {
         decoded.serialise_version = data.read_u16()?;
 
         match decoded.serialise_version {
-            1..=3 => decoded.read_v1_to_v3(data, extra_data)?,
+            1 => decoded.read_v1_to_v3(data, extra_data)?,
+            2..=3 => decoded.read_v2_or_v3(data, extra_data)?,
             4 => decoded.read_v4(data, extra_data)?,
             _ => return Err(RLibError::DecodingFastBinUnsupportedVersion(String::from("TreeList"), decoded.serialise_version)),
         }
@@ -197,12 +209,31 @@ impl Encodeable for TreeList {
         buffer.write_u16(self.serialise_version)?;
 
         match self.serialise_version {
+            2..=3 if self.three_kingdoms => self.write_v2_to_v3_3k(buffer, extra_data)?,
             1..=3 => self.write_v1_to_v3(buffer, extra_data)?,
             4 => self.write_v4(buffer, extra_data)?,
             _ => return Err(RLibError::EncodingFastBinUnsupportedVersion(String::from("TreeList"), self.serialise_version)),
         }
 
         Ok(())
+    }
+}
+
+impl TreeList {
+
+    /// Reads versions 2 and 3, which have two layouts.
+    ///
+    /// Attila only has these versions in files of their own, so if its layout doesn't end where the file does, it's the other one.
+    fn read_v2_or_v3<R: ReadBytes>(&mut self, data: &mut R, extra_data: &Option<DecodeableExtraData>) -> Result<()> {
+        let start = data.stream_position()?;
+        if self.read_v1_to_v3(data, extra_data).is_ok() && data.stream_position()? == data.len()? {
+            return Ok(());
+        }
+
+        data.seek(SeekFrom::Start(start))?;
+        self.tree_list.clear();
+        self.three_kingdoms = true;
+        self.read_v2_to_v3_3k(data, extra_data)
     }
 }
 
