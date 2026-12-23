@@ -304,9 +304,9 @@ impl Vertex {
                     v.position = data.read_vector_4_f32_from_vector_4_f16()?;
                     v.normal = data.read_vector_4_f32_from_vector_4_f16()?;
                 },
+                // From version 7 on, these vertices only have a position.
                 MaterialType::WeightedTextureBlend => {
                     v.position = data.read_vector_4_f32_normal_from_vector_4_f16()?;
-                    v.normal = data.read_vector_4_f32_normal_from_vector_4_f16()?;
                 },
                 // The terrain block BOB writes: x, height, z and an alpha, as RsTerrain's.
                 MaterialType::ProjectedDecalV4 => {
@@ -512,7 +512,6 @@ impl Vertex {
                 }
                 MaterialType::WeightedTextureBlend => {
                     data.write_vector_4_f32_normal_as_vector_4_f16(*self.position())?;
-                    data.write_vector_4_f32_normal_as_vector_4_f16(*self.normal())?;
                 }
                 MaterialType::ProjectedDecalV4 => {
                     data.write_vector_4_f32_as_vector_4_f16(*self.position())?;

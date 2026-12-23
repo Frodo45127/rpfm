@@ -302,3 +302,22 @@ fn test_terrain_v6_type_96_vertex_unscaled() {
     let vertex = Vertex::read(&mut std::io::Cursor::new(&bytes), 7, VertexFormat::Static, MaterialType::WeightedTextureBlend).unwrap();
     assert_eq!(*vertex.position(), nalgebra::Vector4::new(1.0, 1.5, 2.0, 0.5));
 }
+
+#[test]
+fn test_terrain_v7_type_96_vertex() {
+    use super::vertices::{Vertex, VertexFormat};
+
+    // x 2, height 3, z 4, w 0 as f16, then the start of the next vertex.
+    let bytes = [0x00, 0x40, 0x00, 0x42, 0x00, 0x44, 0x00, 0x00, 0x00, 0x3C];
+
+    for version in [7, 8] {
+        let mut cursor = std::io::Cursor::new(&bytes);
+        let vertex = Vertex::read(&mut cursor, version, VertexFormat::Static, MaterialType::WeightedTextureBlend).unwrap();
+        assert_eq!(cursor.position(), 8);
+        assert_eq!(*vertex.position(), nalgebra::Vector4::new(2.0, 3.0, 4.0, 0.0));
+
+        let mut written = vec![];
+        vertex.write(&mut written, version, VertexFormat::Static, MaterialType::WeightedTextureBlend).unwrap();
+        assert_eq!(written, bytes[..8]);
+    }
+}
