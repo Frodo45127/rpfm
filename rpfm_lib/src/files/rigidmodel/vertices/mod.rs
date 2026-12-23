@@ -279,7 +279,7 @@ impl Vertex {
     pub fn read<R: ReadBytes>(data: &mut R, version: u32, vtype: VertexFormat, mtype: MaterialType) -> Result<Self> {
         let mut v = Self::default();
         match vtype {
-            VertexFormat::Static => match static_layout(version, mtype) {
+            VertexFormat::Static => match mtype {
                 MaterialType::TiledDirtmap |
                 MaterialType::StandardAmbient |
                 MaterialType::Decal |
@@ -289,6 +289,7 @@ impl Vertex {
                 MaterialType::Unlit |
                 MaterialType::WaterDisplaceVolume |
                 MaterialType::StandardV4 |
+                MaterialType::TerrainBlend |
                 MaterialType::DefaultMaterial => {
                     v.position = data.read_vector_4_f32_normal_from_vector_4_f16()?;
                     v.texture_coordinate = data.read_vector_2_f32_from_vector_2_f16()?;
@@ -376,10 +377,6 @@ impl Vertex {
                     v.normal = data.read_vector_4_f32_normal_from_vector_4_u8()?;
                     v.tangent = data.read_vector_4_f32_normal_from_vector_4_u8()?;
                     v.texture_coordinate = Vector2::new(data.read_f32()?, data.read_f32()?);
-                },
-                MaterialType::TerrainBlend => {
-                    v.position = data.read_vector_4_f32()?;
-                    v.normal = data.read_vector_4_f32()?;
                 },
                 MaterialType::AlphaBlend => {
                     v.texture_coordinate = data.read_vector_2_f32_from_vector_2_f16()?;
@@ -496,7 +493,7 @@ impl Vertex {
     ///   ([`RLibError::DecodingRigidModelUnsupportedVertexFormatForMaterial`])
     pub fn write<W: WriteBytes>(&self, data: &mut W, version: u32, vtype: VertexFormat, mtype: MaterialType) -> Result<()> {
         match vtype {
-            VertexFormat::Static => match static_layout(version, mtype) {
+            VertexFormat::Static => match mtype {
                 MaterialType::TiledDirtmap |
                 MaterialType::StandardAmbient |
                 MaterialType::Decal |
@@ -506,6 +503,7 @@ impl Vertex {
                 MaterialType::Unlit |
                 MaterialType::WaterDisplaceVolume |
                 MaterialType::StandardV4 |
+                MaterialType::TerrainBlend |
                 MaterialType::DefaultMaterial => {
                     data.write_vector_4_f32_normal_as_vector_4_f16(self.position)?;
                     data.write_vector_2_f32_as_vector_2_f16(self.texture_coordinate)?;
@@ -591,10 +589,6 @@ impl Vertex {
                     data.write_vector_4_f32_normal_as_vector_4_u8(self.tangent)?;
                     data.write_f32(self.texture_coordinate.x)?;
                     data.write_f32(self.texture_coordinate.y)?;
-                }
-                MaterialType::TerrainBlend => {
-                    data.write_vector_4_f32(*self.position())?;
-                    data.write_vector_4_f32(*self.normal())?;
                 }
                 MaterialType::AlphaBlend => {
                     data.write_vector_2_f32_as_vector_2_f16(self.texture_coordinate)?;
@@ -686,18 +680,6 @@ impl Vertex {
         Ok(())
     }
 }
-/// The material whose static vertex layout a material uses.
-///
-/// Up to version 6 (Attila), TerrainBlend vertices are laid out like DefaultMaterial ones (f16 position, two f16 uvs, u8 normal, tangent,
-/// bitangent and colour): read as two f32 vectors instead, the position's w (f16 1.0) shows up in the high half of y, and x reaches
-/// thousands. Later versions keep the f32 layout.
-fn static_layout(version: u32, mtype: MaterialType) -> MaterialType {
-    match mtype {
-        MaterialType::TerrainBlend if version <= 6 => MaterialType::DefaultMaterial,
-        _ => mtype,
-    }
-}
-
 /*
 /// Util to swap the x and z coordinates of a vector.
 fn swap_xz(input: &Vector4<f32>) -> Vector4<f32> {

@@ -323,6 +323,30 @@ fn test_terrain_v7_type_96_vertex() {
 }
 
 #[test]
+fn test_terrain_blend_vertex() {
+    use super::vertices::{Vertex, VertexFormat};
+
+    // Position (w 1) and both UVs as f16. Then normal, tangent and bitangent as four u8 each, and four more bytes.
+    let mut bytes = vec![0x00, 0x40, 0x00, 0x42, 0x00, 0x44, 0x00, 0x3C, 0x00, 0x38, 0x00, 0x34, 0x00, 0x00, 0x00, 0xBC];
+    bytes.extend_from_slice(&[0, 0, 255, 0, 255, 0, 0, 0, 0, 255, 0, 0, 10, 20, 30, 40]);
+
+    for version in [6, 7, 8] {
+        let mut cursor = std::io::Cursor::new(&bytes);
+        let vertex = Vertex::read(&mut cursor, version, VertexFormat::Static, MaterialType::TerrainBlend).unwrap();
+        assert_eq!(cursor.position(), 32);
+        assert_eq!(*vertex.position(), nalgebra::Vector4::new(2.0, 3.0, 4.0, 1.0));
+        assert_eq!(*vertex.texture_coordinate(), nalgebra::Vector2::new(0.5, 0.25));
+        assert_eq!(*vertex.texture_coordinate2(), nalgebra::Vector2::new(0.0, -1.0));
+        assert_eq!(*vertex.normal(), nalgebra::Vector4::new(-1.0, -1.0, 1.0, -1.0));
+        assert_eq!(*vertex.uk_1(), nalgebra::Vector4::new(10, 20, 30, 40));
+
+        let mut written = vec![];
+        vertex.write(&mut written, version, VertexFormat::Static, MaterialType::TerrainBlend).unwrap();
+        assert_eq!(written, bytes);
+    }
+}
+
+#[test]
 fn test_river_vertex() {
     use super::vertices::{Vertex, VertexFormat};
 
