@@ -16,7 +16,7 @@
 //!
 //! # File Format
 //!
-//! FASTBIN0, little endian, with `str` being a u16 size and that many bytes:
+//! FASTBIN0, little endian, with `str` being a u16 size and that many bytes. Version 1 is Attila's:
 //!
 //! ```text
 //! [8 bytes]  FASTBIN0 signature
@@ -26,27 +26,47 @@
 //!            and per variation: u16 version (1), str filename, u32 flags
 //! ```
 //!
+//! Version 3 is the one of Warhammer II and Three Kingdoms:
+//!
+//! ```text
+//! [8 bytes]  FASTBIN0 signature
+//! [u16]      serialise_version (3)
+//! [i32]      meta_data_checksum
+//! [u32]      category count, then the categories as in version 1
+//! [u32]      entry count, then per entry: u16 version (1), str namespace, str key, u16 version (1), u32 variation count,
+//!            and per variation: u16 version (4), str filename, u64 flags, str display name, u8 red, u8 green, u8 blue
+//! ```
+//!
+//! The `.assetdb` files of Warhammer III are version 3 too, but their variations are version 6, which isn't supported.
+//!
 //! The packs also have the database in XML form, next to the binary one, and the Assembly Kit has its source
 //! (`environment_map.xml`). See [`AssetVariationDb::to_xml`], [`AssetVariationDb::from_xml`] and
 //! [`AssetVariationDb::from_environment_map`].
 //!
 //! # Selection
 //!
-//! As the game does it:
+//! As Attila does it:
 //!
-//! - Every value has a bit, counting through the values of all categories in order: `1 << (index & 31)`.
+//! - Every value has a bit, counting through the values of all categories in order: `1 << (index & 31)`, or `1 << index` with the
+//!   64 bits of version 3.
 //! - A query ORs the bit of the value chosen for each category. The game finds a value by its name alone, searching
 //!   the values of all categories in order, so the first category that has the name gives the bit.
 //! - A query with a value missing from every list matches nothing.
 //! - A variation matches when its flags are 0, or when they have every bit of the query.
 //! - If nothing matches, the game queries again with the map `default_map`, and picks one of the matches at random.
+//!
+//! How the games with version 3 do it isn't known. It works the same way here, but their variations allow no value of some categories,
+//! like `post_mode` in Three Kingdoms or `creep` in Warhammer II. A query only matches those if it leaves the category out.
 
 use getset::*;
 use serde_derive::{Serialize, Deserialize};
 
 use std::collections::BTreeMap;
 
+use crate::binary::{ReadBytes, WriteBytes};
 use crate::error::{Result, RLibError};
+use crate::files::{DecodeableExtraData, Decodeable, EncodeableExtraData, Encodeable};
+use crate::utils::check_size_mismatch;
 
 /// Path of the database in the packs.
 pub const PATH: &str = "warscape_asset_variation_db/warscape_asset_variation_db.bin";
@@ -61,10 +81,14 @@ pub const SIGNATURE: &[u8; 8] = b"FASTBIN0";
 const MAP_CATEGORY: &str = "map";
 const DEFAULT_MAP: &str = "default_map";
 
-/// Amount of bits of the flags: all the values of all categories together can't have more.
-const FLAG_BITS: usize = 32;
+/// Amount of bits of the flags of version 1: all the values of all categories together can't have more.
+const FLAG_BITS_V1: usize = 32;
+
+/// Amount of bits of the flags of version 3.
+const FLAG_BITS_V3: usize = 64;
 
 mod v1;
+mod v3;
 mod xml;
 
 #[cfg(test)] mod asset_variation_db_test;
@@ -80,6 +104,9 @@ pub struct AssetVariationDb {
 
     /// Version of the format.
     serialise_version: u16,
+
+    /// Checksum left by the game's tools. How it's calculated isn't known. Only in version 3.
+    meta_data_checksum: i32,
 
     /// Categories of the conditions of a battle, with their values.
     categories: Vec<VariationCategory>,
@@ -105,6 +132,9 @@ pub struct VariationCategory {
 #[getset(get = "pub", get_mut = "pub", set = "pub")]
 pub struct VariationEntry {
 
+    /// Namespace of the entry, like `battle`. Only in version 3.
+    namespace: String,
+
     /// Key of the entry.
     key: String,
 
@@ -121,7 +151,13 @@ pub struct Variation {
     filename: String,
 
     /// Bits of the values the variation allows. 0 allows everything.
-    flags: u32,
+    flags: VariationFlags,
+
+    /// Display name of the variation. Only in version 3.
+    display_name: String,
+
+    /// Display colour of the variation: red, green and blue. Only in version 3.
+    display_colour: [u8; 3],
 }
 
 /// The variations of a key that match a query.
@@ -135,12 +171,56 @@ pub struct VariationMatches<'a> {
     pub used_default_map: bool,
 }
 
+/// The flags of a variation: a bit per value, counting through the values of all categories.
+pub type VariationFlags = u64;
+
 /// A query: the value chosen for each category. Categories left out, or with an empty value, add no bit.
 pub type VariationQuery = BTreeMap<String, String>;
 
 //---------------------------------------------------------------------------//
 //                              Implementations
 //---------------------------------------------------------------------------//
+
+impl Decodeable for AssetVariationDb {
+
+    fn decode<R: ReadBytes>(data: &mut R, extra_data: &Option<DecodeableExtraData>) -> Result<Self> {
+        let signature_bytes = data.read_slice(8, false)?;
+        if signature_bytes.as_slice() != SIGNATURE {
+            return Err(RLibError::DecodingFastBinUnsupportedSignature(signature_bytes));
+        }
+
+        let mut db = Self {
+            serialise_version: data.read_u16()?,
+            ..Default::default()
+        };
+
+        match db.serialise_version {
+            1 => db.read_v1(data, extra_data)?,
+            3 => db.read_v3(data, extra_data)?,
+            _ => return Err(RLibError::DecodingFastBinUnsupportedVersion(String::from("AssetVariationDb"), db.serialise_version)),
+        }
+
+        check_size_mismatch(data.stream_position()? as usize, data.len()? as usize)?;
+
+        Ok(db)
+    }
+}
+
+impl Encodeable for AssetVariationDb {
+
+    fn encode<W: WriteBytes>(&mut self, buffer: &mut W, extra_data: &Option<EncodeableExtraData>) -> Result<()> {
+        buffer.write_all(SIGNATURE)?;
+        buffer.write_u16(self.serialise_version)?;
+
+        match self.serialise_version {
+            1 => self.write_v1(buffer, extra_data)?,
+            3 => self.write_v3(buffer, extra_data)?,
+            _ => return Err(RLibError::EncodingFastBinUnsupportedVersion(String::from("AssetVariationDb"), self.serialise_version)),
+        }
+
+        Ok(())
+    }
+}
 
 impl AssetVariationDb {
 
@@ -154,9 +234,19 @@ impl AssetVariationDb {
         self.categories.iter().find(|category| category.name == name)
     }
 
-    /// Returns the entry with the provided key, if any.
+    /// Returns the first entry with the provided key, if any.
     pub fn entry(&self, key: &str) -> Option<&VariationEntry> {
         self.entries.iter().find(|entry| entry.key == key)
+    }
+
+    /// Returns the entry with the provided namespace and key, if any.
+    pub fn entry_in(&self, namespace: &str, key: &str) -> Option<&VariationEntry> {
+        self.entries.iter().find(|entry| entry.namespace == namespace && entry.key == key)
+    }
+
+    /// Amount of bits of the flags, which is the amount of values the categories can have together.
+    pub fn flag_bits(&self) -> usize {
+        if self.serialise_version >= 3 { FLAG_BITS_V3 } else { FLAG_BITS_V1 }
     }
 
     /// Index of the first bit of a category, or None if there's no category with that name.
@@ -174,25 +264,25 @@ impl AssetVariationDb {
     }
 
     /// Bit of a value of a category, or 0 if the category or the value don't exist.
-    pub fn bit(&self, category: &str, value: &str) -> u32 {
+    pub fn bit(&self, category: &str, value: &str) -> VariationFlags {
         match (self.category(category), self.first_bit(category)) {
             (Some(category), Some(first)) => category.values.iter()
                 .position(|known| known == value)
-                .map_or(0, |index| 1 << ((first + index) % FLAG_BITS)),
+                .map_or(0, |index| 1 << ((first + index) % self.flag_bits())),
             _ => 0,
         }
     }
 
     /// Bit the game gives a value: that of the first value with this name in any category, or None if no category has it.
-    pub fn value_bit(&self, value: &str) -> Option<u32> {
+    pub fn value_bit(&self, value: &str) -> Option<VariationFlags> {
         self.categories.iter()
             .flat_map(|category| &category.values)
             .position(|known| known == value)
-            .map(|index| 1 << (index % FLAG_BITS))
+            .map(|index| 1 << (index % self.flag_bits()))
     }
 
     /// Bits of a query, or None if one of its values is in no category, which makes the game match nothing.
-    pub fn query_mask(&self, query: &VariationQuery) -> Option<u32> {
+    pub fn query_mask(&self, query: &VariationQuery) -> Option<VariationFlags> {
         query.values()
             .filter(|value| !value.is_empty())
             .try_fold(0, |mask, value| self.value_bit(value).map(|bit| mask | bit))
@@ -207,10 +297,26 @@ impl AssetVariationDb {
     ///
     /// # Returns
     ///
-    /// The matches. If nothing matches, they're the ones of the same query with the map `default_map`.
+    /// The matches. If nothing matches, they're the ones of the same query with the map `default_map`, if there's a category for maps.
     pub fn matches(&self, key: &str, query: &VariationQuery) -> VariationMatches<'_> {
+        self.matches_of(self.entry(key), query)
+    }
+
+    /// Returns the variations of a namespace and key that match a query, as [`AssetVariationDb::matches`] does.
+    ///
+    /// # Arguments
+    ///
+    /// * `namespace` - Namespace of the entry, like `battle`.
+    /// * `key` - Key of the entry, like `environment`.
+    /// * `query` - Value chosen for each category.
+    pub fn matches_in(&self, namespace: &str, key: &str, query: &VariationQuery) -> VariationMatches<'_> {
+        self.matches_of(self.entry_in(namespace, key), query)
+    }
+
+    /// Returns the variations of an entry that match a query.
+    fn matches_of<'a>(&'a self, entry: Option<&'a VariationEntry>, query: &VariationQuery) -> VariationMatches<'a> {
         let mut matches = VariationMatches::default();
-        let Some(entry) = self.entry(key) else { return matches };
+        let Some(entry) = entry else { return matches };
 
         let find = |query: &VariationQuery| match self.query_mask(query) {
             Some(mask) => entry.variations.iter()
@@ -220,7 +326,7 @@ impl AssetVariationDb {
         };
 
         matches.variations = find(query);
-        if matches.variations.is_empty() {
+        if matches.variations.is_empty() && self.category(MAP_CATEGORY).is_some() {
             let mut query = query.clone();
             query.insert(MAP_CATEGORY.to_owned(), DEFAULT_MAP.to_owned());
             matches.variations = find(&query);
@@ -231,11 +337,11 @@ impl AssetVariationDb {
     }
 
     /// Returns, per category, the values allowed by some flags. Flags 0 allow every value.
-    pub fn allowed_values(&self, flags: u32) -> Vec<(&str, Vec<&str>)> {
+    pub fn allowed_values(&self, flags: VariationFlags) -> Vec<(&str, Vec<&str>)> {
         let mut index = 0;
         self.categories.iter().map(|category| {
             let allowed = category.values.iter().enumerate()
-                .filter(|(value, _)| flags == 0 || flags >> ((index + value) % FLAG_BITS) & 1 == 1)
+                .filter(|(value, _)| flags == 0 || flags >> ((index + value) % self.flag_bits()) & 1 == 1)
                 .map(|(_, value)| value.as_str())
                 .collect();
 
@@ -245,14 +351,14 @@ impl AssetVariationDb {
     }
 
     /// Returns the flags that allow exactly the provided values of each category. Categories left out allow all their values.
-    pub fn flags_for(&self, allowed: &BTreeMap<String, Vec<String>>) -> u32 {
+    pub fn flags_for(&self, allowed: &BTreeMap<String, Vec<String>>) -> VariationFlags {
         let mut flags = 0;
         let mut index = 0;
         for category in &self.categories {
             let allowed = allowed.get(&category.name);
             for (value_index, value) in category.values.iter().enumerate() {
                 if allowed.is_none_or(|allowed| allowed.contains(value)) {
-                    flags |= 1 << ((index + value_index) % FLAG_BITS);
+                    flags |= 1 << ((index + value_index) % self.flag_bits());
                 }
             }
 
@@ -267,12 +373,13 @@ impl AssetVariationDb {
     /// # Returns
     ///
     /// A description of each problem: more values than bits, repeated names or values, no `default_map`, flags with bits
-    /// of no value, and variations that can never match.
+    /// of no value and, in version 1, variations that can never match.
     pub fn validate(&self) -> Vec<String> {
         let mut problems = vec![];
         let total = self.value_count();
-        if total > FLAG_BITS {
-            problems.push(format!("{total} values in all categories: the flags have {FLAG_BITS} bits, so bits would collide"));
+        let flag_bits = self.flag_bits();
+        if total > flag_bits {
+            problems.push(format!("{total} values in all categories: the flags have {flag_bits} bits, so bits would collide"));
         }
 
         for (index, category) in self.categories.iter().enumerate() {
@@ -298,14 +405,14 @@ impl AssetVariationDb {
             problems.push(format!("category '{MAP_CATEGORY}' has no value '{DEFAULT_MAP}': the game asks again with it when nothing matched"));
         }
 
-        let used = if total >= FLAG_BITS { u32::MAX } else { (1 << total) - 1 };
+        let used = (0..total.min(flag_bits)).fold(0, |used: VariationFlags, bit| used | 1 << bit);
         for variation in self.entries.iter().flat_map(|entry| &entry.variations) {
             if variation.flags & !used != 0 {
                 problems.push(format!("{}: flags have bits that belong to no value", variation.filename));
             }
 
-            // Flags 0 allow everything.
-            if variation.flags != 0 {
+            // Flags 0 allow everything. In version 3, the games have variations that allow no value of some categories.
+            if variation.flags != 0 && self.serialise_version < 3 {
                 if let Some((category, _)) = self.allowed_values(variation.flags).into_iter().find(|(_, allowed)| allowed.is_empty()) {
                     problems.push(format!("{}: no {category} allowed, it can never match", variation.filename));
                 }
@@ -337,15 +444,16 @@ impl AssetVariationDb {
             return Err(refused(format!("'{value}' already exists in '{owner}'")));
         }
 
-        if self.value_count() >= FLAG_BITS {
-            return Err(refused(format!("all {FLAG_BITS} flag bits are in use: remove a value of any category first")));
+        let flag_bits = self.flag_bits();
+        if self.value_count() >= flag_bits {
+            return Err(refused(format!("all {flag_bits} flag bits are in use: remove a value of any category first")));
         }
 
         let first = self.first_bit(category).unwrap_or_default();
         let count = values.len();
         let new_bit = first + count;
         let moved = (0..self.value_count()).map(|bit| Some(if bit < new_bit { bit } else { bit + 1 })).collect::<Vec<_>>();
-        let category_bits = (first..first + count).fold(0u32, |bits, bit| bits | 1 << bit);
+        let category_bits = (first..first + count).fold(0, |bits: VariationFlags, bit| bits | 1 << bit);
 
         for variation in self.entries.iter_mut().flat_map(|entry| &mut entry.variations) {
             let allowed_all = variation.flags != 0 && count > 0 && variation.flags & category_bits == category_bits;
@@ -533,12 +641,12 @@ impl AssetVariationDb {
 }
 
 /// Moves every bit of some flags to the index `moved` has for it, dropping the ones it has None for. Flags 0 stay 0.
-fn move_bits(flags: u32, moved: &[Option<usize>]) -> u32 {
+fn move_bits(flags: VariationFlags, moved: &[Option<usize>]) -> VariationFlags {
     if flags == 0 {
         return 0;
     }
 
-    moved.iter().take(FLAG_BITS).enumerate()
+    moved.iter().take(VariationFlags::BITS as usize).enumerate()
         .filter(|(bit, _)| flags >> bit & 1 == 1)
         .filter_map(|(_, to)| *to)
         .fold(0, |out, to| out | 1 << to)

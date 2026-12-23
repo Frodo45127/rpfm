@@ -304,6 +304,10 @@ pub enum RLibError {
     #[error("{0}")]
     AssetVariationDbEditRefused(String),
 
+    /// Variation whose flags don't fit the 32 bits of a version 1 asset variation DB.
+    #[error("The flags of {0} don't fit the 32 bits of a version 1 asset variation DB.")]
+    EncodingAssetVariationDbFlags(String),
+
     // Tile Database Errors
 
     /// Tile database source in the Assembly Kit that can't be read.
