@@ -8,7 +8,7 @@
 // https://github.com/Frodo45127/rpfm/blob/master/LICENSE.
 //---------------------------------------------------------------------------//
 
-//! Module containing tests for decoding/encoding the FASTBIN0 list files of Attila.
+//! Module containing tests for decoding/encoding FASTBIN0 list files.
 
 use std::io::Cursor;
 
@@ -19,14 +19,61 @@ use super::*;
 
 /// Decodes and encodes back a sample, returning the decoded file.
 fn round_trip<T: Decodeable + Encodeable>(name: &str) -> T {
-    let before = std::fs::read(format!("../test_files/fastbin_att/{name}.bin")).unwrap();
-    let mut decoded = T::decode(&mut Cursor::new(&before), &None).unwrap();
+    round_trip_bytes(name, &std::fs::read(format!("../test_files/fastbin_att/{name}.bin")).unwrap())
+}
+
+/// Decodes and encodes back the bytes of a file, returning the decoded file.
+fn round_trip_bytes<T: Decodeable + Encodeable>(name: &str, before: &[u8]) -> T {
+    let mut decoded = T::decode(&mut Cursor::new(before), &None).unwrap();
 
     let mut after = vec![];
     decoded.encode(&mut after, &None).unwrap();
     assert!(before == after, "{name} isn't written back as it was");
 
     decoded
+}
+
+fn push_str(bytes: &mut Vec<u8>, string: &str) {
+    bytes.extend_from_slice(&(string.len() as u16).to_le_bytes());
+    bytes.extend_from_slice(string.as_bytes());
+}
+
+/// Checks that a file isn't read when it's truncated, when it has bytes left over, or when its first count is too big.
+fn check_broken<T: Decodeable>(bytes: &[u8]) {
+    let is_read = |bytes: &[u8]| T::decode(&mut Cursor::new(bytes), &None).is_ok();
+    assert!(is_read(bytes));
+
+    for size in 0..bytes.len() {
+        assert!(!is_read(&bytes[..size]), "{size} bytes");
+    }
+
+    assert!(!is_read(&[bytes, &[0]].concat()));
+
+    let mut wrong_count = bytes.to_vec();
+    wrong_count[10..14].copy_from_slice(&u32::MAX.to_le_bytes());
+    assert!(!is_read(&wrong_count));
+}
+
+/// Returns a grass list file of version 2, with two types of grass, one of them without positions.
+fn fake_grass_list_v2() -> Vec<u8> {
+    let mut bytes = SIGNATURE.to_vec();
+    bytes.extend_from_slice(&2u16.to_le_bytes());
+    bytes.extend_from_slice(&2u32.to_le_bytes());
+    for (key, params, positions) in [("grass/test", [0.5f32, 0.25, 10.0], 2u32), ("grass/other", [1.0, 0.0, -1.5], 0)] {
+        bytes.extend_from_slice(&1u16.to_le_bytes());
+        push_str(&mut bytes, key);
+        for param in params {
+            bytes.extend_from_slice(&param.to_le_bytes());
+        }
+
+        // The f16 of 1.0, 2.0 and -2.0.
+        bytes.extend_from_slice(&positions.to_le_bytes());
+        for _ in 0..positions {
+            bytes.extend_from_slice(&[0x00, 0x3C, 0x00, 0x40, 0x00, 0xC0]);
+        }
+    }
+
+    bytes
 }
 
 #[test]
@@ -41,6 +88,40 @@ fn test_encode_tree_list_files() {
         assert_eq!(trees.iter().flat_map(|trees| trees.value()).any(|tree| *tree.is_burnable() != 0), has_is_burnable);
         assert!(trees.iter().flat_map(|trees| trees.value()).all(|tree| *tree.scale() > 0.0 && *tree.rotation() == 0));
     }
+}
+
+#[test]
+fn test_encode_grass_list_file_v2() {
+    let file: GrassListFile = round_trip_bytes("fake_grass_list_v2", &fake_grass_list_v2());
+    let grass = file.grass_list().grass_list();
+    assert_eq!(*file.grass_list().serialise_version(), 2);
+    assert_eq!(grass.len(), 2);
+    assert_eq!(grass[0].key(), "grass/test");
+    assert_eq!(*grass[0].entry_version(), 1);
+    assert_eq!(*grass[0].params(), [0.5, 0.25, 10.0]);
+    assert_eq!(grass[0].value().len(), 2);
+    assert_eq!(*grass[1].params(), [1.0, 0.0, -1.5]);
+    assert!(grass[1].value().is_empty());
+
+    let position = &grass[0].value()[0];
+    assert_eq!([*position.x(), *position.y(), *position.z()], [1.0, 2.0, -2.0]);
+}
+
+#[test]
+fn test_decode_broken_grass_list_file_v2() {
+    check_broken::<GrassListFile>(&fake_grass_list_v2());
+}
+
+#[test]
+fn test_grass_list_file_v2_unsupported_entry_version() {
+    let mut bytes = fake_grass_list_v2();
+    let mut file = GrassListFile::decode(&mut Cursor::new(&bytes), &None).unwrap();
+    file.grass_list_mut().grass_list_mut()[1].set_entry_version(2);
+    assert!(file.encode(&mut vec![], &None).is_err());
+
+    // The version of the first entry is after the signature, the version and the count of the list.
+    bytes[14..16].copy_from_slice(&2u16.to_le_bytes());
+    assert!(GrassListFile::decode(&mut Cursor::new(&bytes), &None).is_err());
 }
 
 #[test]

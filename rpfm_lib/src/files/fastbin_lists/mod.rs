@@ -8,7 +8,7 @@
 // https://github.com/Frodo45127/rpfm/blob/master/LICENSE.
 //---------------------------------------------------------------------------//
 
-//! Lists of a battle map saved as their own FASTBIN0 files, as Attila's tiles have them.
+//! Lists of a battle map saved as their own FASTBIN0 files, as the tiles of Attila and later games have them.
 //!
 //! | File                     | Type                       | Contents                           |
 //! |--------------------------|----------------------------|------------------------------------|
