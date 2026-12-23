@@ -38,9 +38,7 @@ impl Decodeable for AssetVariationDb {
             return Err(RLibError::DecodingFastBinUnsupportedVersion(String::from("AssetVariationDb"), db.serialise_version));
         }
 
-        let category_count = data.read_u32()?;
-        db.categories = Vec::with_capacity(category_count as usize);
-        for _ in 0..category_count {
+        for _ in 0..data.read_u32()? {
             read_record_version(data, "VariationCategory")?;
 
             let name = data.read_sized_string_u8()?;
@@ -49,15 +47,12 @@ impl Decodeable for AssetVariationDb {
             db.categories.push(VariationCategory { name, values });
         }
 
-        let entry_count = data.read_u32()?;
-        db.entries = Vec::with_capacity(entry_count as usize);
-        for _ in 0..entry_count {
+        for _ in 0..data.read_u32()? {
             let key = data.read_sized_string_u8()?;
             read_record_version(data, "VariationEntry")?;
 
-            let variation_count = data.read_u32()?;
-            let mut variations = Vec::with_capacity(variation_count as usize);
-            for _ in 0..variation_count {
+            let mut variations = vec![];
+            for _ in 0..data.read_u32()? {
                 read_record_version(data, "Variation")?;
                 variations.push(Variation {
                     filename: data.read_sized_string_u8()?,

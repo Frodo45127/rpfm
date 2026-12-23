@@ -54,6 +54,20 @@ fn test_encode_asset_variation_db() {
 }
 
 #[test]
+fn test_decode_asset_variation_db_counts_bigger_than_the_file() {
+
+    // Up to the count of categories, up to the one of entries, and up to the one of variations of an entry with an empty key.
+    for fields in [&[1u16][..], &[1, 0, 0], &[1, 0, 0, 1, 0, 0, 1]] {
+        let mut bytes = SIGNATURE.to_vec();
+        bytes.extend(fields.iter().flat_map(|field| field.to_le_bytes()));
+        bytes.extend_from_slice(&u32::MAX.to_le_bytes());
+
+        let result = AssetVariationDb::decode(&mut Cursor::new(&bytes), &None);
+        assert!(matches!(result, Err(RLibError::IOError(_) | RLibError::DecodingStringSizeError(_))), "{fields:?}");
+    }
+}
+
+#[test]
 fn test_xml_asset_variation_db() {
     let db = load();
     let xml = std::fs::read_to_string(PATH_XML).unwrap();
