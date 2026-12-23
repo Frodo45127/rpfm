@@ -12,6 +12,7 @@
 
 use std::io::Cursor;
 
+use crate::error::RLibError;
 use crate::files::*;
 
 use super::Fxc;
@@ -42,6 +43,30 @@ fn test_decode_fxc_truncated_shader() {
     bytes.pop();
 
     assert!(Fxc::decode(&mut Cursor::new(&bytes), &None).is_err());
+}
+
+#[test]
+fn test_decode_fxc_v4_counts_bigger_than_the_file() {
+    let bytes = std::fs::read("../test_files/test_decode_att.fxc").unwrap();
+
+    // The count of defines and the one of includes.
+    for offset in [8, 32] {
+        let mut bytes = bytes.clone();
+        bytes[offset..offset + 4].copy_from_slice(&u32::MAX.to_le_bytes());
+
+        assert!(Fxc::decode(&mut Cursor::new(&bytes), &None).is_err(), "count at {offset}");
+    }
+}
+
+#[test]
+fn test_decode_fxc_v4_size_bigger_than_the_file() {
+    let mut bytes = std::fs::read("../test_files/test_decode_att.fxc").unwrap();
+
+    // The size of the name of the first define.
+    bytes[12..16].copy_from_slice(&u32::MAX.to_le_bytes());
+
+    let result = Fxc::decode(&mut Cursor::new(&bytes), &None);
+    assert!(matches!(result, Err(RLibError::DecodingNotEnoughBytesToDecodeForType(..))));
 }
 
 #[test]

@@ -23,9 +23,7 @@ const DXBC_SIZE_OFFSET: usize = 24;
 impl Fxc {
 
     pub(crate) fn read_v4<R: ReadBytes>(&mut self, data: &mut R, _extra_data: &Option<DecodeableExtraData>) -> Result<()> {
-        let define_count = data.read_u32()?;
-        self.defines = Vec::with_capacity(define_count as usize);
-        for _ in 0..define_count {
+        for _ in 0..data.read_u32()? {
             let name = read_nul_terminated(data)?;
             let value = read_nul_terminated(data)?;
             self.defines.push(FxcDefine { name, value });
@@ -33,9 +31,7 @@ impl Fxc {
 
         self.source_timestamp = data.read_u32()?;
 
-        let include_count = data.read_u32()?;
-        self.includes = Vec::with_capacity(include_count as usize);
-        for _ in 0..include_count {
+        for _ in 0..data.read_u32()? {
             let path = data.read_sized_string_u8()?;
             let hash = data.read_u32()?;
             self.includes.push(FxcInclude { path, hash });
@@ -75,9 +71,21 @@ impl Fxc {
     }
 }
 
+/// Reads a u32 size, which can't be bigger than what's left of the file.
+fn read_size<R: ReadBytes>(data: &mut R) -> Result<usize> {
+    let size = data.read_u32()? as usize;
+    let left = (data.len()? - data.stream_position()?) as usize;
+    if size > left {
+        return Err(RLibError::DecodingNotEnoughBytesToDecodeForType(String::from("fxc"), size, Some(left)));
+    }
+
+    Ok(size)
+}
+
 /// Reads a string stored as a u32 size and that many bytes, the last one a NUL that isn't part of the string.
 fn read_nul_terminated<R: ReadBytes>(data: &mut R) -> Result<String> {
-    let mut string = data.read_sized_string_u8_u32()?;
+    let size = read_size(data)?;
+    let mut string = data.read_string_u8(size)?;
     if string.ends_with('\0') {
         string.pop();
     }
