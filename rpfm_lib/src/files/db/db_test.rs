@@ -161,3 +161,27 @@ fn test_encode_db_no_sqlite() {
 
     assert_eq!(before, after);
 }
+
+#[test]
+fn test_twad_key_deletes_keys_skill_locks_ignore_level() {
+    use std::collections::HashSet;
+    use crate::files::table::DecodedData;
+
+    let mut definition = Definition::new(-100, None);
+    definition.set_fields(vec![
+        Field { name: "character_skill_node".to_owned(), field_type: FieldType::StringU8, is_key: true, ca_order: 0, ..Default::default() },
+        Field { name: "character_skill".to_owned(), field_type: FieldType::StringU8, is_key: true, ca_order: 1, ..Default::default() },
+        Field { name: "level".to_owned(), field_type: FieldType::I32, is_key: true, ca_order: 2, ..Default::default() },
+    ]);
+
+    let mut table = DB::new(&definition, None, "character_skill_nodes_skill_locks_tables");
+    table.set_data(&[
+        vec![DecodedData::StringU8("node".to_owned()), DecodedData::StringU8("skill".to_owned()), DecodedData::I32(1)],
+        vec![DecodedData::StringU8("node".to_owned()), DecodedData::StringU8("skill".to_owned()), DecodedData::I32(2)],
+    ]).unwrap();
+
+    let mut keys = HashSet::new();
+    table.generate_twad_key_deletes_keys(&mut keys);
+
+    assert_eq!(keys, HashSet::from(["nodeskill".to_owned()]));
+}
