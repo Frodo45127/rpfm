@@ -365,6 +365,7 @@ impl Dependencies {
     /// Rebuilds the dependencies of the selected game, optionally following only hard dependencies when loading parent packs.
     ///
     /// When `hard_dependencies_only` is `true`, recursive parent pack loading skips soft dependencies (`enabled == false`).
+    #[allow(clippy::too_many_arguments)]
     pub fn rebuild_with_options(&mut self, schema: &Option<Schema>, parent_pack_names: &[String], file_path: Option<&Path>, game_info: &GameInfo, game_path: &Path, secondary_path: &Path, hard_dependencies_only: bool) -> Result<()> {
         let mut cache_loaded = true;
 
@@ -1010,6 +1011,7 @@ impl Dependencies {
 
     /// This function loads a parent [Pack](rpfm_lib::files::pack::Pack) as a dependency,
     /// taking care of also loading all dependencies of it, if they're not already loaded.
+    #[allow(clippy::too_many_arguments)]
     fn load_parent_pack(
         &mut self,
         pack_name: &str,
