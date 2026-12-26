@@ -1,8 +1,53 @@
 #include "kshortcuts_dialog.h"
 
+// Both builds share one action list below. Only how a collection is created, named and looked up differs.
+#ifdef RPFM_NO_KDE
+
+// Without KXmlGui, a collection is a plain QObject named after its group, owning its actions as children.
+using ActionCollection = QObject;
+
+static ActionCollection* new_collection(QWidget* parent, QString const group_name, QString const display_name) {
+    QObject* collection = new QObject(parent);
+    collection->setObjectName(group_name);
+    collection->setProperty("displayName", display_name);
+    return collection;
+}
+
+static void new_action(ActionCollection* actions, QString const action_name, QString const display_name, Qt::ShortcutContext context, QList<QKeySequence> shortcut, QString const icon_name = "") {
+    QAction* action = new QAction(actions);
+    action->setObjectName(action_name);
+    action->setText(display_name);
+    action->setIcon(QIcon::fromTheme(icon_name));
+    action->setShortcuts(shortcut);
+    action->setShortcutContext(context);
+}
+
+// There is no KConfig to load user shortcuts from, so the defaults are always used.
+static void read_settings(ActionCollection* actions) {
+    Q_UNUSED(actions);
+}
+
+static QString collection_name(ActionCollection* actions) {
+    return actions->objectName();
+}
+
+static QAction* find_action(ActionCollection* actions, QString const action_name) {
+    return actions->findChild<QAction*>(action_name, Qt::FindDirectChildrenOnly);
+}
+
+#else
+
 #include "kactioncollection.h"
 
-void new_action(KActionCollection* actions, QString const action_name, QString const display_name, Qt::ShortcutContext context, QList<QKeySequence> shortcut, QString const icon_name = "") {
+using ActionCollection = KActionCollection;
+
+static ActionCollection* new_collection(QWidget* parent, QString const group_name, QString const display_name) {
+    KActionCollection* collection = new KActionCollection(parent, group_name);
+    collection->setComponentDisplayName(display_name);
+    return collection;
+}
+
+static void new_action(ActionCollection* actions, QString const action_name, QString const display_name, Qt::ShortcutContext context, QList<QKeySequence> shortcut, QString const icon_name = "") {
     QAction* action = actions->addAction(action_name);
     action->setText(display_name);
     action->setIcon(QIcon::fromTheme(icon_name));
@@ -10,11 +55,24 @@ void new_action(KActionCollection* actions, QString const action_name, QString c
     actions->setDefaultShortcuts(action, shortcut);
 }
 
+static void read_settings(ActionCollection* actions) {
+    actions->readSettings();
+}
+
+static QString collection_name(ActionCollection* actions) {
+    return actions->componentName();
+}
+
+static QAction* find_action(ActionCollection* actions, QString const action_name) {
+    return actions->action(action_name);
+}
+
+#endif
+
 extern "C" void shortcut_collection_init(QWidget* parent, QList<QObject*>* shortcuts) {
 
     // Pack Menu actions.
-    KActionCollection* pack_menu_actions = new KActionCollection(parent, "pack_menu");
-    pack_menu_actions->setComponentDisplayName("Pack Menu");
+    ActionCollection* pack_menu_actions = new_collection(parent, "pack_menu", "Pack Menu");
     new_action(pack_menu_actions, "new_pack", "New Pack", Qt::ShortcutContext::ApplicationShortcut, QKeySequence::listFromString("Ctrl+N"), "project-development-new-template");
     new_action(pack_menu_actions, "open_packs", "Open Packs", Qt::ShortcutContext::ApplicationShortcut, QKeySequence::listFromString("Ctrl+O"), "project-open");
     new_action(pack_menu_actions, "open_and_merge_packs", "Open & Merge Packs", Qt::ShortcutContext::ApplicationShortcut, QKeySequence::listFromString("Ctrl+Shift+O"), "project-open");
@@ -26,11 +84,10 @@ extern "C" void shortcut_collection_init(QWidget* parent, QList<QObject*>* short
     new_action(pack_menu_actions, "select_session", "Select Session", Qt::ShortcutContext::ApplicationShortcut, QKeySequence::listFromString(""), "settings-configure");
     new_action(pack_menu_actions, "settings", "Settings", Qt::ShortcutContext::ApplicationShortcut, QKeySequence::listFromString("Ctrl+,"), "settings-configure");
     new_action(pack_menu_actions, "quit", "Quit", Qt::ShortcutContext::ApplicationShortcut, QKeySequence::listFromString(""), "gtk-quit");
-    pack_menu_actions->readSettings();
+    read_settings(pack_menu_actions);
 
     // MyMod Menu actions.
-    KActionCollection* mymod_menu_actions = new KActionCollection(parent, "mymod_menu");
-    mymod_menu_actions->setComponentDisplayName("MyMod Menu");
+    ActionCollection* mymod_menu_actions = new_collection(parent, "mymod_menu", "MyMod Menu");
     new_action(mymod_menu_actions, "open_mymod_folder", "Open MyMod Folder", Qt::ShortcutContext::ApplicationShortcut, QKeySequence::listFromString(""), "document-open-folder");
     new_action(mymod_menu_actions, "new_mymod", "New MyMod", Qt::ShortcutContext::ApplicationShortcut, QKeySequence::listFromString(""), "project-development-new-template");
     new_action(mymod_menu_actions, "delete_mymod", "Delete Open MyMod", Qt::ShortcutContext::ApplicationShortcut, QKeySequence::listFromString(""), "draw-eraser-delete-objects");
@@ -38,38 +95,34 @@ extern "C" void shortcut_collection_init(QWidget* parent, QList<QObject*>* short
     new_action(mymod_menu_actions, "export_mymod", "Export MyMod", Qt::ShortcutContext::ApplicationShortcut, QKeySequence::listFromString("Ctrl+Alt+E"), "document-export");
     new_action(mymod_menu_actions, "import_all_mymod", "Import All Open MyMods", Qt::ShortcutContext::ApplicationShortcut, QKeySequence::listFromString("Ctrl+Alt+Shift+I"), "document-import");
     new_action(mymod_menu_actions, "export_all_mymod", "Export All Open MyMods", Qt::ShortcutContext::ApplicationShortcut, QKeySequence::listFromString("Ctrl+Alt+Shift+E"), "document-export");
-    mymod_menu_actions->readSettings();
+    read_settings(mymod_menu_actions);
 
     // View Menu actions.
-    KActionCollection* view_menu_actions = new KActionCollection(parent, "view_menu");
-    view_menu_actions->setComponentDisplayName("View Menu");
+    ActionCollection* view_menu_actions = new_collection(parent, "view_menu", "View Menu");
     new_action(view_menu_actions, "pack_contents_panel", "Pack Contents Panel", Qt::ShortcutContext::ApplicationShortcut, QKeySequence::listFromString(""), "builder-view-left-pane-symbolic");
     new_action(view_menu_actions, "global_search_panel", "Global Search Panel", Qt::ShortcutContext::ApplicationShortcut, QKeySequence::listFromString("Ctrl+Shift+F"), "builder-view-left-pane-symbolic");
     new_action(view_menu_actions, "diagnostics_panel", "Diagnostics Panel", Qt::ShortcutContext::ApplicationShortcut, QKeySequence::listFromString(""), "builder-view-left-pane-symbolic");
     new_action(view_menu_actions, "dependencies_panel", "Dependencies Panel", Qt::ShortcutContext::ApplicationShortcut, QKeySequence::listFromString(""), "builder-view-left-pane-symbolic");
     new_action(view_menu_actions, "references_panel", "References Panel", Qt::ShortcutContext::ApplicationShortcut, QKeySequence::listFromString(""), "builder-view-left-pane-symbolic");
-    view_menu_actions->readSettings();
+    read_settings(view_menu_actions);
 
     // Command Palette actions.
-    KActionCollection* command_palette_actions = new KActionCollection(parent, "command_palette");
-    command_palette_actions->setComponentDisplayName("Command Palette");
+    ActionCollection* command_palette_actions = new_collection(parent, "command_palette", "Command Palette");
     new_action(command_palette_actions, "open_file_palette", "Go to File", Qt::ShortcutContext::ApplicationShortcut, QKeySequence::listFromString("Ctrl+P"), "edit-find");
     new_action(command_palette_actions, "open_command_palette", "Command Palette", Qt::ShortcutContext::ApplicationShortcut, QKeySequence::listFromString("Ctrl+Shift+P"), "run-build-configure");
-    command_palette_actions->readSettings();
+    read_settings(command_palette_actions);
 
     // Game Selected Menu actions.
-    KActionCollection* game_selected_menu_actions = new KActionCollection(parent, "game_selected_menu");
-    game_selected_menu_actions->setComponentDisplayName("Game Selected Menu");
+    ActionCollection* game_selected_menu_actions = new_collection(parent, "game_selected_menu", "Game Selected Menu");
     new_action(game_selected_menu_actions, "launch_game", "Launch Game", Qt::ShortcutContext::ApplicationShortcut, QKeySequence::listFromString(""), "media-playback-start-symbolic");
     new_action(game_selected_menu_actions, "open_game_data_folder", "Open Game Data Folder", Qt::ShortcutContext::ApplicationShortcut, QKeySequence::listFromString(""), "document-open-folder");
     new_action(game_selected_menu_actions, "open_game_ak_folder", "Open Game Assembly Kit Folder", Qt::ShortcutContext::ApplicationShortcut, QKeySequence::listFromString(""), "document-open-folder");
     new_action(game_selected_menu_actions, "open_rpfm_config_folder", "Open RPFM Config Folder", Qt::ShortcutContext::ApplicationShortcut, QKeySequence::listFromString(""), "document-open-folder");
     new_action(game_selected_menu_actions, "generate_dependencies_cache", "Generate Dependencies Cache", Qt::ShortcutContext::ApplicationShortcut, QKeySequence::listFromString(""), "database-index");
-    game_selected_menu_actions->readSettings();
+    read_settings(game_selected_menu_actions);
 
     // About Menu actions.
-    KActionCollection* about_menu_actions = new KActionCollection(parent, "about_menu");
-    about_menu_actions->setComponentDisplayName("About Menu");
+    ActionCollection* about_menu_actions = new_collection(parent, "about_menu", "About Menu");
     new_action(about_menu_actions, "about_qt", "About Qt", Qt::ShortcutContext::ApplicationShortcut, QKeySequence::listFromString(""), "help-about-symbolic");
     new_action(about_menu_actions, "about_rpfm", "About RPFM", Qt::ShortcutContext::ApplicationShortcut, QKeySequence::listFromString(""), "help-about-symbolic");
     new_action(about_menu_actions, "open_manual", "Open Manual", Qt::ShortcutContext::ApplicationShortcut, QKeySequence::listFromString("Ctrl+H"), "help-about-symbolic");
@@ -79,11 +132,10 @@ extern "C" void shortcut_collection_init(QWidget* parent, QList<QObject*>* short
     new_action(about_menu_actions, "check_message_updates", "Check Message Updates", Qt::ShortcutContext::ApplicationShortcut, QKeySequence::listFromString(""), "svn-update");
     new_action(about_menu_actions, "check_tw_autogen_updates", "Check TW Autogen Updates", Qt::ShortcutContext::ApplicationShortcut, QKeySequence::listFromString(""), "svn-update");
     new_action(about_menu_actions, "check_empire_and_napoleon_ak_updates", "Check Old AK (Empire/Napoleon) Updates", Qt::ShortcutContext::ApplicationShortcut, QKeySequence::listFromString(""), "svn-update");
-    about_menu_actions->readSettings();
+    read_settings(about_menu_actions);
 
     // File Tab actions.
-    KActionCollection* file_tab_actions = new KActionCollection(parent, "file_tab");
-    file_tab_actions->setComponentDisplayName("File Tabs");
+    ActionCollection* file_tab_actions = new_collection(parent, "file_tab", "File Tabs");
     new_action(file_tab_actions, "close_tab", "Close Tab", Qt::ShortcutContext::ApplicationShortcut, QKeySequence::listFromString("Ctrl+W"), "project-development-close");
     new_action(file_tab_actions, "close_all_tabs", "Close All Tabs", Qt::ShortcutContext::ApplicationShortcut, QKeySequence::listFromString(""), "view-close");
     new_action(file_tab_actions, "close_other_tabs", "Close All Other Tabs", Qt::ShortcutContext::ApplicationShortcut, QKeySequence::listFromString(""), "view-close");
@@ -95,11 +147,10 @@ extern "C" void shortcut_collection_init(QWidget* parent, QList<QObject*>* short
     new_action(file_tab_actions, "toggle_quick_notes", "Toggle Quick Notes", Qt::ShortcutContext::ApplicationShortcut, QKeySequence::listFromString(""), "visibility");
     new_action(file_tab_actions, "open_in_other_pane", "Move to Other Pane", Qt::ShortcutContext::ApplicationShortcut, QKeySequence::listFromString(""), "view-split-left-right");
     new_action(file_tab_actions, "merge_panes", "Merge Panes", Qt::ShortcutContext::ApplicationShortcut, QKeySequence::listFromString(""), "view-restore");
-    file_tab_actions->readSettings();
+    read_settings(file_tab_actions);
 
     // Pack Tree Context actions.
-    KActionCollection* pack_tree_actions = new KActionCollection(parent, "pack_tree_context_menu");
-    pack_tree_actions->setComponentDisplayName("Pack Tree Context Menu");
+    ActionCollection* pack_tree_actions = new_collection(parent, "pack_tree_context_menu", "Pack Tree Context Menu");
 
     new_action(pack_tree_actions, "add_file", "Add File", Qt::ShortcutContext::WidgetShortcut, QKeySequence::listFromString("Ctrl+A"), "document-new-symbolic");
     new_action(pack_tree_actions, "add_folder", "Add Folder", Qt::ShortcutContext::WidgetShortcut, QKeySequence::listFromString("Ctrl+Shift+A"), "tab-new-symbolic");
@@ -130,21 +181,19 @@ extern "C" void shortcut_collection_init(QWidget* parent, QList<QObject*>* short
     new_action(pack_tree_actions, "open_pack_notes", "Open Pack Notes", Qt::ShortcutContext::WidgetShortcut, QKeySequence::listFromString("Ctrl+Y"), "view-pim-notes");
     new_action(pack_tree_actions, "expand_all", "Expand All", Qt::ShortcutContext::WidgetShortcut, QKeySequence::listFromString("Ctrl++"), "expand-all-symbolic");
     new_action(pack_tree_actions, "collapse_all", "Collapse All", Qt::ShortcutContext::WidgetShortcut, QKeySequence::listFromString("Ctrl+-"), "collapse-all-symbolic");
-    pack_tree_actions->readSettings();
+    read_settings(pack_tree_actions);
 
     // Dependencies Tree Context actions.
-    KActionCollection* dependencies_tree_actions = new KActionCollection(parent, "dependencies_context_menu");
-    dependencies_tree_actions->setComponentDisplayName("Dependencies Tree Context Menu");
+    ActionCollection* dependencies_tree_actions = new_collection(parent, "dependencies_context_menu", "Dependencies Tree Context Menu");
     new_action(dependencies_tree_actions, "copy_path", "Copy Path", Qt::ShortcutContext::WidgetShortcut, QKeySequence::listFromString(""), "edit-copy-path");
     new_action(dependencies_tree_actions, "expand_all", "Expand All", Qt::ShortcutContext::WidgetShortcut, QKeySequence::listFromString("Ctrl++"), "expand-all-symbolic");
     new_action(dependencies_tree_actions, "collapsse_all", "Collapse All", Qt::ShortcutContext::WidgetShortcut, QKeySequence::listFromString("Ctrl+-"), "collapse-all-symbolic");
     new_action(dependencies_tree_actions, "import_from_dependencies", "Import From Dependencies", Qt::ShortcutContext::WidgetShortcut, QKeySequence::listFromString(""), "document-import-ocal");
     new_action(dependencies_tree_actions, "extract_from_dependencies", "Extract From Dependencies", Qt::ShortcutContext::WidgetShortcut, QKeySequence::listFromString(""), "archive-extract");
-    dependencies_tree_actions->readSettings();
+    read_settings(dependencies_tree_actions);
 
     // Diagnostics Table Context actions.
-    KActionCollection* diagnostics_table_actions = new KActionCollection(parent, "diagnostics_context_menu");
-    diagnostics_table_actions->setComponentDisplayName("Diagnostics Table Context Menu");
+    ActionCollection* diagnostics_table_actions = new_collection(parent, "diagnostics_context_menu", "Diagnostics Table Context Menu");
     new_action(diagnostics_table_actions, "ignore_parent_folder", "Ignore Parent Folder", Qt::ShortcutContext::WidgetShortcut, QKeySequence::listFromString(""), "mail-thread-ignored");
     new_action(diagnostics_table_actions, "ignore_parent_folder_field", "Ignore Field for Parent Folder", Qt::ShortcutContext::WidgetShortcut, QKeySequence::listFromString(""), "mail-thread-ignored");
     new_action(diagnostics_table_actions, "ignore_file", "Ignore File", Qt::ShortcutContext::WidgetShortcut, QKeySequence::listFromString(""), "mail-thread-ignored");
@@ -154,28 +203,25 @@ extern "C" void shortcut_collection_init(QWidget* parent, QList<QObject*>* short
     new_action(diagnostics_table_actions, "ignore_diagnostic_for_file", "Ignore Diagnostic for File", Qt::ShortcutContext::WidgetShortcut, QKeySequence::listFromString(""), "mail-thread-ignored");
     new_action(diagnostics_table_actions, "ignore_diagnostic_for_file_field", "Ignore Diagnostic in Field for File", Qt::ShortcutContext::WidgetShortcut, QKeySequence::listFromString(""), "mail-thread-ignored");
     new_action(diagnostics_table_actions, "ignore_diagnostic_for_pack", "Ignore Diagnostic for Pack", Qt::ShortcutContext::WidgetShortcut, QKeySequence::listFromString(""), "mail-thread-ignored");
-    diagnostics_table_actions->readSettings();
+    read_settings(diagnostics_table_actions);
 
     // AnimPack Tree Context actions.
-    KActionCollection* anim_pack_tree_actions = new KActionCollection(parent, "anim_pack_tree_context_menu");
-    anim_pack_tree_actions->setComponentDisplayName("AnimPack Tree Context Menu");
+    ActionCollection* anim_pack_tree_actions = new_collection(parent, "anim_pack_tree_context_menu", "AnimPack Tree Context Menu");
     new_action(anim_pack_tree_actions, "delete", "Delete", Qt::ShortcutContext::WidgetShortcut, QKeySequence::listFromString("Del"), "entry-delete");
     new_action(anim_pack_tree_actions, "expand_all", "Expand All", Qt::ShortcutContext::WidgetShortcut, QKeySequence::listFromString("Ctrl++"), "expand-all-symbolic");
     new_action(anim_pack_tree_actions, "pack_expand_all", "Expand All", Qt::ShortcutContext::WidgetShortcut, QKeySequence::listFromString("Ctrl++"), "expand-all-symbolic");
     new_action(anim_pack_tree_actions, "collapse_all", "Collapse All", Qt::ShortcutContext::WidgetShortcut, QKeySequence::listFromString("Ctrl+-"), "collapse-all-symbolic");
     new_action(anim_pack_tree_actions, "pack_collapse_all", "Collapse All", Qt::ShortcutContext::WidgetShortcut, QKeySequence::listFromString("Ctrl+-"), "collapse-all-symbolic");
-    anim_pack_tree_actions->readSettings();
+    read_settings(anim_pack_tree_actions);
 
     // AnimPack Pack Tree Context actions.
-    KActionCollection* secondary_pack_tree_actions = new KActionCollection(parent, "secondary_pack_tree_context_menu");
-    secondary_pack_tree_actions->setComponentDisplayName("Pack Tree Context Menu");
+    ActionCollection* secondary_pack_tree_actions = new_collection(parent, "secondary_pack_tree_context_menu", "Pack Tree Context Menu");
     new_action(secondary_pack_tree_actions, "expand", "Expand", Qt::ShortcutContext::WidgetShortcut, QKeySequence::listFromString("Ctrl++"), "expand-all-symbolic");
     new_action(secondary_pack_tree_actions, "collapse", "Collapse", Qt::ShortcutContext::WidgetShortcut, QKeySequence::listFromString("Ctrl+-"), "collapse-all-symbolic");
-    secondary_pack_tree_actions->readSettings();
+    read_settings(secondary_pack_tree_actions);
 
     // Table Editor actions.
-    KActionCollection* table_editor_actions = new KActionCollection(parent, "table_editor");
-    table_editor_actions->setComponentDisplayName("Table Editor");
+    ActionCollection* table_editor_actions = new_collection(parent, "table_editor", "Table Editor");
     new_action(table_editor_actions, "add_row", "Add Row", Qt::ShortcutContext::WidgetShortcut, QKeySequence::listFromString("Ctrl+Shift+A"), "edit-table-insert-row-below");
     new_action(table_editor_actions, "insert_row", "Insert Row", Qt::ShortcutContext::WidgetShortcut, QKeySequence::listFromString("Ctrl+I"), "insert-table-row");
     new_action(table_editor_actions, "delete_row", "Delete Row", Qt::ShortcutContext::WidgetShortcut, QKeySequence::listFromString("Ctrl+Del"), "edit-table-delete-row");
@@ -206,11 +252,10 @@ extern "C" void shortcut_collection_init(QWidget* parent, QList<QObject*>* short
     new_action(table_editor_actions, "go_to_definition", "Go To Definition", Qt::ShortcutContext::WidgetShortcut, QKeySequence::listFromString(""), "go-jump-definition");
     new_action(table_editor_actions, "go_to_file", "Go To File", Qt::ShortcutContext::WidgetShortcut, QKeySequence::listFromString(""), "go-jump-definition");
     new_action(table_editor_actions, "revert_value", "Revert Values", Qt::ShortcutContext::WidgetShortcut, QKeySequence::listFromString(""), "edit-select-original");
-    table_editor_actions->readSettings();
+    read_settings(table_editor_actions);
 
     // Decoder actions.
-    KActionCollection* decoder_actions = new KActionCollection(parent, "decoder");
-    decoder_actions->setComponentDisplayName("Decoder");
+    ActionCollection* decoder_actions = new_collection(parent, "decoder", "Decoder");
     new_action(decoder_actions, "move_field_up", "Move Field Up", Qt::ShortcutContext::WidgetShortcut, QKeySequence::listFromString("Ctrl+Up"), "go-up");
     new_action(decoder_actions, "move_field_down", "Move Field Down", Qt::ShortcutContext::WidgetShortcut, QKeySequence::listFromString("Ctrl+Down"), "go-down");
     new_action(decoder_actions, "move_field_left", "Move Field Left", Qt::ShortcutContext::WidgetShortcut, QKeySequence::listFromString("Ctrl+Left"), "arrow-left");
@@ -218,18 +263,16 @@ extern "C" void shortcut_collection_init(QWidget* parent, QList<QObject*>* short
     new_action(decoder_actions, "delete_field", "Delete Field", Qt::ShortcutContext::WidgetShortcut, QKeySequence::listFromString("Ctrl+Del"), "entry-delete");
     new_action(decoder_actions, "delete_definition", "Delete Definition", Qt::ShortcutContext::WidgetShortcut, QKeySequence::listFromString("Ctrl+Del"), "entry-delete");
     new_action(decoder_actions, "load_definition", "Load Definition", Qt::ShortcutContext::WidgetShortcut, QKeySequence::listFromString("Ctrl+L"), "kt-set-max-upload-speed");
-    decoder_actions->readSettings();
+    read_settings(decoder_actions);
 
-    KActionCollection* portrait_settings_actions = new KActionCollection(parent, "portrait_settings");
-    portrait_settings_actions->setComponentDisplayName("Portrait Settings");
+    ActionCollection* portrait_settings_actions = new_collection(parent, "portrait_settings", "Portrait Settings");
     new_action(portrait_settings_actions, "add", "Add", Qt::ShortcutContext::WidgetShortcut, QKeySequence::listFromString("Ctrl+A"), "edit-table-insert-row-below");
     new_action(portrait_settings_actions, "clone", "Clone", Qt::ShortcutContext::WidgetShortcut, QKeySequence::listFromString("Ctrl+D"), "insert-table-row");
     new_action(portrait_settings_actions, "delete", "Delete", Qt::ShortcutContext::WidgetShortcut, QKeySequence::listFromString("Ctrl+Del"), "edit-table-delete-row");
     new_action(portrait_settings_actions, "delete_filtered_out", "Delete Filtered Out Rows", Qt::ShortcutContext::WidgetShortcut, QKeySequence::listFromString("Ctrl+Shift+Del"), "edit-table-delete-row");
-    portrait_settings_actions->readSettings();
+    read_settings(portrait_settings_actions);
 
-    KActionCollection* group_formations_actions = new KActionCollection(parent, "group_formations");
-    group_formations_actions->setComponentDisplayName("Group Formations");
+    ActionCollection* group_formations_actions = new_collection(parent, "group_formations", "Group Formations");
     new_action(group_formations_actions, "add_formation", "Add Formation", Qt::ShortcutContext::WidgetShortcut, QKeySequence::listFromString("Ctrl+A"), "list-add");
     new_action(group_formations_actions, "clone_formation", "Clone Formation", Qt::ShortcutContext::WidgetShortcut, QKeySequence::listFromString("Ctrl+D"), "edit-copy");
     new_action(group_formations_actions, "delete_formation", "Delete Formation", Qt::ShortcutContext::WidgetShortcut, QKeySequence::listFromString("Ctrl+Del"), "list-remove");
@@ -240,59 +283,61 @@ extern "C" void shortcut_collection_init(QWidget* parent, QList<QObject*>* short
     new_action(group_formations_actions, "delete_subtree", "Delete Block and Children", Qt::ShortcutContext::WidgetShortcut, QKeySequence::listFromString("Shift+Del"), "edit-delete-remove");
     new_action(group_formations_actions, "undo", "Undo", Qt::ShortcutContext::WidgetWithChildrenShortcut, QKeySequence::listFromString("Ctrl+Z"), "edit-undo-symbolic");
     new_action(group_formations_actions, "redo", "Redo", Qt::ShortcutContext::WidgetWithChildrenShortcut, QKeySequence::listFromString("Ctrl+Shift+Z"), "edit-redo-symbolic");
-    group_formations_actions->readSettings();
+    read_settings(group_formations_actions);
 
-    KActionCollection* unit_variant_actions = new KActionCollection(parent, "unit_variant");
-    unit_variant_actions->setComponentDisplayName("Unit Variant");
+    ActionCollection* unit_variant_actions = new_collection(parent, "unit_variant", "Unit Variant");
     new_action(unit_variant_actions, "add", "Add", Qt::ShortcutContext::WidgetShortcut, QKeySequence::listFromString("Ctrl+A"), "edit-table-insert-row-below");
     new_action(unit_variant_actions, "clone", "Clone", Qt::ShortcutContext::WidgetShortcut, QKeySequence::listFromString("Ctrl+D"), "insert-table-row");
     new_action(unit_variant_actions, "delete", "Delete", Qt::ShortcutContext::WidgetShortcut, QKeySequence::listFromString("Ctrl+Del"), "edit-table-delete-row");
-    unit_variant_actions->readSettings();
+    read_settings(unit_variant_actions);
 
-    KActionCollection* translator_actions = new KActionCollection(parent, "translator");
-    translator_actions->setComponentDisplayName("Translator");
+    ActionCollection* translator_actions = new_collection(parent, "translator", "Translator");
     new_action(translator_actions, "move_up", "Move Up", Qt::ShortcutContext::ApplicationShortcut, QKeySequence::listFromString("Ctrl+Up"), "go-up");
     new_action(translator_actions, "move_down", "Move Down", Qt::ShortcutContext::ApplicationShortcut, QKeySequence::listFromString("Ctrl+Down"), "go-down");
     new_action(translator_actions, "copy_from_source", "Copy from source", Qt::ShortcutContext::ApplicationShortcut, QKeySequence::listFromString(""), "edit-copy");
     new_action(translator_actions, "clear_translation", "Clear translation", Qt::ShortcutContext::ApplicationShortcut, QKeySequence::listFromString(""), "edit-clear");
     new_action(translator_actions, "import_from_translated_pack", "Import from translated Pack", Qt::ShortcutContext::ApplicationShortcut, QKeySequence::listFromString("Ctrl+I"), "document-import-ocal");
-    translator_actions->readSettings();
+    read_settings(translator_actions);
 
+#ifndef RPFM_NO_KDE
     // Text Editor actions.
     KTextEditor::Editor *editor = KTextEditor::Editor::instance();
     KTextEditor::Document *doc = editor->createDocument(nullptr);
     KTextEditor::View *view = doc->createView(nullptr);
     KActionCollection* text_editor_actions = view->actionCollection();
-    text_editor_actions->readSettings();
+    read_settings(text_editor_actions);
+#endif
 
     // Add all the actions to our list.
-    shortcuts->append(dynamic_cast<QObject*>(pack_menu_actions));
-    shortcuts->append(dynamic_cast<QObject*>(mymod_menu_actions));
-    shortcuts->append(dynamic_cast<QObject*>(view_menu_actions));
-    shortcuts->append(dynamic_cast<QObject*>(game_selected_menu_actions));
-    shortcuts->append(dynamic_cast<QObject*>(about_menu_actions));
-    shortcuts->append(dynamic_cast<QObject*>(file_tab_actions));
-    shortcuts->append(dynamic_cast<QObject*>(pack_tree_actions));
-    shortcuts->append(dynamic_cast<QObject*>(dependencies_tree_actions));
-    shortcuts->append(dynamic_cast<QObject*>(diagnostics_table_actions));
-    shortcuts->append(dynamic_cast<QObject*>(anim_pack_tree_actions));
-    shortcuts->append(dynamic_cast<QObject*>(secondary_pack_tree_actions));
-    shortcuts->append(dynamic_cast<QObject*>(table_editor_actions));
-    shortcuts->append(dynamic_cast<QObject*>(decoder_actions));
-    shortcuts->append(dynamic_cast<QObject*>(portrait_settings_actions));
-    shortcuts->append(dynamic_cast<QObject*>(group_formations_actions));
-    shortcuts->append(dynamic_cast<QObject*>(unit_variant_actions));
-    shortcuts->append(dynamic_cast<QObject*>(text_editor_actions));
-    shortcuts->append(dynamic_cast<QObject*>(translator_actions));
-    shortcuts->append(dynamic_cast<QObject*>(command_palette_actions));
+    shortcuts->append(pack_menu_actions);
+    shortcuts->append(mymod_menu_actions);
+    shortcuts->append(view_menu_actions);
+    shortcuts->append(game_selected_menu_actions);
+    shortcuts->append(about_menu_actions);
+    shortcuts->append(file_tab_actions);
+    shortcuts->append(pack_tree_actions);
+    shortcuts->append(dependencies_tree_actions);
+    shortcuts->append(diagnostics_table_actions);
+    shortcuts->append(anim_pack_tree_actions);
+    shortcuts->append(secondary_pack_tree_actions);
+    shortcuts->append(table_editor_actions);
+    shortcuts->append(decoder_actions);
+    shortcuts->append(portrait_settings_actions);
+    shortcuts->append(group_formations_actions);
+    shortcuts->append(unit_variant_actions);
+#ifndef RPFM_NO_KDE
+    shortcuts->append(text_editor_actions);
+#endif
+    shortcuts->append(translator_actions);
+    shortcuts->append(command_palette_actions);
 }
 
 extern "C" QAction* shortcut_action(QList<QObject*> const &shortcuts, QString const action_group, QString const action_name) {
     for (QObject* collection : shortcuts) {
-        KActionCollection* actions = dynamic_cast<KActionCollection*>(collection);
+        ActionCollection* actions = dynamic_cast<ActionCollection*>(collection);
 
-        if (actions->componentName() == action_group) {
-            QAction* action = actions->action(action_name);
+        if (collection_name(actions) == action_group) {
+            QAction* action = find_action(actions, action_name);
             if (action != nullptr) {
 
                 // Create a new action as a copy instead of returning it to avoid issues with duplicated triggers.
@@ -308,6 +353,12 @@ extern "C" QAction* shortcut_action(QList<QObject*> const &shortcuts, QString co
     return nullptr;
 }
 
+#ifdef RPFM_NO_KDE
+extern "C" void kshortcut_dialog_init(QWidget* widget, QList<QObject*>* shortcuts) {
+    Q_UNUSED(shortcuts);
+    QMessageBox::information(widget, QStringLiteral("Shortcuts"), QStringLiteral("Shortcut editing requires KDE Frameworks and is disabled in this Qt-only build."));
+}
+#else
 extern "C" void kshortcut_dialog_init(QWidget* widget, QList<QObject*>* shortcuts) {
     KShortcutsDialog* dialog = new KShortcutsDialog(widget);
 
@@ -320,3 +371,4 @@ extern "C" void kshortcut_dialog_init(QWidget* widget, QList<QObject*>* shortcut
     dialog->setAttribute(Qt::WA_DeleteOnClose);
     dialog->configure(true);
 }
+#endif

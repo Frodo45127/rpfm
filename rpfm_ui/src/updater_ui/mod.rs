@@ -220,7 +220,7 @@ impl UpdaterUI {
     pub unsafe fn new_with_precheck(app_ui: &Rc<AppUI>) {
         let start_if = |enabled: bool, component| enabled.then(|| UpdateCheck::start(component));
         let mut precheck = Precheck {
-            program: start_if(!cfg!(target_os = "linux") && settings_bool(CHECK_UPDATES_ON_START), UpdateComponent::Program),
+            program: start_if(!cfg!(any(target_os = "linux", target_os = "macos")) && settings_bool(CHECK_UPDATES_ON_START), UpdateComponent::Program),
             schema: start_if(settings_bool(CHECK_SCHEMA_UPDATES_ON_START), UpdateComponent::Schemas),
             twautogen: start_if(settings_bool(CHECK_LUA_AUTOGEN_UPDATES_ON_START), UpdateComponent::LuaAutogen),
             old_ak: start_if(settings_bool(CHECK_OLD_AK_UPDATES_ON_START), UpdateComponent::OldAssemblyKit),
@@ -312,8 +312,8 @@ impl UpdaterUI {
         update_twautogen_button.set_enabled(false);
         update_old_ak_button.set_enabled(false);
 
-        // On Linux, program updates are managed by the package manager or Flatpak.
-        if cfg!(target_os = "linux") {
+        // On Linux/macOS, program updates are managed outside RPFM itself.
+        if cfg!(any(target_os = "linux", target_os = "macos")) {
             update_program_label.set_visible(false);
             update_program_button.set_visible(false);
         }
@@ -329,7 +329,7 @@ impl UpdaterUI {
             (UpdateCheck::start_unless_done(UpdateComponent::OldAssemblyKit, precheck_old_ak), &update_old_ak_button, "updater_update_old_ak"),
         ];
 
-        if !cfg!(target_os = "linux") {
+        if !cfg!(any(target_os = "linux", target_os = "macos")) {
             checks.push((UpdateCheck::start_unless_done(UpdateComponent::Program, precheck_program), &update_program_button, "updater_update_program"));
         }
 

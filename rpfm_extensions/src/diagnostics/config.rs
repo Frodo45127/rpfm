@@ -96,7 +96,8 @@ impl ConfigDiagnostic {
         let mut diagnostic = ConfigDiagnostic::default();
 
         // First, check if we have the game folder correctly configured. We can't do anything without it.
-        let exe_path = game_info.executable_path(game_path).filter(|path| path.is_file());
+        // The executable is a directory on macOS (an .app bundle), so only check that it exists.
+        let exe_path = game_info.executable_path(game_path).filter(|path| path.exists());
         if exe_path.is_none() {
             diagnostic.results_mut().push(ConfigDiagnosticReport::new(ConfigDiagnosticReportType::IncorrectGamePath));
         }

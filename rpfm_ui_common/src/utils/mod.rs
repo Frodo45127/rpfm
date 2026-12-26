@@ -45,6 +45,9 @@ use std::sync::atomic::{AtomicPtr, Ordering};
 
 use crate::ASSETS_PATH;
 
+// Loader from qt_rpfm_extensions that substitutes Qt widgets for the KDE ones in the templates when built without KDE.
+extern "C" { fn new_ui_loader(parent: *mut QObject) -> *mut QUiLoader; }
+
 //----------------------------------------------------------------------------//
 //              Utility functions (helpers and stuff like that)
 //----------------------------------------------------------------------------//
@@ -192,7 +195,7 @@ pub unsafe fn load_template(parent: impl CastInto<Ptr<QWidget>>, path: &str) -> 
         QVBoxLayout::new_0a()
     };
 
-    let ui_loader = QUiLoader::new_0a();
+    let ui_loader = QBox::from_raw(new_ui_loader(std::ptr::null_mut()));
     let main_widget = ui_loader.load_bytes_with_parent(&data, parent);
 
     layout.add_widget(&main_widget);
