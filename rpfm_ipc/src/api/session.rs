@@ -69,6 +69,10 @@ pub struct DependenciesStatus {
     /// Amount of files loaded from the parent packs of the open packs.
     pub parent_files: usize,
 
+    /// Whether parent pack loading follows only hard dependencies (`enabled: true`), ignoring soft ones.
+    #[serde(default)]
+    pub hard_dependencies_only: bool,
+
     /// Why the dependencies couldn't be fully loaded, like a missing or outdated dependencies cache, if they couldn't.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
@@ -141,6 +145,11 @@ pub struct RebuildDependencies {
     /// If only the parent packs are reloaded, instead of the whole dependencies.
     #[serde(default)]
     pub only_parent_packs: bool,
+
+    /// If true, only hard dependencies (`enabled: true`, written to pack headers) are followed when loading parent packs, at every level.
+    /// If omitted, the session's current setting is kept (defaults to false, loading both hard and soft dependencies).
+    #[serde(default)]
+    pub hard_dependencies_only: Option<bool>,
 }
 
 impl Request for SetGame {

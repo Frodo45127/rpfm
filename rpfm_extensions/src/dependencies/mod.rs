@@ -359,6 +359,14 @@ impl Dependencies {
     /// If the cache is missing, unreadable or outdated, the loose and parent files are still loaded,
     /// and [RLibError::DependenciesCacheNotGeneratedorOutOfDate] is returned afterwards.
     pub fn rebuild(&mut self, schema: &Option<Schema>, parent_pack_names: &[String], file_path: Option<&Path>, game_info: &GameInfo, game_path: &Path, secondary_path: &Path) -> Result<()> {
+        self.rebuild_with_options(schema, parent_pack_names, file_path, game_info, game_path, secondary_path, false)
+    }
+
+    /// Rebuilds the dependencies of the selected game, optionally following only hard dependencies when loading parent packs.
+    ///
+    /// When `hard_dependencies_only` is `true`, recursive parent pack loading skips soft dependencies (`enabled == false`).
+    #[allow(clippy::too_many_arguments)]
+    pub fn rebuild_with_options(&mut self, schema: &Option<Schema>, parent_pack_names: &[String], file_path: Option<&Path>, game_info: &GameInfo, game_path: &Path, secondary_path: &Path, hard_dependencies_only: bool) -> Result<()> {
         let mut cache_loaded = true;
 
         // If we only want to reload the parent mods, not the full dependencies, we can skip this section.
@@ -381,7 +389,7 @@ impl Dependencies {
         self.load_loose_files(schema, game_info, game_path)?;
 
         // Load parent mods of the currently loaded Pack.
-        self.load_parent_files(schema, parent_pack_names, game_info, game_path, secondary_path)?;
+        self.load_parent_files(schema, parent_pack_names, game_info, game_path, secondary_path, hard_dependencies_only)?;
 
         // Populate the localisation data.
         let loc_files = self.loc_data(true, true).unwrap_or_default();
@@ -898,7 +906,7 @@ impl Dependencies {
 
 
     /// This function loads all the loose files within the game's /data folder.
-    fn load_parent_files(&mut self, schema: &Option<Schema>, parent_pack_names: &[String], game_info: &GameInfo, game_path: &Path, secondary_path: &Path) -> Result<()> {
+    fn load_parent_files(&mut self, schema: &Option<Schema>, parent_pack_names: &[String], game_info: &GameInfo, game_path: &Path, secondary_path: &Path, hard_dependencies_only: bool) -> Result<()> {
         self.parent_files.clear();
         self.parent_tables.clear();
         self.parent_locs.clear();
@@ -906,7 +914,7 @@ impl Dependencies {
         self.parent_paths.clear();
 
         // Preload parent mods of the currently loaded Pack.
-        self.load_parent_packs(parent_pack_names, game_info, game_path, secondary_path)?;
+        self.load_parent_packs(parent_pack_names, game_info, game_path, secondary_path, hard_dependencies_only)?;
         self.parent_files.par_iter_mut().map(|(_, file)| file.guess_file_type()).collect::<Result<()>>()?;
 
         // Then build the table/loc lists, for easy access.
@@ -990,19 +998,20 @@ impl Dependencies {
 
     /// This function loads all the parent [Packs](rpfm_lib::files::pack::Pack) provided as `parent_pack_names` as dependencies,
     /// taking care of also loading all dependencies of all of them, if they're not already loaded.
-    fn load_parent_packs(&mut self, parent_pack_names: &[String], game_info: &GameInfo, game_path: &Path, secondary_path: &Path) -> Result<()> {
+    fn load_parent_packs(&mut self, parent_pack_names: &[String], game_info: &GameInfo, game_path: &Path, secondary_path: &Path, hard_dependencies_only: bool) -> Result<()> {
         let data_packs_paths = game_info.data_packs_paths(game_path).unwrap_or_default();
         let secondary_packs_paths = game_info.secondary_packs_paths(secondary_path);
         let content_packs_paths = game_info.content_packs_paths(game_path);
         let mut loaded_packfiles = vec![];
 
-        parent_pack_names.iter().for_each(|pack_name| self.load_parent_pack(pack_name, &mut loaded_packfiles, &data_packs_paths, &secondary_packs_paths, &content_packs_paths, game_info));
+        parent_pack_names.iter().for_each(|pack_name| self.load_parent_pack(pack_name, &mut loaded_packfiles, &data_packs_paths, &secondary_packs_paths, &content_packs_paths, game_info, hard_dependencies_only));
 
         Ok(())
     }
 
     /// This function loads a parent [Pack](rpfm_lib::files::pack::Pack) as a dependency,
     /// taking care of also loading all dependencies of it, if they're not already loaded.
+    #[allow(clippy::too_many_arguments)]
     fn load_parent_pack(
         &mut self,
         pack_name: &str,
@@ -1010,7 +1019,8 @@ impl Dependencies {
         data_paths: &[PathBuf],
         secondary_paths: &Option<Vec<PathBuf>>,
         content_paths: &Option<Vec<PathBuf>>,
-        game_info: &GameInfo
+        game_info: &GameInfo,
+        hard_dependencies_only: bool
     ) {
         // Do not process Packs twice.
         if !already_loaded.contains(&pack_name.to_owned()) {
@@ -1019,7 +1029,7 @@ impl Dependencies {
             if let Some(path) = data_paths.iter().find(|x| x.file_name().unwrap().to_string_lossy() == pack_name) {
                 if let Ok(pack) = Pack::read_and_merge(std::slice::from_ref(path), game_info, true, false, false) {
                     already_loaded.push(pack_name.to_owned());
-                    pack.dependencies().iter().for_each(|(_, pack_name)| self.load_parent_pack(pack_name, already_loaded, data_paths, secondary_paths, content_paths, game_info));
+                    pack.dependencies().iter().filter(|(hard, _)| !hard_dependencies_only || *hard).for_each(|(_, pack_name)| self.load_parent_pack(pack_name, already_loaded, data_paths, secondary_paths, content_paths, game_info, hard_dependencies_only));
                     self.parent_files.extend(pack.files().clone());
 
                     return;
@@ -1031,7 +1041,7 @@ impl Dependencies {
                 if let Some(path) = paths.iter().find(|x| x.file_name().unwrap().to_string_lossy() == pack_name) {
                     if let Ok(pack) = Pack::read_and_merge(std::slice::from_ref(path), game_info, true, false, false) {
                         already_loaded.push(pack_name.to_owned());
-                        pack.dependencies().iter().for_each(|(_, pack_name)| self.load_parent_pack(pack_name, already_loaded, data_paths, secondary_paths, content_paths, game_info));
+                        pack.dependencies().iter().filter(|(hard, _)| !hard_dependencies_only || *hard).for_each(|(_, pack_name)| self.load_parent_pack(pack_name, already_loaded, data_paths, secondary_paths, content_paths, game_info, hard_dependencies_only));
                         self.parent_files.extend(pack.files().clone());
 
                         return;
@@ -1044,7 +1054,7 @@ impl Dependencies {
                 if let Some(path) = paths.iter().find(|x| x.file_name().unwrap().to_string_lossy() == pack_name) {
                     if let Ok(pack) = Pack::read_and_merge(std::slice::from_ref(path), game_info, true, false, false) {
                         already_loaded.push(pack_name.to_owned());
-                        pack.dependencies().iter().for_each(|(_, pack_name)| self.load_parent_pack(pack_name, already_loaded, data_paths, secondary_paths, content_paths, game_info));
+                        pack.dependencies().iter().filter(|(hard, _)| !hard_dependencies_only || *hard).for_each(|(_, pack_name)| self.load_parent_pack(pack_name, already_loaded, data_paths, secondary_paths, content_paths, game_info, hard_dependencies_only));
                         self.parent_files.extend(pack.files().clone());
                     }
                 }
