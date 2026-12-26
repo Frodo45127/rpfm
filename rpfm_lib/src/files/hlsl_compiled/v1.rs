@@ -25,15 +25,19 @@ impl HlslCompiled {
         self.shader_name = data.read_sized_string_u8()?;
         self.shader_type = data.read_sized_string_u8()?;
         self.model_long = data.read_sized_string_u8()?;
-        self.no_idea_1 = data.read_sized_string_u8()?;
+        self.flags = data.read_sized_string_u8()?;
         self.uuid = data.read_sized_string_u8()?;
-        self.no_idea_2 = data.read_u32()?;
-        self.model_short = data.read_sized_string_u8()?;
-        self.no_idea_3 = data.read_u16()?;
-        self.no_idea_4 = data.read_u32()?;
 
-        let data_size = data.read_u32()?;
-        self.data = data.read_slice(data_size as usize, false)?;
+        for _ in 0..data.read_u32()? {
+            let name = data.read_sized_string_u8()?;
+            let value = data.read_sized_string_u8()?;
+            self.defines.push(HlslDefine { name, value });
+        }
+
+        for _ in 0..data.read_u32()? {
+            let size = data.read_u32()?;
+            self.shaders.push(data.read_slice(size as usize, false)?);
+        }
 
         Ok(())
     }
@@ -44,15 +48,20 @@ impl HlslCompiled {
         buffer.write_sized_string_u8(&self.shader_name)?;
         buffer.write_sized_string_u8(&self.shader_type)?;
         buffer.write_sized_string_u8(&self.model_long)?;
-        buffer.write_sized_string_u8(&self.no_idea_1)?;
+        buffer.write_sized_string_u8(&self.flags)?;
         buffer.write_sized_string_u8(&self.uuid)?;
-        buffer.write_u32(self.no_idea_2)?;
-        buffer.write_sized_string_u8(&self.model_short)?;
-        buffer.write_u16(self.no_idea_3)?;
-        buffer.write_u32(self.no_idea_4)?;
 
-        buffer.write_u32(self.data.len() as u32)?;
-        buffer.write_all(&self.data)?;
+        buffer.write_u32(self.defines.len() as u32)?;
+        for define in &self.defines {
+            buffer.write_sized_string_u8(&define.name)?;
+            buffer.write_sized_string_u8(&define.value)?;
+        }
+
+        buffer.write_u32(self.shaders.len() as u32)?;
+        for shader in &self.shaders {
+            buffer.write_u32(shader.len() as u32)?;
+            buffer.write_all(shader)?;
+        }
 
         Ok(())
     }

@@ -17,8 +17,9 @@
 //!
 //! HLSL compiled files use the `FASTBIN0` signature and contain:
 //! - Serialization version
-//! - Shader metadata (API, source file, name, type, shader model, UUID)
-//! - Raw DXBC (DirectX Bytecode) shader data
+//! - Shader metadata (API, source file, name, type, shader model, flags, UUID)
+//! - Preprocessor defines the shader was compiled with
+//! - Raw DXBC (DirectX Bytecode) shaders: one, or two in some vertex shaders
 //!
 //! # Shader Metadata
 //!
@@ -27,7 +28,8 @@
 //! - **Source**: Source `.hlsl` file path
 //! - **Shader Name**: Entry point function name
 //! - **Shader Type**: Vertex, pixel, compute, etc.
-//! - **Model**: Shader model version (e.g., "vs_5_0", "ps_5_0")
+//! - **Model**: Shader model version (e.g., "SHADER_MODEL_5_0")
+//! - **Flags**: Compilation flags (e.g., "CSF_NONE")
 //! - **UUID**: Unique identifier for this shader compilation
 //!
 //! # DXBC Data
@@ -53,7 +55,7 @@
 //! println!("Model: {}", shader.model_long());
 //!
 //! // Access raw DXBC data
-//! let dxbc_bytes = shader.data();
+//! let dxbc_bytes = &shader.shaders()[0];
 //! ```
 
 use getset::*;
@@ -98,36 +100,39 @@ pub struct HlslCompiled {
     /// Shader entry point function name.
     shader_name: String,
 
-    /// Shader type (e.g., "VertexShader", "PixelShader", "ComputeShader").
+    /// Shader type (e.g., "VS", "PS", "CS").
     shader_type: String,
 
-    /// Full shader model string (e.g., "vs_5_0", "ps_5_0").
+    /// Full shader model string (e.g., "SHADER_MODEL_5_0").
     model_long: String,
 
-    /// Unknown string field (purpose not yet identified).
-    no_idea_1: String,
+    /// Compilation flags (e.g., "CSF_NONE").
+    flags: String,
 
     /// Unique identifier for this shader compilation.
     uuid: String,
 
-    /// Unknown u32 field (purpose not yet identified).
-    no_idea_2: u32,
+    /// Preprocessor defines the shader was compiled with, in file order (e.g., "SM_5_0").
+    defines: Vec<HlslDefine>,
 
-    /// Short shader model identifier.
-    model_short: String,
-
-    /// Unknown u16 field (purpose not yet identified).
-    no_idea_3: u16,
-
-    /// Unknown u32 field (purpose not yet identified).
-    no_idea_4: u32,
-
-    /// Raw DXBC (DirectX Bytecode) shader data.
+    /// Raw DXBC (DirectX Bytecode) shaders, in file order.
     ///
-    /// This is the compiled shader bytecode that can be executed by DirectX-compatible
+    /// Each one is compiled shader bytecode that can be executed by DirectX-compatible
     /// graphics drivers. The format is standard DXBC and can be analyzed with DirectX
-    /// shader tools.
-    data: Vec<u8>,
+    /// shader tools. Some vertex shaders have a second one.
+    shaders: Vec<Vec<u8>>,
+}
+
+/// A preprocessor define of a compiled shader.
+#[derive(Default, PartialEq, Clone, Debug, Getters, MutGetters, Setters, Serialize, Deserialize)]
+#[getset(get = "pub", get_mut = "pub", set = "pub")]
+pub struct HlslDefine {
+
+    /// Name of the define.
+    name: String,
+
+    /// Value of the define. Empty in the ones without value.
+    value: String,
 }
 
 //---------------------------------------------------------------------------//

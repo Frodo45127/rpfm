@@ -6,6 +6,10 @@ and this project doesn't adhere to [Semantic Versioning](https://semver.org/spec
 
 If you're looking for the changes included in the latest beta (against the latest stable version), check the unreleased section.
 
+## [Unreleased]
+### Fixed
+- Fixed HlslCompiled files with more than one define, or with more than one shader, failing to decode (lib only).
+
 ## [5.3.4]
 ### Added
 - Implemented support for additional victory objective types when generating and extracting startpos.

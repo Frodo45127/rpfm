@@ -10,13 +10,13 @@
 
 //! Module containing tests for decoding/encoding `HlslCompiled` files.
 
-use std::io::{BufReader, BufWriter, Write};
+use std::io::{BufReader, BufWriter, Cursor, Write};
 use std::fs::File;
 
 use crate::binary::ReadBytes;
 use crate::files::*;
 
-use super::HlslCompiled;
+use super::{HlslCompiled, HlslDefine};
 
 #[test]
 fn test_encode_hsls_compiled_v1() {
@@ -36,4 +36,46 @@ fn test_encode_hsls_compiled_v1() {
     writer.write_all(&after).unwrap();
 
     assert_eq!(before, after);
+}
+
+/// Returns a shader with the defines and the DXBC blobs provided.
+fn fake_shader(defines: &[(&str, &str)], shaders: &[Vec<u8>]) -> HlslCompiled {
+    let mut shader = HlslCompiled::default();
+    shader.set_serialise_version(1);
+    shader.set_shader_type("VS".to_owned());
+    shader.set_defines(defines.iter()
+        .map(|(name, value)| HlslDefine { name: name.to_string(), value: value.to_string() })
+        .collect());
+    shader.set_shaders(shaders.to_vec());
+    shader
+}
+
+#[test]
+fn test_decode_hlsl_compiled_v1_fields() {
+    let bytes = std::fs::read("../test_files/fastbin/test_decode.hlsl_compiled").unwrap();
+    let shader = HlslCompiled::decode(&mut Cursor::new(&bytes), &None).unwrap();
+
+    assert_eq!(shader.flags(), "CSF_NONE");
+    assert_eq!(shader.defines(), &[HlslDefine { name: "SM_5_0".to_owned(), value: String::new() }]);
+    assert_eq!(shader.shaders().len(), 1);
+    assert!(shader.shaders()[0].starts_with(b"DXBC"));
+}
+
+#[test]
+fn test_encode_hlsl_compiled_v1_lists() {
+    let one = [("SM_5_0", "")];
+    let several = [("SM_5_0", ""), ("VERTEX_SHADER", ""), ("NUM_LIGHTS", "4")];
+    let blobs = [vec![1; 40], vec![2; 28]];
+
+    for (defines, shaders) in [(&one[..], &blobs[..1]), (&several[..], &blobs[..]), (&[], &blobs[..]), (&several[..], &[])] {
+        let mut before = fake_shader(defines, shaders);
+        let mut bytes = vec![];
+        before.encode(&mut bytes, &None).unwrap();
+
+        let after = HlslCompiled::decode(&mut Cursor::new(&bytes), &None).unwrap();
+        assert_eq!(before, after);
+
+        // A file without its last byte is not valid.
+        assert!(HlslCompiled::decode(&mut Cursor::new(&bytes[..bytes.len() - 1]), &None).is_err());
+    }
 }
