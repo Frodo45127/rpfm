@@ -37,8 +37,7 @@ use self::sections::hirc::Hirc;
 
 use super::DecodeableExtraData;
 
-/// Extension used by SoundBank files.
-pub const EXTENSION: &str = ".bnk";
+pub use crate::files::detection::sound_bank::EXTENSION;
 
 // Hash type identifiers for FNV hashing (used internally by Wwise).
 const FNV_NO: &str = "none";        // Special value, no hashname allowed

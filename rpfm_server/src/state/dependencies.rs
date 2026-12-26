@@ -137,8 +137,12 @@ impl SessionState {
     /// # Returns
     ///
     /// The info of the rebuilt dependencies.
-    pub fn rebuild_dependencies(&mut self, only_parent_packs: bool, settings: &Settings) -> Result<DependenciesInfo> {
+    pub fn rebuild_dependencies(&mut self, only_parent_packs: bool, hard_dependencies_only: Option<bool>, settings: &Settings) -> Result<DependenciesInfo> {
         loaded_schema(&self.schema)?;
+
+        if let Some(hard_only) = hard_dependencies_only {
+            self.hard_dependencies_only = hard_only;
+        }
 
         let cache_path = dependencies_cache_path()?.join(self.game.dependencies_cache_file_name());
         let cache_path = if only_parent_packs { None } else { Some(&*cache_path) };
@@ -176,7 +180,7 @@ impl SessionState {
     fn load_dependencies(&mut self, cache_path: Option<&Path>, decode_tables: bool, settings: &Settings) -> Result<()> {
         let game_path = settings.path_buf(self.game.key());
         let schema = if decode_tables { &self.schema } else { &None };
-        let result = self.dependencies.rebuild(schema, &parent_pack_names(&self.packs), cache_path, &self.game, &game_path, &settings.path_buf(SECONDARY_PATH));
+        let result = self.dependencies.rebuild_with_options(schema, &parent_pack_names(&self.packs, self.hard_dependencies_only), cache_path, &self.game, &game_path, &settings.path_buf(SECONDARY_PATH), self.hard_dependencies_only);
 
         // Reloading without the cache doesn't fix a previous cache error, so only a full reload clears it.
         match &result {

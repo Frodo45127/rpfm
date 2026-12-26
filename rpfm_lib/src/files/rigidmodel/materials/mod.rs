@@ -35,7 +35,7 @@
 //! - **Weighted (65)**: Generic weighted material
 //!
 //! ## Terrain
-//! - **RsTerrain (66)**: Minimal terrain material
+//! - **RsTerrain (66)**: Terrain block of the tiles' meshes (and, up to version 6, WeightedTextureBlend (96) and ProjectedDecalV4 (97))
 //! - **CustomTerrain (49)**, **GlobalTerrain (98)**: Terrain variants
 //! - **WeightedTextureBlend (96)**, **TerrainBlend (86)**: Texture blending
 //! - **TiledDirtmap (63)**: Tiled dirt textures
@@ -47,7 +47,7 @@
 //! - **Rope (93)**: Rope rendering
 //!
 //! ## Projected Decals
-//! - **ProjectedDecal (67)**, **ProjectedDecalV2 (87)**, **ProjectedDecalV3 (95)**, **ProjectedDecalV4 (97)**
+//! - **ProjectedDecal (67)**, **ProjectedDecalV2 (87)**, **ProjectedDecalV3 (95)**, **ProjectedDecalV4 (97, from version 7)**
 //!
 //! # Material Data Structure
 //!
@@ -76,7 +76,7 @@
 //! - **RsTerrain**: Minimal (name + 5 unknown u32 fields)
 //! - **WeightedTextureBlend**: Name + 6 unknown u32 fields
 //! - **AlphaBlend**: Name only
-//! - **Cloth**: Default data + cloth simulation sections (uk_7, uk_8, uk_9)
+//! - **Cloth**: Default data + cloth simulation sections (cloth_links, cloth_triangle_counts, cloth_triangles)
 //!
 //! See individual material variant modules for format-specific details.
 
@@ -151,8 +151,9 @@ pub enum MaterialType {
     StaticPointLight = 45,
     /// Debug visualization geometry (wireframe, normals, etc.).
     DebugGeometry = 46,
-    /// Outfield meshes of river tiles, with no material data.
-    RiverOutfield = 48,
+    /// The older river block of the tiles' meshes, inner and outfield alike (the engine's `RS_RIVER_depreciated` in Rome 2, Attila
+    /// and Warhammer III): Rome 2's rivers and Attila's older tiles'.
+    RsRiverDeprecated = 48,
     /// Unknown material, seen in some statues. Has no vertex format.
     Uk54 = 54,
     /// Unknown material, seen in the burning variant of some buildings. Has no vertex data, only indices into the vertices of another mesh.
@@ -175,7 +176,7 @@ pub enum MaterialType {
     ShipAmbientmap = 64,
     /// Generic weighted material (skeletal animation).
     Weighted = 65,
-    /// Minimal terrain material (Rome 2 style).
+    /// Terrain block of the tiles' meshes (the engine's `RS_TERRAIN` in Rome 2, `RS_TERRAIN_depreciated` from Attila on).
     RsTerrain = 66,
     /// Projected decal (first version).
     ProjectedDecal = 67,
@@ -222,7 +223,7 @@ pub enum MaterialType {
     Ignore = 88,
     /// Billboard-style tree material (always faces camera).
     TreeBillboardMaterial = 89,
-    /// River rendering material (Rome 2 style).
+    /// River block of the tiles' meshes (the engine's `RS_RIVER`): Attila's rivers.
     RsRiver = 90,
     /// Water displacement volume (physics interaction).
     WaterDisplaceVolume = 91,
@@ -232,9 +233,13 @@ pub enum MaterialType {
     CampaignVegetation = 94,
     /// Projected decal version 3.
     ProjectedDecalV3 = 95,
-    /// Weighted texture blending.
+    /// Weighted texture blending (the engine's `weighted_texture_blend` in Warhammer III). Up to version 6 (Attila, Thrones of
+    /// Britannia) this id is a terrain block of the tiles' meshes instead, the engine's `RS_TERRAIN_depreciated2`, laid out as
+    /// RsTerrain's.
     WeightedTextureBlend = 96,
-    /// Projected decal version 4 (latest).
+    /// Projected decal version 4 (the engine's `projected_decal_v4` in Warhammer III). Up to version 6 (Attila, Thrones of Britannia)
+    /// this id is the terrain block of the tiles' meshes instead, the engine's `RS_TERRAIN`, as BOB writes them: RsTerrain's layout
+    /// with the block's index count.
     ProjectedDecalV4 = 97,
     /// Global terrain material.
     GlobalTerrain = 98,
@@ -257,7 +262,7 @@ pub enum MaterialType {
 /// - **Transforms**: `v_pivot`, `matrix1/2/3`, matrix indices
 /// - **Attachments**: `attachment_points` for effects/weapons
 /// - **Shader params**: `params_string`, `params_f32`, `params_i32`, `params_vector4df32`
-/// - **Cloth physics**: `uk_7`, `uk_8`, `uk_9` (cloth materials only)
+/// - **Cloth physics**: `cloth_links`, `cloth_triangle_counts`, `cloth_triangles` (cloth materials only)
 ///
 /// # Matrix Storage
 ///
@@ -279,17 +284,20 @@ pub struct Material {
     /// They're kept so the file is written back as it was.
     name_padding: Vec<u8>,
 
-    /// Unknown field 1 (only in RsTerrain and projected decal materials).
+    /// Terrain blocks (RsTerrain, and up to version 6 ProjectedDecalV4): the tile's size in metres along x.
+    /// Projected decals, WeightedTextureBlend: unknown. WeightedCloth, CollisionShape: 0 in every Attila file.
     uk_1: u32,
-    /// Unknown field 2 (only in RsTerrain and projected decal materials).
+    /// Terrain blocks: the tile's size in metres along z. ProjectedDecalV2/V3, WeightedTextureBlend: unknown.
     uk_2: u32,
-    /// Unknown field 3 (only in RsTerrain and projected decal materials).
+    /// Terrain blocks: the height samples per row (the size along x plus 1). ProjectedDecalV2/V3, WeightedTextureBlend: unknown.
     uk_3: u32,
-    /// Unknown field 4 (only in RsTerrain and projected decal materials).
+    /// Terrain blocks: 1 in every file. ProjectedDecalV3: the decal box's turn about y in radians, an f32 stored as its bits
+    /// (`f32::from_bits`). WeightedTextureBlend: unknown.
     uk_4: u32,
-    /// Unknown field 5 (only in RsTerrain and projected decal materials).
+    /// Terrain blocks: 16 in every file. WeightedTextureBlend: unknown.
     uk_5: u32,
-    /// Unknown field 6 (only in RsTerrain and projected decal materials).
+    /// ProjectedDecalV4 up to version 6 (a terrain block): the block's index count (BOB counts the indices of its surface triangles).
+    /// WeightedTextureBlend: unknown.
     uk_6: u32,
 
     /// Directory path for texture files (relative to game data directory).
@@ -354,12 +362,14 @@ pub struct Material {
     /// Vector4 shader parameters (index, value pairs).
     params_vector4df32: Vec<(i32, Vector4<f32>)>,
 
-    /// Cloth physics data section 1 (cloth materials only, format undocumented).
-    uk_7: Vec<Uk7>,
-    /// Cloth physics data section 2 (cloth materials only, format undocumented).
-    uk_8: Vec<Uk8>,
-    /// Cloth physics data section 3 (cloth materials only, format undocumented).
-    uk_9: Vec<Uk9>,
+    /// Cloth materials: the simulation's distance constraints over the particles (the mesh's first `cloth_triangle_counts.len()`
+    /// vertices), every triangle edge plus one bend link per pair of adjacent triangles, solved in this order.
+    cloth_links: Vec<ClothLink>,
+    /// Cloth materials: per particle, the number of triangles touching it. Its length is the particle count.
+    cloth_triangle_counts: Vec<ClothTriangleCount>,
+    /// Cloth materials: the triangles touching each particle, particle after particle (`cloth_triangle_counts` of them each). Used for
+    /// the particles' normals and frames, not for the dynamics.
+    cloth_triangles: Vec<ClothTriangle>,
 }
 
 /// Named attachment point for visual effects, weapons, or equipment.
@@ -388,11 +398,12 @@ pub struct Rope {
     /// Unknown indices, or -1. Likely what the rope is attached to.
     attachments: Vector4<i32>,
 
-    /// Unknown value, around 0.03.
-    uk_1: f32,
+    /// Half the width of the drawn rope ribbon, in model units (around 0.03). The simulation doesn't read it.
+    half_width: f32,
 
-    /// Unknown value, usually a power of two or 0. Likely flags.
-    uk_2: u32,
+    /// Probably the node released when the rope breaks under ship damage (0, 3, 8, 16, 32 or 64): the game frees this node and
+    /// detaches the rope entry with it. Not checked in game.
+    break_node: u32,
 
     /// Nodes of the rope, from one end to the other.
     nodes: Vec<RopeNode>,
@@ -412,8 +423,8 @@ pub struct RopeNode {
     /// Weight of the node in the simulation: 0 for the pinned ends, 1 for the rest.
     weight: f32,
 
-    /// Unknown value, decreasing along the rope.
-    uk_1: f32,
+    /// Texture coordinate v of the node along the rope, decreasing from one end to the other. The simulation doesn't read it.
+    texture_v: f32,
 }
 
 /// A link between two nodes of a rope.
@@ -452,7 +463,7 @@ pub struct ClothBone {
     /// Unknown value. 64 in every Attila file.
     uk_3: u32,
 
-    /// Unknown value, the same for all the bones of a mesh.
+    /// Unknown value, the same for all the bones of a mesh: likely a pointer the exporter left behind.
     uk_4: u32,
 
     /// Unknown value. 24 or 25.
@@ -461,8 +472,8 @@ pub struct ClothBone {
     /// Unknown value. 24 or 25.
     uk_6: u32,
 
-    /// Unknown value. 0 or 1.
-    uk_7: f32,
+    /// 1 when the bone's particle is free, 0 when it's pinned: a copy of the pin state of its simulation vertex.
+    free: f32,
 
     /// Transform of the bone.
     matrix: Matrix3x4<f32>,
@@ -502,6 +513,9 @@ pub enum TextureType {
     LegacyMaterialMap = 4,
     /// Baked ambient occlusion.
     AmbientOcclusion = 5,
+    /// Tessellation displacement map (red channel: the offset along the normal), bound as `t_tesselation_displacement_map` by the
+    /// Rome II / Attila / Thrones of Britannia engine when tessellation is enabled.
+    Displacement = 6,
     /// Tiling dirt texture (UV set 2).
     TilingDirtUV2 = 7,
     /// Dirt alpha mask.
@@ -526,45 +540,36 @@ pub enum TextureType {
     MaterialMap = 29,
 }
 
-/// Cloth physics data structure 1 (format undocumented).
-///
-/// This structure appears only in cloth materials and likely contains cloth simulation
-/// parameters. The exact meaning of the fields is not yet reverse-engineered.
+/// A distance constraint of a cloth simulation between two of its particles.
 #[derive(Clone, Debug, Default, PartialEq, Getters, MutGetters, Setters, Serialize, Deserialize)]
 #[getset(get = "pub", get_mut = "pub", set = "pub")]
-pub struct Uk7 {
-    /// Unknown integer field 1 (possibly constraint/spring index).
-    uk1: i32,
-    /// Unknown integer field 2 (possibly vertex/node index).
-    uk2: i32,
-    /// Unknown float field (possibly stiffness/damping coefficient).
-    uk3: f32,
+pub struct ClothLink {
+    /// Index of the first particle.
+    particle_a: i32,
+    /// Index of the second particle.
+    particle_b: i32,
+    /// Rest length of the link: the particles' distance at rest.
+    rest_length: f32,
 }
 
-/// Cloth physics data structure 2 (format undocumented).
-///
-/// This structure appears only in cloth materials and likely contains cloth simulation
-/// parameters. The exact meaning of the field is not yet reverse-engineered.
+/// The number of triangles of a cloth simulation touching one of its particles.
 #[derive(Clone, Debug, Default, PartialEq, Getters, MutGetters, Setters, Serialize, Deserialize)]
 #[getset(get = "pub", get_mut = "pub", set = "pub")]
-pub struct Uk8 {
-    /// Unknown integer field (possibly fixed vertex/anchor point index).
-    uk1: i32,
+pub struct ClothTriangleCount {
+    /// Number of triangles touching the particle.
+    count: i32,
 }
 
-/// Cloth physics data structure 3 (format undocumented).
-///
-/// This structure appears only in cloth materials and likely contains cloth simulation
-/// parameters. The exact meaning of the fields is not yet reverse-engineered.
+/// A triangle of a cloth simulation, by the indices of its three particles.
 #[derive(Clone, Debug, Default, PartialEq, Getters, MutGetters, Setters, Serialize, Deserialize)]
 #[getset(get = "pub", get_mut = "pub", set = "pub")]
-pub struct Uk9 {
-    /// Unknown integer field 1 (possibly triangle/face index).
-    uk1: i32,
-    /// Unknown integer field 2 (possibly collision group).
-    uk2: i32,
-    /// Unknown integer field 3 (possibly property flags).
-    uk3: i32,
+pub struct ClothTriangle {
+    /// Index of the first particle.
+    index_0: i32,
+    /// Index of the second particle.
+    index_1: i32,
+    /// Index of the third particle.
+    index_2: i32,
 }
 
 //---------------------------------------------------------------------------//
@@ -588,7 +593,7 @@ impl Material {
             MaterialType::RsTerrain => Self::read_rs_terrain(data, version)?,
             MaterialType::BowWave |
             MaterialType::DebugGeometry |
-            MaterialType::RiverOutfield |
+            MaterialType::RsRiverDeprecated |
             MaterialType::RsRiver => Self::read_rs_river(data, version)?,
             MaterialType::WeightedTextureBlend => Self::read_weighted_texture_blend(data, version)?,
             MaterialType::ProjectedDecalV4 if version <= 6 => Self::read_projected_decal_v4(data, version)?,
@@ -648,7 +653,7 @@ impl Material {
             MaterialType::RsTerrain => self.write_rs_terrain(buffer, version)?,
             MaterialType::BowWave |
             MaterialType::DebugGeometry |
-            MaterialType::RiverOutfield |
+            MaterialType::RsRiverDeprecated |
             MaterialType::RsRiver => self.write_rs_river(buffer, version)?,
             MaterialType::WeightedTextureBlend => self.write_weighted_texture_blend(buffer, version)?,
             MaterialType::ProjectedDecalV4 if version <= 6 => self.write_projected_decal_v4(buffer, version)?,
@@ -712,7 +717,7 @@ impl TryFrom<u16> for MaterialType {
             _ if value == Self::PointLight as u16 => Ok(Self::PointLight),
             _ if value == Self::StaticPointLight as u16 => Ok(Self::StaticPointLight),
             _ if value == Self::DebugGeometry as u16 => Ok(Self::DebugGeometry),
-            _ if value == Self::RiverOutfield as u16 => Ok(Self::RiverOutfield),
+            _ if value == Self::RsRiverDeprecated as u16 => Ok(Self::RsRiverDeprecated),
             _ if value == Self::Uk54 as u16 => Ok(Self::Uk54),
             _ if value == Self::Uk56 as u16 => Ok(Self::Uk56),
             _ if value == Self::Uk57 as u16 => Ok(Self::Uk57),
@@ -777,6 +782,7 @@ impl TryFrom<i32> for TextureType {
             _ if value == Self::Mask as i32 => Ok(Self::Mask),
             _ if value == Self::LegacyMaterialMap as i32 => Ok(Self::LegacyMaterialMap),
             _ if value == Self::AmbientOcclusion as i32 => Ok(Self::AmbientOcclusion),
+            _ if value == Self::Displacement as i32 => Ok(Self::Displacement),
             _ if value == Self::TilingDirtUV2 as i32 => Ok(Self::TilingDirtUV2),
             _ if value == Self::DirtAlphaMask as i32 => Ok(Self::DirtAlphaMask),
             _ if value == Self::SkinMask as i32 => Ok(Self::SkinMask),

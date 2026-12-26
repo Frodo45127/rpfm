@@ -77,7 +77,7 @@ fn compare_sections(layout: &StartposLayout, ours: &RecordNode, theirs: &RecordN
 pub(crate) fn write_test_startpos() -> (ESF, StartposLayout) {
     let tables = test_data_tables();
     let (index, layout, settlements, region_map, legacy_overrides) = world_test_data();
-    let world = WorldInputs { tables, index: &index, layout: &layout, settlements: &settlements, region_map: &region_map, legacy_overrides: &legacy_overrides };
+    let world = WorldInputs { tables, index: &index, layout: &layout, settlements: &settlements, region_map: &region_map, legacy_overrides: &legacy_overrides, trading: None, game: rpfm_lib::games::supported_games::KEY_ATTILA };
     let trade_routes = TradeRoutes::decode(&mut BufReader::new(File::open(test_data_path("trade_routes.ptd")).unwrap()), &None).unwrap();
     let trade_network = TradeNetwork::from_trade_routes(&trade_routes, &region_map.scale());
     let victory_text = std::fs::read(test_data_path("victory_objectives.txt")).unwrap();
@@ -92,9 +92,11 @@ pub(crate) fn write_test_startpos() -> (ESF, StartposLayout) {
         map_data: &map_data,
         hlp_data: &hlp_data,
         dynamic_resources: &dynamic_resources,
+        game: rpfm_lib::games::supported_games::KEY_ATTILA,
         campaign: TEST_CAMPAIGN,
         map: TEST_MAP,
         season_name: TEST_SEASON_NAME,
+        texts: &std::collections::HashMap::new(),
         region_palette: &region_palette,
         script_variables: None,
     };
@@ -129,4 +131,19 @@ fn test_startpos_matches_the_game_startpos() {
 /// Returns the record at a path under a root, its first instance at each level.
 fn find_record<'a>(root: &'a RecordNode, path: &str) -> Option<&'a RecordNode> {
     path.split('/').try_fold(root, |record, name| record.children().iter().flatten().filter_map(as_record).find(|child| child.name() == name))
+}
+
+#[test]
+fn test_child_records_are_removed_from_every_group() {
+    let child = |name: &str| {
+        let mut record = RecordNode::default();
+        record.set_name(name.to_owned());
+        NodeType::Record(Box::new(record))
+    };
+    let mut model = RecordNode::default();
+    model.set_children(vec![vec![child("WORLD"), child(AI_HISTORY), u32_node(1)], vec![child(AI_HISTORY)]]);
+
+    remove_child_record(&mut model, AI_HISTORY);
+
+    assert_eq!(model.children(), &vec![vec![child("WORLD"), u32_node(1)], vec![]]);
 }

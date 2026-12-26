@@ -78,17 +78,17 @@ impl Cs2Parsed {
                     });
                 }
 
-                // This is the weird orange line in terry?
+                // The footprint rings (drawn as an orange line in Terry).
                 for _ in 0..data.read_u32()? {
-                    let mut thingies = vec![];
+                    let mut corners = vec![];
                     for _ in 0..data.read_u32()? {
-                        thingies.push(OrangeThingy {
+                        corners.push(FootprintCorner {
                             vertex: Point2d::decode(data, &None)?,
                             vertex_type: data.read_u32()?,
                         });
                     }
 
-                    destruct.orange_thingies.push(thingies);
+                    destruct.footprints.push(corners);
                 }
 
                 // Platforms.
@@ -124,7 +124,12 @@ impl Cs2Parsed {
                     });
                 }
 
-                destruct.uk_7 = data.read_i32()?;
+                for _ in 0..data.read_u32()? {
+                    destruct.vfx_emitters.push(Vfx {
+                        key: data.read_sized_string_u16()?,
+                        matrix_1: Transform4x4::decode(data, &None)?,
+                    });
+                }
 
                 // Destructible pillars.
                 for _ in 0..data.read_u32()? {
@@ -177,7 +182,7 @@ impl Cs2Parsed {
                     for _ in 0..data.read_u32()? {
                         vec.push(data.read_i16()?);
                     }
-                    destruct.bin_data.push(vec);
+                    destruct.action_vfx_triangles.push(vec);
                 }
 
                 for _ in 0..data.read_u32()? {
@@ -244,13 +249,13 @@ impl Cs2Parsed {
                     buffer.write_i32(pipe.line_type.into())?;
                 }
 
-                buffer.write_u32(destruct.orange_thingies.len() as u32)?;
-                for orange_thingies in &mut destruct.orange_thingies {
+                buffer.write_u32(destruct.footprints.len() as u32)?;
+                for footprint in &mut destruct.footprints {
 
-                    buffer.write_u32(orange_thingies.len() as u32)?;
-                    for orange_thingy in orange_thingies {
-                        orange_thingy.vertex.encode(buffer, &None)?;
-                        buffer.write_u32(orange_thingy.vertex_type)?;
+                    buffer.write_u32(footprint.len() as u32)?;
+                    for corner in footprint {
+                        corner.vertex.encode(buffer, &None)?;
+                        buffer.write_u32(corner.vertex_type)?;
                     }
                 }
 
@@ -284,7 +289,11 @@ impl Cs2Parsed {
                     soft_collision.point_1.encode(buffer, &None)?;
                 }
 
-                buffer.write_i32(destruct.uk_7)?;
+                buffer.write_u32(destruct.vfx_emitters.len() as u32)?;
+                for vfx in &mut destruct.vfx_emitters {
+                    buffer.write_sized_string_u16(&vfx.key)?;
+                    vfx.matrix_1.encode(buffer, &None)?;
+                }
 
                 buffer.write_u32(destruct.file_refs.len() as u32)?;
                 for file_ref in &mut destruct.file_refs {
@@ -325,11 +334,11 @@ impl Cs2Parsed {
                     vfx.matrix_1.encode(buffer, &None)?;
                 }
 
-                buffer.write_u32(destruct.bin_data.len() as u32)?;
-                for bin_data in &destruct.bin_data {
-                    buffer.write_u32(bin_data.len() as u32)?;
-                    for bin_data in bin_data {
-                        buffer.write_i16(*bin_data)?;
+                buffer.write_u32(destruct.action_vfx_triangles.len() as u32)?;
+                for triangles in &destruct.action_vfx_triangles {
+                    buffer.write_u32(triangles.len() as u32)?;
+                    for triangle in triangles {
+                        buffer.write_i16(*triangle)?;
                     }
                 }
 

@@ -82,8 +82,7 @@ const SIGNATURE: &str = "VRNT";
 const HEADER_LENGTH_V1: u32 = 20;
 const HEADER_LENGTH_V2: u32 = 24;
 
-/// Extension used by UnitVariants.
-pub const EXTENSION: &str = ".unit_variant";
+pub use crate::files::detection::unit_variant::EXTENSION;
 
 #[cfg(test)] mod unit_variant_test;
 

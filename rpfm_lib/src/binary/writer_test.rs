@@ -462,6 +462,19 @@ fn write_vector_4_f32_normal_as_vector_4_u8() {
     ]);
 }
 
+/// Test for WriteBytes::write_vector_4_f32_as_vector_4_f16().
+#[test]
+fn write_vector_4_f32_as_vector_4_f16() {
+    let mut data = vec![];
+    assert!(data.write_vector_4_f32_as_vector_4_f16(Vector4::new(1.7597656, 1.7597656, 1.7597656, 1.7597656)).is_ok());
+    assert_eq!(data, vec![
+        0x0A, 0x3F,
+        0x0A, 0x3F,
+        0x0A, 0x3F,
+        0x0A, 0x3F
+    ]);
+}
+
 /// Test for WriteBytes::write_vector_4_f32_normal_as_vector_4_f16().
 #[test]
 fn write_vector_4_f32_normal_as_vector_4_f16() {

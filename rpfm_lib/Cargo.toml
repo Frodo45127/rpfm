@@ -13,17 +13,60 @@ edition.workspace = true
 rust-version.workspace = true
 
 [features]
-default = ["integration_assembly_kit"]
+default = ["integration_assembly_kit", "all_formats"]
 
 support_error_bitcode = ["dep:bitcode"]
-enable_content_inspector = []
+enable_content_inspector = ["dep:content_inspector"]
 
 integration_assembly_kit = []
 integration_git = ["dep:git2"]
 integration_github = ["dep:reqwest"]
 integration_sqlite = ["dep:rusqlite", "dep:r2d2_sqlite", "dep:r2d2"]
 
-support_uic = []
+support_uic = ["format_uic"]
+
+# Optional file formats. Each one compiles the decoder/encoder of a format under `files/`.
+# With one disabled, files of that type are still detected, but they're read and written as raw data.
+all_formats = [
+    "format_anim",
+    "format_animpack",
+    "format_anims_table",
+    "format_anim_fragment_battle",
+    "format_matched_combat",
+    "format_group_formations",
+    "format_sound_bank",
+    "format_sound_bank_database",
+    "format_sound_events",
+    "format_audio",
+    "format_uic",
+    "format_portrait_settings",
+    "format_font",
+    "format_atlas",
+    "format_dat",
+    "format_trade_routes",
+    "format_unit_variant",
+    "format_hlsl_compiled",
+    "format_image",
+]
+format_anim = []
+format_animpack = ["format_anims_table", "format_anim_fragment_battle", "format_matched_combat"]
+format_anims_table = []
+format_anim_fragment_battle = []
+format_matched_combat = []
+format_group_formations = []
+format_sound_bank = []
+format_sound_bank_database = []
+format_sound_events = []
+format_audio = []
+format_uic = ["dep:content_inspector"]
+format_portrait_settings = []
+format_font = []
+format_atlas = []
+format_dat = []
+format_trade_routes = []
+format_unit_variant = []
+format_hlsl_compiled = []
+format_image = ["dep:image", "dep:dds"]
 
 [dependencies]
 
@@ -103,7 +146,7 @@ float_eq.workspace = true
 log.workspace = true
 
 # Support for finding unsupported text files.
-content_inspector = { version = "^0.2" }
+content_inspector = { version = "^0.2", optional = true }
 
 # Steam Location support.
 steamlocate = "2.0.0-beta.0"
@@ -120,5 +163,5 @@ r2d2 = { version = "^0.8", optional = true }
 half.workspace = true
 
 # Support for converting dds files to png.
-image.workspace = true
-dds = "^0.2"
+image = { workspace = true, optional = true }
+dds = { version = "^0.2", optional = true }

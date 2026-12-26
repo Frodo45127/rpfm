@@ -13,6 +13,17 @@
 //! Character ids go first to the living table characters (faction by faction, the leader first), then to one colonel
 //! per garrison force. Force ids go first to the generals' forces (in their commanders' order), then to the garrison
 //! forces (faction by faction, region by region, the army before the navy).
+//!
+//! # Unit order
+//!
+//! Unit ids follow the order the game creates a force's units in: a general's in the key order of their
+//! `start_pos_land_units` / `start_pos_naval_units` rows (verified on Thrones, 62 of 62 forces), the bodyguard last.
+//! Garrisons follow `building_level_armed_citizenry_junctions` key order, while the game groups their units by key in
+//! an order not reproduced yet.
+//!
+//! The game then lists an army's units, after the commander's own, in a stable order of the `ui_unit_groupings.order`
+//! of their `main_units.ui_unit_group_land` (verified on Thrones, 125 of 125 forces, and Attila's main campaign,
+//! 341 of 342: the other is a navy). This plan sorts generals' armies that way.
 
 use std::collections::HashMap;
 
@@ -21,7 +32,7 @@ use getset::{CopyGetters, Getters};
 use rpfm_lib::error::Result;
 
 use super::WorldPlan;
-use crate::startpos::tables::StartposTables;
+use crate::startpos::tables::{Row, StartposTables};
 use crate::startpos::world::{CampaignIndex, CharacterEntry, FactionEntry};
 use crate::startpos::world::bodyguards::bodyguard;
 use crate::startpos::world::characters::{placement, Placement};
@@ -51,6 +62,11 @@ pub struct ForcePlan<'a> {
 
     /// Forces, in id order.
     forces: Vec<PlannedForce<'a>>,
+
+    /// Place of each land unit in the game's listing order (`ui_unit_groupings.order` of its
+    /// `main_units.ui_unit_group_land`), by unit key.
+    #[getset(skip)]
+    list_rank: HashMap<String, i64>,
 }
 
 /// A character of the world.
@@ -109,6 +125,9 @@ pub struct PlannedForce<'a> {
     #[getset(get = "pub")]
     units: Vec<PlannedUnit>,
 
+    /// Runtime ids of the units, in startpos order.
+    unit_ids: Vec<u32>,
+
     /// Runtime id of the force's first unit.
     #[getset(get_copy = "pub")]
     first_unit_id: u32,
@@ -157,16 +176,16 @@ impl<'a> ForcePlan<'a> {
     /// Returns an error if a table or column is missing.
     pub fn new(tables: &StartposTables, index: &'a CampaignIndex, plan: &WorldPlan<'a>) -> Result<Self> {
         let mut land_units = HashMap::<String, Vec<PlannedUnit>>::new();
-        for row in tables.table("start_pos_land_units")?.rows() {
+        for row in unit_rows(tables, "start_pos_land_units")? {
             let soldiers = u32::try_from(row.int("soldiers")?).unwrap_or(FULL_UNIT);
             land_units.entry(row.str("general")?.into_owned()).or_default().push(PlannedUnit::new(row.str("unit_type")?.into_owned(), soldiers));
         }
         let mut naval_units = HashMap::<String, Vec<PlannedUnit>>::new();
-        for row in tables.table("start_pos_naval_units")?.rows() {
+        for row in unit_rows(tables, "start_pos_naval_units")? {
             naval_units.entry(row.str("admiral")?.into_owned()).or_default().push(PlannedUnit::new(row.str("unit_type")?.into_owned(), FULL_UNIT));
         }
 
-        let mut force_plan = Self::default();
+        let mut force_plan = Self { list_rank: list_ranks(tables), ..Self::default() };
         for faction in plan.factions() {
             let bodyguards = [bodyguard(tables, faction, false)?, bodyguard(tables, faction, true)?];
             for character in characters_in_startpos_order(index, plan, faction) {
@@ -183,7 +202,7 @@ impl<'a> ForcePlan<'a> {
                 let force = kind.map(|kind| {
                     let own_unit = override_unit.cloned().or_else(|| bodyguards[usize::from(kind == ForceKind::Navy)].as_ref().map(|bodyguard| bodyguard.unit().to_owned()));
                     let mut all_units = own_unit.map(|unit| PlannedUnit { unit, soldiers: FULL_UNIT, commands: true }).into_iter().collect::<Vec<_>>();
-                    all_units.extend(grouped(units));
+                    all_units.extend(units.iter().cloned());
                     force_plan.push_force(faction, kind, None, all_units, commander)
                 });
                 if let (Some(force), Placement::Settlement(region)) = (force, placement) {
@@ -199,7 +218,11 @@ impl<'a> ForcePlan<'a> {
         for faction in plan.factions() {
             for region in plan.regions().iter().filter(|region| region.owner().as_deref() == Some(faction.key().as_str())) {
                 let Some(garrison) = garrisons.get(region.key()) else { continue };
-                force_plan.push_garrison(faction, ForceKind::GarrisonArmy, region.key(), garrison.army().to_vec());
+
+                // Settlements without armed citizenry (Thrones' minor ones) have no garrison army.
+                if !garrison.army().is_empty() {
+                    force_plan.push_garrison(faction, ForceKind::GarrisonArmy, region.key(), garrison.army().to_vec());
+                }
                 if !garrison.navy().is_empty() {
                     force_plan.push_garrison(faction, ForceKind::GarrisonNavy, region.key(), garrison.navy().to_vec());
                 }
@@ -237,7 +260,20 @@ impl<'a> ForcePlan<'a> {
     fn push_force(&mut self, faction: &'a FactionEntry, kind: ForceKind, region: Option<String>, units: Vec<PlannedUnit>, commander: usize) -> usize {
         let id = u32::try_from(self.forces.len() + 1).unwrap_or(u32::MAX);
         let first_unit_id = self.forces.last().map(|force| force.first_unit_id + u32::try_from(force.units.len()).unwrap_or(u32::MAX)).unwrap_or(1);
-        self.forces.push(PlannedForce { id, faction, kind, region, stationed_in: None, units, first_unit_id, commander, moved: false });
+        let mut force = PlannedForce { id, faction, kind, region, stationed_in: None, units, unit_ids: vec![], first_unit_id, commander, moved: false };
+        force.unit_ids = force.creation_ids();
+
+        // Armies list their units after the commander's own in a stable order of their listing rank.
+        if kind == ForceKind::Army && !self.list_rank.is_empty() {
+            let skip = usize::from(force.units.first().is_some_and(|unit| unit.commands));
+            let mut listed = force.units.drain(skip..).zip(force.unit_ids.drain(skip..)).collect::<Vec<_>>();
+            listed.sort_by_key(|(unit, _)| self.list_rank.get(&unit.unit).copied().unwrap_or(i64::MAX));
+            for (unit, id) in listed {
+                force.units.push(unit);
+                force.unit_ids.push(id);
+            }
+        }
+        self.forces.push(force);
         self.forces.len() - 1
     }
 
@@ -283,9 +319,14 @@ impl<'a> ForcePlan<'a> {
 
 impl PlannedForce<'_> {
 
-    /// Returns the runtime ids of the force's units, in startpos order. A general's own unit is created after the
-    /// others, so it takes the last id although it comes first.
+    /// Returns the runtime ids of the force's units, in startpos order.
     pub fn unit_ids(&self) -> Vec<u32> {
+        self.unit_ids.clone()
+    }
+
+    /// Returns the runtime ids of the force's units in creation order. A general's own unit is created after the
+    /// others, so it takes the last id although it comes first.
+    fn creation_ids(&self) -> Vec<u32> {
         let count = u32::try_from(self.units.len()).unwrap_or(u32::MAX);
         let general = matches!(self.kind, ForceKind::Army | ForceKind::Navy) && self.units.first().is_some_and(|unit| unit.commands);
         (0..count).map(|index| match (general, index) {
@@ -309,16 +350,31 @@ impl PlannedUnit {
     }
 }
 
-/// Returns units with the same key next to each other, in the order each key first appears (the game uses a hash
-/// order).
-fn grouped(units: &[PlannedUnit]) -> Vec<PlannedUnit> {
-    let mut keys = Vec::<&str>::new();
-    for unit in units {
-        if !keys.contains(&unit.unit.as_str()) {
-            keys.push(&unit.unit);
+/// Returns the place of each land unit in the game's listing order, by unit key: the `ui_unit_groupings.order` of its
+/// `main_units.ui_unit_group_land`. Empty if the game lacks the columns.
+fn list_ranks(tables: &StartposTables) -> HashMap<String, i64> {
+    let ranks = || -> Result<HashMap<String, i64>> {
+        let mut group_order = HashMap::new();
+        for row in tables.table("ui_unit_groupings")?.rows() {
+            group_order.insert(row.str("key")?.into_owned(), row.int("order")?);
         }
-    }
-    keys.iter().flat_map(|key| units.iter().filter(move |unit| unit.unit == *key).cloned()).collect()
+        let mut ranks = HashMap::new();
+        for row in tables.table("main_units")?.rows() {
+            if let Some(order) = group_order.get(row.str("ui_unit_group_land")?.as_ref()) {
+                ranks.insert(row.str("unit")?.into_owned(), *order);
+            }
+        }
+        Ok(ranks)
+    };
+    ranks().unwrap_or_default()
+}
+
+/// Returns the rows of a startpos unit table in the order the game creates their units: the table's key order (see
+/// [`crate::startpos::tables::Table::rows_in_key_order`]) of its id column (`id`, or `ID` in some games).
+fn unit_rows<'t>(tables: &'t StartposTables, name: &str) -> Result<Vec<Row<'t>>> {
+    let table = tables.table(name)?;
+    let column = if table.column("id").is_ok() { "id" } else { "ID" };
+    table.rows_in_key_order(column)
 }
 
 /// Returns the living characters of a faction in startpos order: the plan's order if it has one for the faction,

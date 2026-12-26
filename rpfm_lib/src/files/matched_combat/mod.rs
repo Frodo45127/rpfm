@@ -73,11 +73,7 @@ use crate::files::{DecodeableExtraData, Decodeable, EncodeableExtraData, Encodea
 use crate::games::supported_games::{KEY_THREE_KINGDOMS, KEY_WARHAMMER_3};
 use crate::utils::check_size_mismatch;
 
-/// Matched combat files go under these folders.
-pub const BASE_PATHS: [&str; 3] = ["animations/matched_combat", "animations/database/matched", "animations/database/trigger"];
-
-/// Extension of MatchedCombat files.
-pub const EXTENSION: &str = ".bin";
+pub use crate::files::detection::matched_combat::{BASE_PATHS, EXTENSION};
 
 mod versions;
 

@@ -249,3 +249,56 @@ fn test_decode_rigidmodel_attila_terrain_blend() {
         assert!(block.mesh().vertices().iter().any(|vertex| vertex.texture_coordinate().x != 0.0 || vertex.texture_coordinate().y != 0.0));
     }
 }
+
+#[test]
+fn test_decode_rigidmodel_attila_custom_terrain() {
+    let data = round_trip_attila("v6_custom_terrain");
+    let blocks = data.lods()[0].mesh_blocks().iter()
+        .filter(|block| *block.mesh().material_type() == MaterialType::CustomTerrain)
+        .collect::<Vec<_>>();
+
+    // The uv is two f16, then two f16 at 0. As two f32, u held both halves' bits (values like 1e-5 or 1e5) and v was 0.
+    assert!(!blocks.is_empty());
+    for block in blocks {
+        for vertex in block.mesh().vertices() {
+            let uv = vertex.texture_coordinate();
+            assert!(uv.x.abs() < 16.0 && uv.y.abs() < 16.0, "uv {uv:?}");
+            assert_eq!(*vertex.texture_coordinate2(), nalgebra::Vector2::new(0.0, 0.0));
+        }
+
+        assert!(block.mesh().vertices().iter().any(|vertex| vertex.texture_coordinate().y != 0.0));
+    }
+}
+
+#[test]
+fn test_skinning_weights() {
+    use super::vertices::{Vertex, VertexFormat};
+
+    // A Weighted vertex as the games store it: one weight, the second byte 0. The game gives the second bone 1 - w.
+    let mut vertex = Vertex::default();
+    vertex.set_weights(nalgebra::Vector4::new(0.25, 0.0, 0.0, 0.0));
+    assert_eq!(vertex.skinning_weights(VertexFormat::Weighted), nalgebra::Vector4::new(0.25, 0.75, 0.0, 0.0));
+
+    // A Cinematic vertex's four weights are used as stored.
+    vertex.set_weights(nalgebra::Vector4::new(0.5, 0.25, 0.125, 0.125));
+    assert_eq!(vertex.skinning_weights(VertexFormat::Cinematic), nalgebra::Vector4::new(0.5, 0.25, 0.125, 0.125));
+}
+
+#[test]
+fn test_terrain_v6_type_96_vertex_unscaled() {
+    use super::vertices::{Vertex, VertexFormat};
+
+    // x 2, height 3, z 4, alpha 0.5, then the normal (0, 0, 1, 1), as f16.
+    let bytes = [0x00, 0x40, 0x00, 0x42, 0x00, 0x44, 0x00, 0x38, 0x00, 0x00, 0x00, 0x00, 0x00, 0x3C, 0x00, 0x3C];
+
+    // Version 6: a terrain block, the alpha no scale.
+    let vertex = Vertex::read(&mut std::io::Cursor::new(&bytes), 6, VertexFormat::Static, MaterialType::WeightedTextureBlend).unwrap();
+    assert_eq!(*vertex.position(), nalgebra::Vector4::new(2.0, 3.0, 4.0, 0.5));
+    let mut written = vec![];
+    vertex.write(&mut written, 6, VertexFormat::Static, MaterialType::WeightedTextureBlend).unwrap();
+    assert_eq!(written, bytes);
+
+    // Later versions keep their read.
+    let vertex = Vertex::read(&mut std::io::Cursor::new(&bytes), 7, VertexFormat::Static, MaterialType::WeightedTextureBlend).unwrap();
+    assert_eq!(*vertex.position(), nalgebra::Vector4::new(1.0, 1.5, 2.0, 0.5));
+}

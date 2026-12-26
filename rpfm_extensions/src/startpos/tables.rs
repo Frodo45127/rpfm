@@ -23,6 +23,9 @@ use rpfm_lib::files::table::DecodedData;
 
 #[cfg(test)] #[path = "tables_test.rs"] pub(crate) mod tables_test;
 
+/// Buckets of a new chained hash set of the game (see [`hash_set_order`]).
+const HASH_SET_FIRST_BUCKETS: usize = 4;
+
 //---------------------------------------------------------------------------//
 //                              Types
 //---------------------------------------------------------------------------//
@@ -105,6 +108,19 @@ impl StartposTables {
         Ok(())
     }
 
+    /// Adds a column to a table that lacks it, with the same value in every row. Does nothing if the table has the
+    /// column or doesn't exist.
+    pub fn add_missing_column(&mut self, name: &str, column: &str, value: DecodedData) {
+        let Some(table) = self.tables.get_mut(name) else { return };
+        if table.columns.contains_key(column) {
+            return;
+        }
+        table.columns.insert(column.to_owned(), table.columns.len());
+        for row in &mut table.rows {
+            row.push(value.clone());
+        }
+    }
+
     /// Returns a table by name.
     ///
     /// # Errors
@@ -125,6 +141,38 @@ impl Table {
     /// Returns the rows of the table, in order.
     pub fn rows(&self) -> impl Iterator<Item = Row<'_>> {
         self.rows.iter().map(|data| Row { table: self, data })
+    }
+
+    /// Returns the rows of the table in the order of the game's key lookup table, given the key column.
+    ///
+    /// The game indexes each table by key in an open addressing table with one slot per row (13 if empty): a
+    /// row goes to the slot [`key_hash`] modulo the row count gives, or the next free one. Code iterating that
+    /// index visits the rows in slot order.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the table has no such column.
+    pub fn rows_in_key_order(&self, column: &str) -> Result<Vec<Row<'_>>> {
+        self.rows_in_key_order_by(|row| Ok(row.str(column)?.into_owned()))
+    }
+
+    /// Returns the rows of the table in the order of the game's key lookup table, given each row's key (tables with
+    /// several key columns join their values, as in `province` + `region`). See [`Self::rows_in_key_order`].
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the key of a row can't be built.
+    pub fn rows_in_key_order_by(&self, key: impl Fn(&Row<'_>) -> Result<String>) -> Result<Vec<Row<'_>>> {
+        let keys = self.rows().map(|row| key(&row)).collect::<Result<Vec<_>>>()?;
+        let mut slots: Vec<Option<usize>> = vec![None; keys.len().max(1)];
+        for (row, key) in keys.iter().enumerate() {
+            let mut slot = key_hash(key.as_bytes()) as usize % slots.len();
+            while slots[slot].is_some() {
+                slot = (slot + 1) % slots.len();
+            }
+            slots[slot] = Some(row);
+        }
+        Ok(slots.into_iter().flatten().map(|row| Row { table: self, data: &self.rows[row] }).collect())
     }
 
     /// Returns the number of rows.
@@ -150,6 +198,48 @@ impl Table {
     pub fn column(&self, column: &str) -> Result<usize> {
         self.columns.get(column).copied().ok_or_else(|| RLibError::StartposMissingColumn(self.name.to_owned(), column.to_owned()))
     }
+}
+
+/// Returns the hash the game gives a table key (`FUN_100e9730` in Thrones): the bytes from last to first, each
+/// sign-extended and xored in at a shift that cycles through 0, 8, 16 and 24 bits.
+pub fn key_hash(key: &[u8]) -> u32 {
+    key.iter().rev().zip([0, 8, 16, 24].into_iter().cycle())
+        .fold(0xf73a_51c9, |hash, (&byte, shift)| hash ^ ((byte as i8 as i32 as u32) << shift))
+}
+
+/// Returns keys in the order the game's chained hash sets iterate them, given their insertion order.
+///
+/// The set starts with [`HASH_SET_FIRST_BUCKETS`] buckets and grows to twice plus one when it holds more keys than
+/// buckets (its maximum load is 1); keys go to the end of the chain of bucket [`key_hash`] modulo the bucket count,
+/// and growing moves them bucket by bucket. Repeated keys are kept once. Verified in Thrones' DLL (constructor
+/// `FUN_10b46290`, inserts like `FUN_10b65220`).
+pub fn hash_set_order<'k>(keys: impl IntoIterator<Item = &'k str>) -> Vec<&'k str> {
+    hash_set_order_by(keys, |key| key_hash(key.as_bytes()))
+}
+
+/// Returns items in the order the game's chained hash sets iterate them, given their insertion order and their hash.
+/// See [`hash_set_order`].
+pub fn hash_set_order_by<T: PartialEq + Copy>(items: impl IntoIterator<Item = T>, hash: impl Fn(&T) -> u32) -> Vec<T> {
+    let mut buckets: Vec<Vec<T>> = vec![vec![]; HASH_SET_FIRST_BUCKETS];
+    let mut count = 0;
+    for item in items {
+        let bucket = hash(&item) as usize % buckets.len();
+        if buckets[bucket].contains(&item) {
+            continue;
+        }
+        count += 1;
+        if count > buckets.len() {
+            let mut grown = vec![vec![]; buckets.len() * 2 + 1];
+            for moved in buckets.into_iter().flatten() {
+                let bucket = hash(&moved) as usize % grown.len();
+                grown[bucket].push(moved);
+            }
+            buckets = grown;
+        }
+        let bucket = hash(&item) as usize % buckets.len();
+        buckets[bucket].push(item);
+    }
+    buckets.into_iter().flatten().collect()
 }
 
 impl<'a> Row<'a> {

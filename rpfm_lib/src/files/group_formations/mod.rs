@@ -74,8 +74,7 @@ use crate::utils::*;
 
 use super::DecodeableExtraData;
 
-/// Fixed path to the Group Formations file.
-pub const PATH: &str = "groupformations.bin";
+pub use crate::files::detection::group_formations::PATH;
 
 pub mod edit;
 pub mod layout;

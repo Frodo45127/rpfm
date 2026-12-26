@@ -605,6 +605,22 @@ fn read_vector_4_f32_pct_from_vector_4_u8() {
     assert!(ReadBytes::read_vector_4_f32_pct_from_vector_4_u8(&mut Cursor::new([0x87])).is_err());
 }
 
+/// Test to `ReadBytes::read_vector_4_f32_from_vector_4_f16()`.
+#[test]
+fn read_vector_4_f32_from_vector_4_f16() {
+
+    // Check the reader works for a properly encoded vector, its first three components not scaled by the fourth.
+    assert_eq!(ReadBytes::read_vector_4_f32_from_vector_4_f16(&mut Cursor::new([
+        0x0A, 0x3F,
+        0x0A, 0x3F,
+        0x0A, 0x3F,
+        0x0A, 0x3F
+    ])).unwrap(), Vector4::new(1.7597656, 1.7597656, 1.7597656, 1.7597656));
+
+    // Check the reader returns an error for a slice shorter than expected.
+    assert!(ReadBytes::read_vector_4_f32_from_vector_4_f16(&mut Cursor::new([0x87])).is_err());
+}
+
 /// Test to `ReadBytes::read_vector_4_f32_normal_from_vector_4_f16()`.
 #[test]
 fn read_vector_4_f32_normal_from_vector_4_f16() {

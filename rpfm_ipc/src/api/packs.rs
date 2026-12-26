@@ -95,7 +95,7 @@ pub struct PackDetails {
     /// Unix time of the last time the pack was saved.
     pub timestamp: u64,
 
-    /// Packs this pack depends on, loaded as parent files.
+    /// Full dependency list of the pack (both hard dependencies written to the pack header and soft dependencies kept for RPFM tools).
     pub dependencies: Vec<PackDependency>,
 
     /// If the pack is in normal mode (`"Normal"`) or MyMod mode (`{"MyMod": [game_folder, mod_name]}`).
@@ -108,7 +108,8 @@ pub struct PackDetails {
 #[serde(deny_unknown_fields)]
 pub struct PackDependency {
 
-    /// If the dependency is loaded.
+    /// Whether this is a hard dependency (written to the pack header and required by the game).
+    /// If false, it is a soft dependency used only by RPFM (such as diagnostics and parent files).
     pub enabled: bool,
 
     /// File name of the pack.

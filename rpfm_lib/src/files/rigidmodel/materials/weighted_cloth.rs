@@ -37,7 +37,7 @@ impl Material {
                 uk_4: data.read_u32()?,
                 uk_5: data.read_u32()?,
                 uk_6: data.read_u32()?,
-                uk_7: data.read_f32()?,
+                free: data.read_f32()?,
                 matrix: Matrix3x4::new(
                     data.read_f32()?, data.read_f32()?, data.read_f32()?, data.read_f32()?,
                     data.read_f32()?, data.read_f32()?, data.read_f32()?, data.read_f32()?,
@@ -67,7 +67,7 @@ impl Material {
             buffer.write_u32(bone.uk_4)?;
             buffer.write_u32(bone.uk_5)?;
             buffer.write_u32(bone.uk_6)?;
-            buffer.write_f32(bone.uk_7)?;
+            buffer.write_f32(bone.free)?;
 
             // The matrix is stored row by row, while nalgebra iterates matrices column by column.
             for row in bone.matrix.row_iter() {

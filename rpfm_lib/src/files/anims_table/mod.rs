@@ -82,17 +82,7 @@ use crate::error::{RLibError, Result};
 use crate::files::{DecodeableExtraData, Decodeable, EncodeableExtraData, Encodeable};
 use crate::utils::check_size_mismatch;
 
-/// Base directory path for animation files.
-pub const BASE_PATH: &str = "animations/";
-
-/// File extension pattern for animation table files.
-///
-/// To differentiate animation tables from other `.bin` files, RPFM only recognizes
-/// files ending in `_tables.bin` as AnimsTable files.
-///
-/// **Note**: This is a library-specific requirement for disambiguation, not a game
-/// limitation. The game itself doesn't require this specific naming pattern.
-pub const EXTENSION: &str = "_tables.bin";
+pub use crate::files::detection::anims_table::{BASE_PATH, EXTENSION};
 
 mod versions;
 

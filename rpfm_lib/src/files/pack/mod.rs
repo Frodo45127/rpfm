@@ -1466,6 +1466,7 @@ impl Pack {
     }
 
     /// Function to update the anim ids of the pack on mass, based on a starting id and an offset.
+    #[cfg(all(feature = "format_anim_fragment_battle", feature = "format_animpack"))]
     pub fn update_anim_ids(&mut self, game: &GameInfo, starting_id: i32, offset: i32) -> Result<Vec<ContainerPath>> {
         if offset == 0 {
             return Err(RLibError::UpdateAnimIdsError("Offset must be different than 0.".to_owned()))

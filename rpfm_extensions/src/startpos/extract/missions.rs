@@ -13,6 +13,7 @@
 
 use rpfm_lib::error::Result;
 use rpfm_lib::files::esf::{NodeType, RecordNode};
+use rpfm_lib::games::supported_games::KEY_ATTILA;
 
 use super::{extraction_error, Source};
 use crate::startpos::esf_nav::{as_str, as_u32};
@@ -74,7 +75,7 @@ fn mission(source: &Source, definition: &GroupView) -> Result<VictoryMission> {
 fn read_objective(source: &Source, objective: &GroupView) -> Result<MissionObjective> {
     let id = objective.u32("^+1").unwrap_or_default();
     let Some(impl_key) = objective.ids().find(|key| key.starts_with(IMPL_PREFIX)) else {
-        return if id == objective_id(&MissionObjective::StayHorde) {
+        return if Some(id) == objective_id(&MissionObjective::StayHorde, KEY_ATTILA) {
             Ok(MissionObjective::StayHorde)
         } else {
             Err(extraction_error(&format!("victory objective {id} has no values")))
@@ -83,9 +84,10 @@ fn read_objective(source: &Source, objective: &GroupView) -> Result<MissionObjec
     let name = impl_key.trim_start_matches(IMPL_PREFIX);
     let record = objective.record(impl_key).ok_or_else(|| extraction_error(&format!("{impl_key} isn't a record")))?;
 
-    // Objectives with lists have no fixed layout: their values are read in order.
+    // Objectives with lists, and the ones vanilla layouts lack, are read in order.
     match name {
-        "CONSTRUCT_N_BUILDINGS_INCLUDING" | "RECLAIM_N_DIFFERENT_SETTLEMENTS_INCLUDING" | "AT_LEAST_X_PUBLIC_ORDER_IN_PROVINCES" | "ENSURE_FACTIONS_HAVE_NO_MILITARY_PRESENCE" => {
+        "CONSTRUCT_N_BUILDINGS_INCLUDING" | "RECLAIM_N_DIFFERENT_SETTLEMENTS_INCLUDING" | "AT_LEAST_X_PUBLIC_ORDER_IN_PROVINCES" | "ENSURE_FACTIONS_HAVE_NO_MILITARY_PRESENCE" |
+        "HOLD_ENTIRETY_OF_N_PROVINCES_INCLUDING" | "CONSTRUCT_N_BUILDINGS_FROM" | "CONSTRUCT_N_OF_A_BUILDING" | "HAVE_AT_LEAST_X_MONEY" | "MAINTAIN_TRADE_WITH_N_FACTIONS" | "DIPLOMACY" => {
             list_objective(name, record).ok_or_else(|| extraction_error(&format!("{impl_key} doesn't have the expected values")))
         },
         _ => {
@@ -118,21 +120,41 @@ fn fixed_objective(source: &Source, name: &str, path: &str, values: &GroupView) 
             };
             MissionObjective::ResearchNTechsOfTypeX { total, categories: strings(), text }
         },
-        "OWN_N_UNITS" => MissionObjective::OwnNUnits { total, naval: values.bool("^+2").unwrap_or_default() },
+        "OWN_N_UNITS" => MissionObjective::OwnNUnits {
+            total,
+            naval: values.bool("^+2").unwrap_or_default(),
+            units: values.strs("^+5").map(<[String]>::to_vec).unwrap_or_default(),
+        },
         "AT_LEAST_X_RELIGION_IN_ALL_PROVINCES" => MissionObjective::AtLeastXReligionInAllProvinces {
             total: values.f32("^+1").unwrap_or_default(),
             religion: values.str("^+2").unwrap_or_default().to_owned(),
         },
         "INCOME_AT_LEAST_X" => MissionObjective::IncomeAtLeastX { income: total },
         "ELIMINATE_CHARACTER_IN_BATTLE" => MissionObjective::EliminateCharacterInBattle { faction: values.str("^+2").unwrap_or_default().to_owned() },
-        "ATTAIN_FAME_LEVEL" => MissionObjective::AttainFameLevel { level: total },
+        "ATTAIN_FAME_LEVEL" => MissionObjective::AttainFameLevel { level: total, status: values.str("^+2").filter(|text| !text.is_empty()).map(str::to_owned) },
+        "SCRIPTED" => {
+            let text = match values.record("CAMPAIGN_LOCALISATION") {
+                Some(record) => source.layout.read_single(&child_path(path, "CAMPAIGN_LOCALISATION"), record)?.str("^+1").filter(|text| !text.is_empty()).map(str::to_owned),
+                None => None,
+            };
+            MissionObjective::Scripted { script_key: values.str("CAMPAIGN_LOCALISATION+1").unwrap_or_default().to_owned(), text }
+        },
+        "CONTROL_N_PORTS_INCLUDING" => MissionObjective::ControlNPortsIncluding { total, regions: strings() },
+        "OWN_A_PORT_ADJOINING_SEA_REGIONS_INCLUDING" => MissionObjective::OwnAPortAdjoiningSeaRegionsIncluding { regions: values.strs("^+1").map(<[String]>::to_vec).unwrap_or_default() },
         "EARN_X_AMOUNT_FROM_BUILDING_WEALTH" => MissionObjective::EarnXAmountFromBuildingWealth { total },
         "EARN_X_AMOUNT_FROM_RAIDING" => MissionObjective::EarnXAmountFromRaiding { total },
         "OWN_N_PROVINCES_WITH_CULTURAL_DOMINANCE" => MissionObjective::OwnNProvincesWithCulturalDominance { total },
-        "SUBJUGATE_FACTIONS" => MissionObjective::SubjugateFactions { total },
+        "SUBJUGATE_FACTIONS" => MissionObjective::SubjugateFactions { total, faction: values.str("^+2").filter(|faction| !faction.is_empty()).map(str::to_owned) },
         "MAINTAIN_N_CLIENT_STATES" => MissionObjective::MaintainNClientStates { total },
         "MAINTAIN_N_ALLIANCES" => MissionObjective::MaintainNAlliances { total },
         "CONFEDERATE_FACTIONS" => MissionObjective::ConfederateFactions { total },
+        "CONSTRUCT_BUILDING" => MissionObjective::ConstructBuilding {
+            buildings: values.strs("^+5").map(<[String]>::to_vec).unwrap_or_default(),
+            faction: values.str("^+3").unwrap_or_default().to_owned(),
+        },
+        "MP_COMPETITIVE" => MissionObjective::MpCompetitive,
+        "OWN_AT_LEAST_ONE_SOURCE_OF_EACH_RESOURCE" => MissionObjective::OwnAtLeastOneSourceOfEachResource { excluded: values.strs("^+1").map(<[String]>::to_vec).unwrap_or_default() },
+        "OWN_N_REGIONS_INCLUDING" => MissionObjective::OwnNRegionsIncluding { total, regions: strings() },
 
         // The game doesn't keep the settlements these objectives list.
         "LOOT_OR_SACK_N_DIFFERENT_SETTLEMENTS_INCLUDING" => MissionObjective::LootOrSackNDifferentSettlementsIncluding { total, regions: vec![] },
@@ -157,6 +179,34 @@ fn list_objective(name: &str, record: &RecordNode) -> Option<MissionObjective> {
             values.next()?;
             MissionObjective::ConstructNBuildingsIncluding { total, buildings, faction: as_str(values.next()?)?.to_owned() }
         },
+        "HOLD_ENTIRETY_OF_N_PROVINCES_INCLUDING" => {
+            let total = as_u32(values.next()?)?;
+            match values.next()? {
+                NodeType::AsciiArray(provinces) => MissionObjective::HoldEntiretyOfNProvincesIncluding { total, provinces: provinces.clone() },
+                _ => return None,
+            }
+        },
+        "CONSTRUCT_N_BUILDINGS_FROM" => {
+            let count = as_u32(values.next()?)?;
+            let buildings = (0..count).map(|_| {
+                let building = values.next().and_then(as_str).map(str::to_owned);
+                values.next();
+                building
+            }).collect::<Option<Vec<_>>>()?;
+            let total = as_u32(values.next()?)?;
+            values.next()?;
+            MissionObjective::ConstructNBuildingsFrom { total, buildings, faction: as_str(values.next()?)?.to_owned() }
+        },
+        "CONSTRUCT_N_OF_A_BUILDING" => {
+            values.next()?;
+            let building = as_str(values.next()?)?.to_owned();
+            values.next()?;
+            let total = as_u32(values.next()?)?;
+            MissionObjective::ConstructNOfABuilding { total, building, faction: as_str(values.next()?)?.to_owned() }
+        },
+        "HAVE_AT_LEAST_X_MONEY" => MissionObjective::HaveAtLeastXMoney { total: as_u32(values.next()?)? },
+        "MAINTAIN_TRADE_WITH_N_FACTIONS" => MissionObjective::MaintainTradeWithNFactions { total: as_u32(values.next()?)? },
+        "DIPLOMACY" => MissionObjective::MakeAlliance { faction: as_str(values.next()?)?.to_owned() },
         "RECLAIM_N_DIFFERENT_SETTLEMENTS_INCLUDING" => {
             let total = as_u32(values.next()?)?;
             MissionObjective::ReclaimNDifferentSettlementsIncluding { total, regions: keys(&mut values)? }

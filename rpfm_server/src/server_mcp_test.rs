@@ -65,3 +65,17 @@ fn cancelled_jobs_cancel_their_task() {
 
     assert_eq!(job_task(1, &registry.record(job).unwrap()).status(), TaskStatus::Cancelled);
 }
+
+#[test]
+fn supported_protocol_versions_excludes_stateless_2026_07_28() {
+    use rmcp::ServerHandler;
+    use std::sync::Arc;
+
+    let session_manager = Arc::new(SessionManager::default());
+    let server = McpServer::new(session_manager);
+    let versions = server.supported_protocol_versions();
+
+    assert!(!versions.is_empty());
+    assert!(!versions.contains(&rmcp::model::ProtocolVersion::V_2026_07_28));
+    assert!(versions.contains(&rmcp::model::ProtocolVersion::V_2025_11_25));
+}

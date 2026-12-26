@@ -33,11 +33,7 @@ use crate::binary::{ReadBytes, WriteBytes};
 use crate::error::Result;
 use crate::files::{DecodeableExtraData, Decodeable, EncodeableExtraData, Encodeable};
 
-/// Path where all uics are in.
-pub const BASE_PATH: &str = "ui";
-
-/// Extension of UIC files in some games (they don't have extensions in some games).
-pub const EXTENSIONS: [&str; 2] = [".cml", ".xml"];
+pub use crate::files::detection::uic::{BASE_PATH, EXTENSIONS};
 
 mod xml;
 

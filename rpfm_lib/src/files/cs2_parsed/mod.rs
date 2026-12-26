@@ -126,7 +126,8 @@ mod versions;
 /// println!("Version: {}", parsed.version());
 /// println!("Pieces: {}", parsed.pieces().len());
 /// ```
-#[derive(PartialEq, Clone, Debug, Default, Getters, Setters, Serialize, Deserialize)]
+#[derive(PartialEq, Clone, Debug, Default, Getters, MutGetters, Setters, Serialize, Deserialize)]
+#[getset(get = "pub", get_mut = "pub", set = "pub")]
 pub struct Cs2Parsed {
     /// File format version number.
     version: u32,
@@ -166,7 +167,8 @@ pub struct Cs2Parsed {
 ///     println!("Piece: {} ({} destructs)", piece.name(), piece.destructs().len());
 /// }
 /// ```
-#[derive(PartialEq, Clone, Debug, Default, Getters, Setters, Serialize, Deserialize)]
+#[derive(PartialEq, Clone, Debug, Default, Getters, MutGetters, Setters, Serialize, Deserialize)]
+#[getset(get = "pub", get_mut = "pub", set = "pub")]
 pub struct Piece {
     /// Name identifier for this piece.
     name: String,
@@ -206,7 +208,7 @@ pub struct Piece {
 /// * `doors` - Number of door positions
 /// * `gates` - Gate collision data for wall gates
 /// * `pipes` - Unit movement paths (stairs, ladders, doors, etc.)
-/// * `orange_thingies` - Unknown (possibly no-go zones)
+/// * `footprints` - Footprint rings of the level, beside its collision outlines (x and z)
 /// * `platforms` - Walkable surfaces for units
 /// * `uk_2` - Unknown field
 /// * `bounding_box` - Bounding box for this destruct
@@ -214,14 +216,15 @@ pub struct Piece {
 /// * `arrow_emitters` - Projectile emitters for arrows (legacy)
 /// * `docking_points` - Number of docking points
 /// * `soft_collisions` - Soft collision data
-/// * `uk_7` - Unknown field
+/// * `uk_7` - Unknown field (v18 and later)
+/// * `vfx_emitters` - VFX the destruct always plays (v13 and before)
 /// * `file_refs` - Attached model references (e.g., torches)
 /// * `ef_lines` - Entity Formation lines for unit positioning
 /// * `docking_lines` - Lines where siege equipment can attach
 /// * `f_1` - Unknown field
 /// * `action_vfx` - VFX for actions
 /// * `action_vfx_attachments` - VFX attachment points
-/// * `bin_data` - Unknown binary data (correlates with VFX count)
+/// * `action_vfx_triangles` - Per `action_vfx` entry, the hull triangles it belongs to
 /// * `bin_data_2` - Unknown binary data (present in some Three Kingdoms gates)
 ///
 /// # Examples
@@ -235,7 +238,8 @@ pub struct Piece {
 ///     );
 /// }
 /// ```
-#[derive(PartialEq, Clone, Debug, Default, Getters, Setters, Serialize, Deserialize)]
+#[derive(PartialEq, Clone, Debug, Default, Getters, MutGetters, Setters, Serialize, Deserialize)]
+#[getset(get = "pub", get_mut = "pub", set = "pub")]
 pub struct Destruct {
     /// Name identifier for this destruction state.
     name: String,
@@ -261,8 +265,8 @@ pub struct Destruct {
     /// Unit movement paths between platforms.
     pipes: Vec<Pipe>,
 
-    /// Unknown (possibly no-go zones).
-    orange_thingies: Vec<Vec<OrangeThingy>>,
+    /// Footprint rings of the level, beside its collision outlines: the ground it covers (x and z). Drawn as an orange line in Terry.
+    footprints: Vec<Vec<FootprintCorner>>,
 
     /// Walkable platform surfaces.
     platforms: Vec<Platform>,
@@ -285,8 +289,13 @@ pub struct Destruct {
     /// Soft collision data.
     soft_collisions: Vec<SoftCollisions>,
 
-    /// Unknown field.
+    /// Unknown field (v18 and later; not checked whether it is the count of `vfx_emitters` there too).
     uk_7: i32,
+
+    /// VFX the destruct always plays (v13 and before). In Attila, the name of the effect is the key without its first three and its last
+    /// `_` tokens: `piece01_destruct01_emitter_action_vfx_torch_fire_small_01` plays `action_vfx_torch_fire_small`. No file shipped with
+    /// the game has any, but they play in game.
+    vfx_emitters: Vec<Vfx>,
 
     /// Attached model references (e.g., torches).
     file_refs: Vec<FileRef>,
@@ -306,8 +315,9 @@ pub struct Destruct {
     /// VFX attachment points.
     action_vfx_attachments: Vec<Vfx>,
 
-    /// Unknown binary data (correlates with VFX count).
-    bin_data: Vec<Vec<i16>>,
+    /// Lists of indices into the level's `collision_3d` triangles, as many lists as `action_vfx` entries, together covering every
+    /// hull triangle once: probably which effect a hit on that part of the hull plays (the pairing by index is not checked in game).
+    action_vfx_triangles: Vec<Vec<i16>>,
 
     /// Unknown binary data (present in some Three Kingdoms gates).
     bin_data_2: Vec<Vec<i16>>,
@@ -321,7 +331,8 @@ pub struct Destruct {
 ///
 /// * `name` - Name identifier for the flag
 /// * `transform` - Transformation matrix for flag position and orientation
-#[derive(PartialEq, Clone, Debug, Default, Getters, Setters, Serialize, Deserialize)]
+#[derive(PartialEq, Clone, Debug, Default, Getters, MutGetters, Setters, Serialize, Deserialize)]
+#[getset(get = "pub", get_mut = "pub", set = "pub")]
 pub struct UiFlag {
     /// Name identifier for the flag.
     name: String,
@@ -341,7 +352,8 @@ pub struct UiFlag {
 /// * `collision_2` - Second collision mesh
 /// * `uk_1` - Unknown field
 /// * `uk_2` - Unknown field
-#[derive(PartialEq, Clone, Debug, Default, Getters, Setters, Serialize, Deserialize)]
+#[derive(PartialEq, Clone, Debug, Default, Getters, MutGetters, Setters, Serialize, Deserialize)]
+#[getset(get = "pub", get_mut = "pub", set = "pub")]
 pub struct Gate {
     /// First collision mesh.
     collision_1: Collision3d,
@@ -365,7 +377,8 @@ pub struct Gate {
 /// * `name` - Name identifier for this collision outline
 /// * `vertices` - 3D polyline defining the outline
 /// * `uk_1` - Unknown field
-#[derive(PartialEq, Clone, Debug, Default, Getters, Setters, Serialize, Deserialize)]
+#[derive(PartialEq, Clone, Debug, Default, Getters, MutGetters, Setters, Serialize, Deserialize)]
+#[getset(get = "pub", get_mut = "pub", set = "pub")]
 pub struct CollisionOutline {
     /// Name identifier for this collision outline.
     name: String,
@@ -387,7 +400,8 @@ pub struct CollisionOutline {
 /// * `transform` - Transformation matrix
 /// * `uk_1` - Unknown field
 /// * `point_1` - 2D point position
-#[derive(PartialEq, Clone, Debug, Default, Getters, Setters, Serialize, Deserialize)]
+#[derive(PartialEq, Clone, Debug, Default, Getters, MutGetters, Setters, Serialize, Deserialize)]
+#[getset(get = "pub", get_mut = "pub", set = "pub")]
 pub struct SoftCollisions {
     /// Name identifier.
     name: String,
@@ -412,7 +426,8 @@ pub struct SoftCollisions {
 ///
 /// * `name` - Name identifier for this emitter
 /// * `transform` - Transformation matrix for emitter position and orientation
-#[derive(PartialEq, Clone, Debug, Default, Getters, Setters, Serialize, Deserialize)]
+#[derive(PartialEq, Clone, Debug, Default, Getters, MutGetters, Setters, Serialize, Deserialize)]
+#[getset(get = "pub", get_mut = "pub", set = "pub")]
 pub struct ProjectileEmitter {
     /// Name identifier for this emitter.
     name: String,
@@ -432,7 +447,8 @@ pub struct ProjectileEmitter {
 /// * `name` - Name identifier for this attachment
 /// * `transform` - Transformation matrix for attachment position
 /// * `uk_1` - Unknown field (possibly unique ID within the file)
-#[derive(PartialEq, Clone, Debug, Default, Getters, Setters, Serialize, Deserialize)]
+#[derive(PartialEq, Clone, Debug, Default, Getters, MutGetters, Setters, Serialize, Deserialize)]
+#[getset(get = "pub", get_mut = "pub", set = "pub")]
 pub struct FileRef {
     /// Path to the model file to attach.
     key: String,
@@ -447,14 +463,15 @@ pub struct FileRef {
     uk_1: i16,
 }
 
-/// Unknown vertex data (possibly no-go zones).
+/// A corner of a footprint ring.
 ///
 /// # Fields
 ///
-/// * `vertex` - 2D vertex position
-/// * `vertex_type` - Type identifier for this vertex
-#[derive(PartialEq, Clone, Debug, Default, Getters, Setters, Serialize, Deserialize)]
-pub struct OrangeThingy {
+/// * `vertex` - Position of the corner (x and z)
+/// * `vertex_type` - Type of the corner (2 on every corner of `bridge_wood_complete`'s rings)
+#[derive(PartialEq, Clone, Debug, Default, Getters, MutGetters, Setters, Serialize, Deserialize)]
+#[getset(get = "pub", get_mut = "pub", set = "pub")]
+pub struct FootprintCorner {
     /// 2D vertex position.
     vertex: Point2d,
 
@@ -484,7 +501,8 @@ pub struct OrangeThingy {
 ///     }
 /// }
 /// ```
-#[derive(PartialEq, Clone, Debug, Default, Getters, Setters, Serialize, Deserialize)]
+#[derive(PartialEq, Clone, Debug, Default, Getters, MutGetters, Setters, Serialize, Deserialize)]
+#[getset(get = "pub", get_mut = "pub", set = "pub")]
 pub struct Platform {
     /// Surface normal vector.
     normal: Point3d,
@@ -520,7 +538,8 @@ pub struct Platform {
 ///     println!("Pipe '{}': {:?}", pipe.name(), pipe.line_type());
 /// }
 /// ```
-#[derive(PartialEq, Clone, Debug, Default, Getters, Setters, Serialize, Deserialize)]
+#[derive(PartialEq, Clone, Debug, Default, Getters, MutGetters, Setters, Serialize, Deserialize)]
+#[getset(get = "pub", get_mut = "pub", set = "pub")]
 pub struct Pipe {
     /// Name identifier for this pipe.
     name: String,
@@ -554,7 +573,8 @@ pub struct Pipe {
 ///     println!("EF Line '{}': {:?}", ef_line.name(), ef_line.action());
 /// }
 /// ```
-#[derive(PartialEq, Clone, Debug, Default, Getters, Setters, Serialize, Deserialize)]
+#[derive(PartialEq, Clone, Debug, Default, Getters, MutGetters, Setters, Serialize, Deserialize)]
+#[getset(get = "pub", get_mut = "pub", set = "pub")]
 pub struct EFLine {
     /// Name identifier for this line.
     name: String,
@@ -586,7 +606,8 @@ pub struct EFLine {
 /// * `start` - Starting point of the line
 /// * `end` - Ending point of the line
 /// * `direction` - Direction vector for docking orientation
-#[derive(PartialEq, Clone, Debug, Default, Getters, Setters, Serialize, Deserialize)]
+#[derive(PartialEq, Clone, Debug, Default, Getters, MutGetters, Setters, Serialize, Deserialize)]
+#[getset(get = "pub", get_mut = "pub", set = "pub")]
 pub struct DockingLine {
     /// Key identifier for this docking line.
     key: String,
@@ -609,7 +630,8 @@ pub struct DockingLine {
 ///
 /// * `key` - Path to the VFX resource
 /// * `matrix_1` - Transformation matrix for VFX position and orientation
-#[derive(PartialEq, Clone, Debug, Default, Getters, Setters, Serialize, Deserialize)]
+#[derive(PartialEq, Clone, Debug, Default, Getters, MutGetters, Setters, Serialize, Deserialize)]
+#[getset(get = "pub", get_mut = "pub", set = "pub")]
 pub struct Vfx {
     /// Path to the VFX resource.
     key: String,
@@ -651,7 +673,7 @@ pub struct Vfx {
 /// - [`UnknownSambucaPipe`](Self::UnknownSambucaPipe) - Sambuca-related (Thrones of Britannia)
 #[derive(Default, PartialEq, Copy, Clone, Debug, Serialize, Deserialize)]
 #[repr(i32)]
-enum PipeType {
+pub enum PipeType {
     /// Ship staircase movement.
     #[default]
     ShipStaircase = 1,
@@ -735,7 +757,7 @@ enum PipeType {
 /// - [`InvalidPurposes`](Self::InvalidPurposes) - Probably invalid
 #[derive(Default, PartialEq, Copy, Clone, Debug, Serialize, Deserialize)]
 #[repr(i32)]
-enum EFLineType {
+pub enum EFLineType {
     /// Mid-size walls, first row in Warhammer walls.
     #[default]
     LowWall = 0,

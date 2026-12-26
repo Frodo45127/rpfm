@@ -882,6 +882,36 @@ pub trait WriteBytes: Write {
         Ok(())
     }
 
+    /// This function tries to write an Vector of 4 f32 converted to 4 f16 to `self`, unchanged.
+    ///
+    /// Unlike [`Self::write_vector_4_f32_normal_as_vector_4_f16`], the first three components are not divided by the fourth.
+    ///
+    /// It may fail if `self` cannot be written to.
+    ///
+    /// ```rust
+    /// use nalgebra::Vector4;
+    /// use std::io::Cursor;
+    ///
+    /// use rpfm_lib::binary::WriteBytes;
+    ///
+    /// let mut data = vec![];
+    /// assert!(data.write_vector_4_f32_as_vector_4_f16(Vector4::new(1.7597656, 1.7597656, 1.7597656, 1.7597656)).is_ok());
+    /// assert_eq!(data, vec![
+    ///     0x0A, 0x3F,
+    ///     0x0A, 0x3F,
+    ///     0x0A, 0x3F,
+    ///     0x0A, 0x3F
+    /// ]);
+    /// ```
+    fn write_vector_4_f32_as_vector_4_f16(&mut self, value: Vector4<f32>) -> Result<()> {
+        self.write_f16(f16::from_f32(value.x))?;
+        self.write_f16(f16::from_f32(value.y))?;
+        self.write_f16(f16::from_f32(value.z))?;
+        self.write_f16(f16::from_f32(value.w))?;
+
+        Ok(())
+    }
+
     /// This function tries to write an Vector of 4 normalized f32 converted to 4 f16 to `self`.
     ///
     /// It may fail if `self` cannot be written to.

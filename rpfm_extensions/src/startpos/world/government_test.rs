@@ -69,6 +69,23 @@ fn test_posts_of_culture_subculture_and_faction() {
 }
 
 #[test]
+fn test_posts_for_every_faction() {
+    let mut tables = government_tables();
+    add_table(&mut tables, "ministerial_positions", &["minister_key", "maximum_concurrent_ministers"], &[&["heir", "1"]]);
+    add_table(&mut tables, "ministerial_positions_culture_details", &["culture_key", "faction_key", "subculture_key", "ministerial_position_key", "unique_id", "campaign"], &[
+        &["", "", "", "heir", "105", ""],
+    ]);
+    let index = fixture_index(&tables);
+
+    let posts = government_posts(&tables, &index, index.faction("fact_b").unwrap()).unwrap().iter()
+        .map(|group| (group.position().to_owned(), group.unique_id()))
+        .collect::<Vec<_>>();
+
+    // Groups follow the table's key order, which puts 105 before 104.
+    assert_eq!(posts, vec![("heir".to_owned(), 105), ("general".to_owned(), 104)]);
+}
+
+#[test]
 fn test_party_power_split() {
     let tables = government_tables();
 
@@ -160,4 +177,27 @@ fn startpos_name_ids(character: &RecordNode) -> BTreeSet<String> {
 /// Returns the first name id of a `start_pos_characters` row.
 fn table_name(tables: &StartposTables, id: &str) -> String {
     tables.table("start_pos_characters").unwrap().rows().find(|row| row.str("ID").unwrap() == id).unwrap().str("Name").unwrap().into_owned()
+}
+
+#[test]
+fn test_post_holders_from_the_tables_then_the_eldest_son() {
+    let mut tables = government_tables();
+    add_table(&mut tables, "start_pos_characters", &["ID", "faction", "Name", "Surname", "clan_name", "other_name", "Type", "Age", "startx", "starty", "ministerial_position", "loyalty", "death_type", "progenitor", "override_general_unit"], &[
+        &["35", "1", "105", "", "", "", "general", "18", "0.0", "0.0", "captain", "5", "", "false", ""],
+        &["36", "1", "106", "", "", "", "general", "45", "0.0", "0.0", "", "5", "", "false", ""],
+    ]);
+    add_table(&mut tables, "start_pos_family_relationships", &["character", "related_to", "relationship"], &[
+        &["35", "31", "child"],
+        &["36", "31", "child"],
+        &["32", "31", "child"],
+    ]);
+    let index = fixture_index(&tables);
+    let faction = index.faction("fact_a").unwrap();
+    let holders = |position| post_holders(&tables, &index, faction, position).unwrap();
+
+    // The leader, the table's captain, and the eldest living son as heir.
+    assert_eq!(holders(FACTION_LEADER_POSITION), vec!["31".to_owned()]);
+    assert_eq!(holders("captain"), vec!["35".to_owned()]);
+    assert_eq!(holders(HEIR_POSITION), vec!["36".to_owned()]);
+    assert!(holders("judge").is_empty());
 }

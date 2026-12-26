@@ -12,9 +12,15 @@
 //!
 //! The game draws some values from its RNG (art sets, birth seasons, colonels' ages and names): this writer picks
 //! valid ones deterministically.
+//!
+//! `CHARACTER_DETAILS:CAMPAIGN_EFFECT_BUNDLES+2` is written 0. The game sets it to a random 1 to 3 from its RNG, when it's
+//! still 0, in a character's post-load initialisation (Thrones' `empire.retail.dll`, FUN_107d00d0, next to the
+//! political party it may pick): most of its startpos characters have 0 (369 of 387 in Thrones, 578 of 599 in
+//! Attila's main campaign), so it's left for the game to draw. It's also the leader's number in Thrones' header (`^+5`).
 
 use std::collections::HashMap;
 use std::f32::consts::PI;
+use std::ops::RangeInclusive;
 
 use rpfm_lib::error::Result;
 use rpfm_lib::files::esf::{Coordinates2DNode, NodeType, RecordNode};
@@ -25,11 +31,11 @@ use super::sight::{write_line_of_sight, SightPlan};
 use super::{child, WorldInputs, WorldPlan};
 use crate::startpos::layout::{child_path, StartposLayout};
 use crate::startpos::coords::HexCell;
-use crate::startpos::tables::Row;
+use crate::startpos::tables::{Row, StartposTables};
 use crate::startpos::vision::Vision;
-use crate::startpos::world::agents::{agent_abilities, agent_attributes, skill_set, starting_skills, ABILITIES, ATTRIBUTES};
+use crate::startpos::world::agents::{agent_abilities, agent_attributes, experience_rank, skill_set, starting_skills, ABILITIES, ATTRIBUTES};
 use crate::startpos::world::bodyguards::{bodyguard, Bodyguard};
-use crate::startpos::world::characters::{birth_year, loyalty, placement, political_party, Placement};
+use crate::startpos::world::characters::{birth_year, loyalty, loyalty_range, placement, political_party, Placement};
 use crate::startpos::world::government::{faction_leader, political_parties, PoliticalParty};
 use crate::startpos::world::{CampaignIndex, CharacterEntry, FactionEntry, NAME_COLUMNS};
 
@@ -62,8 +68,13 @@ pub(crate) const NAME_KEY_PREFIX: &str = "names_name_";
 /// Suffix the startpos adds to the art set of a character (`CHARACTER_DETAILS` #34).
 const ART_SET_SUFFIX: &str = "0";
 
-/// Value of `LINE_OF_SIGHT+18` (`CHARACTER` #28) for faction leaders (meaning unknown).
-const LEADER_VALUE: u32 = 4;
+/// Skills Thrones' layout has room for in a character's skill list (the most its startpos has).
+const MAX_LISTED_SKILLS: usize = 2;
+
+/// Campaign variable of the rounds a character holds an office before losing it hurts his loyalty. Taking a post sets
+/// `LINE_OF_SIGHT+18` to the turn plus it (Thrones' `empire.retail.dll`, FUN_1079bbf0): its value for post holders
+/// at the start (Attila 4, Thrones 1).
+const OFFICE_ROUNDS_VARIABLE: &str = "rounds_to_hold_office_before_loss_hits_loyalty";
 
 //---------------------------------------------------------------------------//
 //                              Types
@@ -89,6 +100,16 @@ pub struct CharacterWriter<'a, 'b> {
 
     /// Traits of each character (trait key and points of its level), by `start_pos_characters` id.
     traits: HashMap<String, Vec<(String, i64)>>,
+
+    /// Rounds a character holds an office before losing it hurts his loyalty (see [`OFFICE_ROUNDS_VARIABLE`]).
+    office_rounds: u32,
+
+    /// Range the table loyalty is clamped to (see [`loyalty_range`]).
+    loyalty_range: RangeInclusive<i64>,
+
+    /// Skills of each character (`start_pos_character_skills`: skill key and level), by `start_pos_characters` id,
+    /// sorted by key: the game keeps them in an ordered map.
+    skills: HashMap<String, Vec<(String, u32)>>,
 
     /// Move points and line of sight of each agent type.
     agents: HashMap<String, (u32, f32)>,
@@ -121,6 +142,7 @@ struct ArtSet {
     faction: String,
     subculture: String,
     culture: String,
+    is_custom: bool,
 }
 
 /// Who a `CHARACTER_DETAILS` record describes: a character of the world, or a dead one of the family tree.
@@ -196,6 +218,14 @@ impl<'a, 'b> CharacterWriter<'a, 'b> {
             }
         }
 
+        let skills = character_skills(tables)?;
+        let mut office_rounds = 0;
+        for row in tables.table("campaign_variables")?.rows() {
+            if row.str("variable_key")? == OFFICE_ROUNDS_VARIABLE {
+                office_rounds = row.number("value")?.max(0.0) as u32;
+            }
+        }
+
         let mut agents = HashMap::new();
         for row in tables.table("agents")?.rows() {
             agents.insert(row.str("key")?.into_owned(), (u32::try_from(row.int("move_points")?).unwrap_or_default(), row.number("line_of_sight")? as f32));
@@ -217,6 +247,7 @@ impl<'a, 'b> CharacterWriter<'a, 'b> {
                     faction: row.str("faction")?.into_owned(),
                     subculture: row.str("subculture")?.into_owned(),
                     culture: row.str("culture")?.into_owned(),
+                    is_custom: row.bool("is_custom")?,
                 });
             }
         }
@@ -239,6 +270,9 @@ impl<'a, 'b> CharacterWriter<'a, 'b> {
             sight,
             rows,
             traits,
+            skills,
+            office_rounds,
+            loyalty_range: loyalty_range(tables)?,
             agents,
             art_sets,
             bodyguards,
@@ -263,12 +297,11 @@ impl<'a, 'b> CharacterWriter<'a, 'b> {
     /// Writes a character: its position, ids, details and the post it holds.
     fn write_character(&self, position: usize, character: &PlannedCharacter) -> Result<RecordNode> {
         let layout = self.inputs.layout;
-        let faction = character.faction();
         let info = self.info(character)?;
         let (move_points, line_of_sight) = self.agents.get(&info.agent).copied().unwrap_or_default();
         let (world, cell) = self.position(character)?;
         let force = character.force().map(|force| &self.forces.forces()[force]);
-        let is_leader = character.entry().is_some_and(|entry| faction_leader(self.inputs.index, faction.key()) == Some(entry));
+        let post = character.entry().and_then(|entry| self.posts.post_of(entry.id()));
 
         let mut coordinates = Coordinates2DNode::default();
         coordinates.set_x(world.0);
@@ -291,11 +324,11 @@ impl<'a, 'b> CharacterWriter<'a, 'b> {
             .set_str("CHARACTER_DETAILS+1", &info.agent)?
             .set_u32("CHARACTER_DETAILS+2", force.map(|force| force.id()).unwrap_or_default())?
             .set_u32("CHARACTER_DETAILS+3", force.and_then(|force| force.commander_unit_id()).unwrap_or_default())?
-            .set_u32("CHARACTER_DETAILS+6", if is_leader { self.posts.leader_post(faction.key()).unwrap_or_default() } else { 0 })?
+            .set_u32("CHARACTER_DETAILS+6", post.unwrap_or_default())?
             .set_f32("LINE_OF_SIGHT+4", line_of_sight)?
             .set_str("LINE_OF_SIGHT+16", override_unit)?
-            .set_u32("LINE_OF_SIGHT+18", if is_leader { LEADER_VALUE } else { 0 })?
-            .set_bool("LINE_OF_SIGHT+19", is_leader)?
+            .set_u32("LINE_OF_SIGHT+18", if post.is_some() { self.office_rounds } else { 0 })?
+            .set_bool("LINE_OF_SIGHT+19", post.is_some())?
             .set_record("LINE_OF_SIGHT", Some(write_line_of_sight(layout, CHARACTER_PATH, self.sight.grid(), self.vision(character)?.as_ref())?))?;
         record.build()
     }
@@ -325,8 +358,11 @@ impl<'a, 'b> CharacterWriter<'a, 'b> {
         let mut birth = child(layout, path, "DATE")?;
         birth.group()?.set_u32("^+1", info.birth_year)?;
 
+        // Family tree members never list their traits, though Thrones' tables give some.
+        let trait_path = format!("{path}/TRAITS/TRAIT");
         let mut traits = child(layout, &format!("{path}/TRAITS"), "TRAIT")?;
-        let character_traits = subject.entry.and_then(|entry| self.traits.get(entry.id())).map(Vec::as_slice).unwrap_or_default();
+        let listed = layout.record(&trait_path).is_some_and(|record| record.has_slot("^+1"));
+        let character_traits = subject.entry.filter(|_| listed).and_then(|entry| self.traits.get(entry.id())).map(Vec::as_slice).unwrap_or_default();
         for (key, points) in character_traits {
             traits.push_group()?
                 .set_str("^+1", key)?
@@ -353,9 +389,14 @@ impl<'a, 'b> CharacterWriter<'a, 'b> {
                 .set_f32("^+3", skill.indent)?
                 .set_u32("^+4", skill.points)?;
         }
+        let experience = row.map(|row| row.int("xp")).transpose()?.unwrap_or_default();
+        let (rank, skill_points) = experience_rank(self.inputs.tables, self.inputs.index, &info.agent, experience)?;
         let mut skills = child(layout, path, "CAMPAIGN_SKILLS")?;
         skills.group()?
             .set_str("^+2", &set_key)?
+            .set_u32("^+5", rank)?
+            .set_u32("^+6", skill_points)?
+            .set_u32("^+7", u32::try_from(experience).unwrap_or_default())?
             .set_bool("^+4", info.is_male)?
             .set_record("CAMPAIGN_SKILLS_BLOCK", Some(skills_block.build()?))?;
 
@@ -392,13 +433,34 @@ impl<'a, 'b> CharacterWriter<'a, 'b> {
             .set_str("GENERAL_BODYGUARD_DETAILS+6", &format!("{art_set}{ART_SET_SUFFIX}"))?
             .set_str("GENERAL_BODYGUARD_DETAILS+8", subject.origin.key())?;
 
+        // Thrones lists the living characters' skills (followers, backgrounds) as a count and key-level pairs; the
+        // dead of the family tree list none.
+        if let (Some(entry), None) = (subject.entry, subject.death) {
+            let skills = self.skills.get(entry.id().as_str()).map(Vec::as_slice).unwrap_or_default();
+            group.set_u32("GENERAL_BODYGUARD_DETAILS+11", u32::try_from(skills.len()).unwrap_or_default())?;
+            for slot in 0..MAX_LISTED_SKILLS {
+                let (key, level) = (format!("GENERAL_BODYGUARD_DETAILS+{}", 12 + 2 * slot), format!("GENERAL_BODYGUARD_DETAILS+{}", 13 + 2 * slot));
+                match skills.get(slot) {
+                    Some((skill, skill_level)) => { group.set_str(&key, skill)?.set_u32(&level, *skill_level)?; },
+                    None => { group.unset(&key)?.unset(&level)?; },
+                }
+            }
+        }
+
         if let (Some(row), Some(entry)) = (row, subject.entry) {
-            let ambition = if subject.death.is_some() { 0 } else { u32::try_from(row.int("ambition")?).unwrap_or_default() };
-            record.group()?
-                .set_u32("CAMPAIGN_EFFECT_BUNDLES+3", ambition)?
-                .set_str("CAMPAIGN_EFFECT_BUNDLES+4", political_party(entry, info.is_male, entry.widowed(), &row.str("political_party")?, self.parties.get(faction.key()).map(Vec::as_slice).unwrap_or_default()))?
-                .set_bool("GENERAL_BODYGUARD_DETAILS+2", row.bool("immortal")?)?
-                .set_i32("GENERAL_BODYGUARD_DETAILS+4", i32::try_from(loyalty(entry)).unwrap_or_default())?;
+            let row_party = row.str("political_party")?;
+            let party = political_party(entry, info.is_male, entry.widowed(), &row_party, self.parties.get(faction.key()).map(Vec::as_slice).unwrap_or_default());
+            let group = record.group()?;
+
+            // Thrones has no ambition, so its party comes right after the effect bundles' id.
+            if layout.record(path).is_some_and(|details| details.has_slot("CAMPAIGN_EFFECT_BUNDLES+5")) {
+                let ambition = if subject.death.is_some() { 0 } else { u32::try_from(row.int("ambition")?).unwrap_or_default() };
+                group.set_u32("CAMPAIGN_EFFECT_BUNDLES+3", ambition)?.set_str("CAMPAIGN_EFFECT_BUNDLES+4", party)?;
+            } else {
+                group.set_str("CAMPAIGN_EFFECT_BUNDLES+3", party)?;
+            }
+            group.set_bool("GENERAL_BODYGUARD_DETAILS+2", row.bool("immortal")?)?
+                .set_i32("GENERAL_BODYGUARD_DETAILS+4", i32::try_from(loyalty(entry, &self.loyalty_range)).unwrap_or_default())?;
         }
         record.build()
     }
@@ -418,8 +480,11 @@ impl<'a, 'b> CharacterWriter<'a, 'b> {
     fn write_bodyguard(&self, details_path: &str, default: Option<&Bodyguard>) -> Result<RecordNode> {
         let path = format!("{details_path}/GENERAL_BODYGUARD_DETAILS");
         let mut record = self.inputs.layout.builder(&path)?;
+        // Characters without a bodyguard (in a force, or colonels) keep only an empty unit key.
         let Some(default) = default else {
-            record.group()?.set_str("^+1", "")?;
+            record.group()?.set_str("^+1", "")?
+                .unset("^+2")?.unset("^+3")?.unset("^+4")?.unset("^+5")?.unset("^+6")?
+                .set_record("UNIT_STATISTICS_BONUSES", None)?;
             return record.build();
         };
 
@@ -467,6 +532,11 @@ impl<'a, 'b> CharacterWriter<'a, 'b> {
         self.forces.characters_of(faction.key())
     }
 
+    /// Returns the runtime id of a character of the world, by its `start_pos_characters` id.
+    pub fn runtime_id(&self, character: &str) -> Option<u32> {
+        self.forces.characters().iter().find(|planned| planned.entry().is_some_and(|entry| *entry.id() == character)).map(|planned| planned.id())
+    }
+
     /// Returns the runtime id of a faction's leader, if it has one.
     pub fn leader_id(&self, faction: &FactionEntry) -> Option<u32> {
         let leader = faction_leader(self.inputs.index, faction.key())?;
@@ -487,17 +557,10 @@ impl<'a, 'b> CharacterWriter<'a, 'b> {
         })
     }
 
-    /// Returns the art set of a character: one of the campaign's art sets for its agent type and gender, of its
-    /// faction, subculture (sets without faction) or culture (sets without faction and subculture). The game draws
-    /// one at random; this takes them in turns by `seed` (the character's runtime id, or family id for the dead).
+    /// Returns the art set of a character (see [`pick_art_set`]).
     fn art_set(&self, faction: &FactionEntry, info: &CharacterInfo, seed: u32) -> &str {
-        let candidates = self.art_sets.iter()
-            .filter(|art_set| art_set.agent == art_set_agent(&info.agent) && art_set.is_male == info.is_male)
-            .filter(|art_set| art_set.faction == *faction.key()
-                || (art_set.faction.is_empty() && art_set.subculture == *faction.subculture())
-                || (art_set.faction.is_empty() && art_set.subculture.is_empty() && art_set.culture == *faction.culture()))
-            .collect::<Vec<_>>();
-        candidates.get(seed as usize % candidates.len().max(1)).map(|art_set| art_set.id.as_str()).unwrap_or_default()
+        let portrait = info.row.and_then(|row| row.str("portrait_id").ok()).unwrap_or_default();
+        pick_art_set(&self.art_sets, faction, &info.agent, info.is_male, &portrait, seed)
     }
 
     /// Returns the world position and cell of a character.
@@ -598,4 +661,41 @@ pub(crate) fn write_character_name(layout: &StartposLayout, parent: &str, charac
     let mut record = child(layout, parent, "CHARACTER_NAME")?;
     record.group()?.set_record("NAMES_BLOCK", Some(blocks.build()?))?;
     record.build()
+}
+
+/// Returns the art set of a character: the campaign's art set its `portrait_id` names, if any, else one of the
+/// campaign's art sets that aren't custom for its agent type and gender, of its faction, subculture (sets without
+/// faction) or culture (sets without faction and subculture). The game draws one at random; this takes them in turns
+/// by `seed` (the character's runtime id, or family id for the dead). Verified on Thrones (9 of 9 portrait ids) and
+/// Attila's main campaign (19 of 21: the other two name another campaign's art sets).
+fn pick_art_set<'s>(art_sets: &'s [ArtSet], faction: &FactionEntry, agent: &str, is_male: bool, portrait: &str, seed: u32) -> &'s str {
+    if let Some(art_set) = art_sets.iter().find(|art_set| !portrait.is_empty() && art_set.id == portrait) {
+        return &art_set.id;
+    }
+    let candidates = art_sets.iter()
+        .filter(|art_set| !art_set.is_custom && art_set.agent == art_set_agent(agent) && art_set.is_male == is_male)
+        .filter(|art_set| art_set.faction == *faction.key()
+            || (art_set.faction.is_empty() && art_set.subculture == *faction.subculture())
+            || (art_set.faction.is_empty() && art_set.subculture.is_empty() && art_set.culture == *faction.culture()))
+        .collect::<Vec<_>>();
+    candidates.get(seed as usize % candidates.len().max(1)).map(|art_set| art_set.id.as_str()).unwrap_or_default()
+}
+
+/// Returns the skills of each character (`start_pos_character_skills`: skill key and level), by `start_pos_characters`
+/// id, sorted by key: the game keeps them in an ordered map. Verified on Thrones: 141 of 148 living characters with
+/// skills; the other 7 list none, for reasons not found.
+///
+/// # Errors
+///
+/// Returns an error if the table or a column is missing.
+fn character_skills(tables: &StartposTables) -> Result<HashMap<String, Vec<(String, u32)>>> {
+    let mut skills = HashMap::<String, Vec<(String, u32)>>::new();
+    for row in tables.table("start_pos_character_skills")?.rows() {
+        let level = u32::try_from(row.int("level")?).unwrap_or_default();
+        skills.entry(row.str("id")?.into_owned()).or_default().push((row.str("skill")?.into_owned(), level));
+    }
+    for list in skills.values_mut() {
+        list.sort();
+    }
+    Ok(skills)
 }

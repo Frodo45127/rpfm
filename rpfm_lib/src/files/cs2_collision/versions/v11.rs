@@ -42,17 +42,17 @@ impl Collision3d {
             collision_triangle.edge_1_vertex_1 = data.read_i32()?;
             collision_triangle.edge_1_vertex_2 = data.read_i32()?;
             collision_triangle.face_index_1 = data.read_i32()?;
-            collision_triangle.zero_1 = data.read_i32()?;
+            collision_triangle.edge_index_1 = data.read_i32()?;
             collision_triangle.across_face_index_1 = data.read_i32()?;
             collision_triangle.edge_2_vertex_1 = data.read_i32()?;
             collision_triangle.edge_2_vertex_2 = data.read_i32()?;
             collision_triangle.face_index_2 = data.read_i32()?;
-            collision_triangle.zero_2 = data.read_i32()?;
+            collision_triangle.edge_index_2 = data.read_i32()?;
             collision_triangle.across_face_index_2 = data.read_i32()?;
             collision_triangle.edge_3_vertex_1 = data.read_i32()?;
             collision_triangle.edge_3_vertex_2 = data.read_i32()?;
             collision_triangle.face_index_3 = data.read_i32()?;
-            collision_triangle.zero_3 = data.read_i32()?;
+            collision_triangle.edge_index_3 = data.read_i32()?;
             collision_triangle.across_face_index_3 = data.read_i32()?;
             collision_triangle.zero_4 = data.read_i32()?;
 
@@ -83,17 +83,17 @@ impl Collision3d {
             buffer.write_i32(triangle.edge_1_vertex_1)?;
             buffer.write_i32(triangle.edge_1_vertex_2)?;
             buffer.write_i32(triangle.face_index_1)?;
-            buffer.write_i32(triangle.zero_1)?;
+            buffer.write_i32(triangle.edge_index_1)?;
             buffer.write_i32(triangle.across_face_index_1)?;
             buffer.write_i32(triangle.edge_2_vertex_1)?;
             buffer.write_i32(triangle.edge_2_vertex_2)?;
             buffer.write_i32(triangle.face_index_2)?;
-            buffer.write_i32(triangle.zero_2)?;
+            buffer.write_i32(triangle.edge_index_2)?;
             buffer.write_i32(triangle.across_face_index_2)?;
             buffer.write_i32(triangle.edge_3_vertex_1)?;
             buffer.write_i32(triangle.edge_3_vertex_2)?;
             buffer.write_i32(triangle.face_index_3)?;
-            buffer.write_i32(triangle.zero_3)?;
+            buffer.write_i32(triangle.edge_index_3)?;
             buffer.write_i32(triangle.across_face_index_3)?;
             buffer.write_i32(triangle.zero_4)?;
         }

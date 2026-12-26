@@ -43,7 +43,7 @@ use super::settlements::SettlementLayout;
 use super::tables::StartposTables;
 use super::trade::TradeNetwork;
 use super::validation::referenced_tables;
-use super::world::CampaignIndex;
+use super::world::{CampaignIndex, NAME_COLUMNS};
 use super::world::calendar::Calendar;
 use super::world::writer::{WorldInputs, WorldPlan};
 use super::writer::{write_startpos, StartposInputs};
@@ -57,18 +57,18 @@ pub const SUPPORTED_GAMES: [&str; 1] = [KEY_ATTILA];
 pub const STARTPOS_TABLES: &[&str] = &[
     "agent_culture_details", "agent_to_agent_abilities", "agent_to_agent_attributes", "agent_uniforms", "agents",
     "armed_citizenry_units_to_unit_groups_junctions", "battlefield_engines", "building_chain_availabilities",
-    "building_chain_availability_sets", "building_chains", "building_level_armed_citizenry_junctions",
-    "building_levels", "campaign_character_art_sets", "campaign_character_art_sets_group_junctions", "campaigns",
-    "character_skill_node_sets", "character_skill_nodes", "character_trait_levels", "commander_unit_permissions", "commodities",
-    "cultures_subcultures", "faction_political_parties_junctions", "faction_to_mercenary_set_junctions", "factions", "land_units",
+    "building_chain_availability_sets", "building_chains", "building_effects_junction", "building_level_armed_citizenry_junctions",
+    "building_levels", "campaign_character_art_sets", "campaign_character_art_sets_group_junctions", "campaign_variables", "campaigns",
+    "character_experience_skill_tiers", "character_skill_node_sets", "character_skill_nodes", "character_trait_levels", "commander_unit_permissions", "commodities",
+    "cultures_subcultures", "effect_bonus_value_basic_junction", "effect_bonus_value_estate_junctions", "effect_bonus_value_unit_category_junction", "effect_bonus_value_unit_class_junction", "faction_political_parties_junctions", "faction_to_mercenary_set_junctions", "factions", "land_units",
     "main_units", "mercenary_pool_to_groups_junctions", "mercenary_unit_groups", "military_force_legacy_emblems",
     "military_force_legacy_names", "ministerial_positions", "ministerial_positions_culture_details", "names", "naval_units",
     "political_parties", "province_to_mercenary_set_junctions", "region_to_province_junctions", "regions", "religions", "resources",
-    "start_pos_calendars", "start_pos_character_to_settlements", "start_pos_character_traits", "start_pos_characters",
+    "start_pos_calendars", "start_pos_character_estates", "start_pos_character_skills", "start_pos_character_to_settlements", "start_pos_character_traits", "start_pos_characters",
     "start_pos_diplomacy", "start_pos_family_relationships", "start_pos_factions", "start_pos_horde_details", "start_pos_land_units",
     "start_pos_naval_units", "start_pos_past_events", "start_pos_region_religions", "start_pos_region_slot_templates",
     "start_pos_regions", "start_pos_settlements", "start_pos_technologies", "start_pos_victory_conditions",
-    "technology_node_sets", "technology_nodes", "technology_unit_upgrades", "units_to_groupings_military_permissions",
+    "technology_node_sets", "technology_nodes", "technology_unit_upgrades", "ui_unit_groupings", "units_to_groupings_military_permissions",
 ];
 
 /// Localisation key prefix of the `start_pos_characters.legacy_override` texts.
@@ -88,6 +88,12 @@ const STARTPOS_BUILD_EVENTS: [&str; 2] = ["NewSession", "WorldCreated"];
 /// Localisation key prefix of the season names.
 const SEASON_NAME_PREFIX: &str = "seasons_onscreen_";
 
+/// Localisation key prefix of the factions' screen names.
+pub(crate) const FACTION_SCREEN_NAME_PREFIX: &str = "factions_screen_name_";
+
+/// Localisation key prefix of the characters' names.
+pub(crate) const CHARACTER_NAME_PREFIX: &str = "names_name_";
+
 /// Suffix of the campaign map keys, which the region lookup image's name lacks.
 const MAP_KEY_SUFFIX: &str = "_map";
 
@@ -97,6 +103,43 @@ const LOOKUP_IMAGE_SUFFIX: &str = "_lookup.tga";
 /// TGA image type of colour-mapped images.
 const TGA_COLOUR_MAPPED: u8 = 1;
 
+/// Columns the build reads that some games' tables don't have (Rome 2's, mostly; Attila has no `xp`), with the value they read as: the
+/// empty or zero one, meaning the game doesn't have the feature (hordes, fertility, culture filters...).
+const OPTIONAL_COLUMNS: [(&str, &str, OptionalValue); 32] = [
+    ("agent_culture_details", "season", OptionalValue::Text),
+    ("agents", "religion", OptionalValue::Text),
+    ("building_chain_availabilities", "campaign", OptionalValue::Text),
+    ("building_chain_availabilities", "faction", OptionalValue::Text),
+    ("building_chain_availabilities", "sub_culture", OptionalValue::Text),
+    ("campaign_character_art_sets", "culture", OptionalValue::Text),
+    ("campaign_character_art_sets", "subculture", OptionalValue::Text),
+    ("character_skill_node_sets", "agent_key", OptionalValue::Text),
+    ("character_skill_node_sets", "subculture", OptionalValue::Text),
+    ("character_skill_nodes", "points_on_creation", OptionalValue::Integer),
+    ("character_skill_nodes", "subculture", OptionalValue::Text),
+    ("commander_unit_permissions", "culture_key", OptionalValue::Text),
+    ("commander_unit_permissions", "subculture_key", OptionalValue::Text),
+    ("factions", "can_be_horde", OptionalValue::Boolean),
+    ("main_units", "tier", OptionalValue::Integer),
+    ("military_force_legacy_emblems", "campaign", OptionalValue::Text),
+    ("military_force_legacy_emblems", "faction_key", OptionalValue::Text),
+    ("military_force_legacy_emblems", "subculture_key", OptionalValue::Text),
+    ("ministerial_positions", "maximum_concurrent_ministers", OptionalValue::Integer),
+    ("ministerial_positions", "order", OptionalValue::Integer),
+    ("start_pos_characters", "death_type", OptionalValue::Text),
+    ("start_pos_characters", "portrait_id", OptionalValue::Text),
+    ("start_pos_characters", "turns_died_before_start", OptionalValue::Text),
+    ("start_pos_characters", "xp", OptionalValue::Integer),
+    ("start_pos_factions", "cai_personality_group", OptionalValue::Text),
+    ("start_pos_regions", "base_fertility", OptionalValue::Integer),
+    ("start_pos_regions", "initial_public_order", OptionalValue::Integer),
+    ("start_pos_settlements", "building2", OptionalValue::Text),
+    ("start_pos_settlements", "building3", OptionalValue::Text),
+    ("start_pos_settlements", "building4", OptionalValue::Text),
+    ("start_pos_settlements", "building5", OptionalValue::Text),
+    ("technology_node_sets", "culture", OptionalValue::Text),
+];
+
 /// Size of a TGA header.
 const TGA_HEADER_SIZE: usize = 18;
 
@@ -104,8 +147,19 @@ const TGA_HEADER_SIZE: usize = 18;
 //                              Types
 //---------------------------------------------------------------------------//
 
+/// The value an optional column reads as in games without it.
+#[derive(Clone, Copy)]
+enum OptionalValue {
+    Text,
+    Integer,
+    Boolean,
+}
+
 /// What a campaign's startpos is built from.
 pub struct StartposSources {
+
+    /// Key of the game.
+    game: String,
 
     /// Campaign key.
     campaign: String,
@@ -115,6 +169,9 @@ pub struct StartposSources {
 
     /// Localised name of the season the campaign starts in, empty if it has none.
     season_name: String,
+
+    /// Localised screen names of the campaign's factions and names of its characters, by localisation key.
+    texts: HashMap<String, String>,
 
     /// RGB colours of the campaign map's region lookup image, by palette index. Empty without the image.
     region_palette: Vec<[u8; 3]>,
@@ -161,6 +218,7 @@ impl StartposSources {
     ///
     /// # Arguments
     ///
+    /// * `game` - The game.
     /// * `tables` - The tables of the build.
     /// * `dependencies` - The game's files.
     /// * `pack` - Pack with the campaign's startpos tables.
@@ -169,7 +227,7 @@ impl StartposSources {
     /// # Errors
     ///
     /// Returns an error if a file is missing or can't be decoded.
-    pub fn from_tables(tables: StartposTables, dependencies: &Dependencies, pack: &Pack, campaign: &str) -> Result<Self> {
+    pub fn from_tables(game: &GameInfo, tables: StartposTables, dependencies: &Dependencies, pack: &Pack, campaign: &str) -> Result<Self> {
         let map = tables.table("campaigns")?.rows()
             .find_map(|row| (row.str("campaign_name").ok()? == campaign).then(|| row.str("map_name").ok()).flatten())
             .ok_or_else(|| RLibError::StartposInvalidValue("campaigns".to_owned(), "campaign_name".to_owned(), campaign.to_owned()))?
@@ -187,8 +245,10 @@ impl StartposSources {
         let season = Calendar::new(&tables, campaign)?.start_season().to_owned();
 
         Ok(Self {
+            game: game.key().to_owned(),
             campaign: campaign.to_owned(),
             season_name: loc_text(dependencies, pack, &format!("{SEASON_NAME_PREFIX}{season}")).unwrap_or_default(),
+            texts: header_texts(&tables, dependencies, pack)?,
             region_palette,
             map_data: esf("map_data.esf")?,
             hlp_data: esf("hlp_data.esf")?,
@@ -207,7 +267,8 @@ impl StartposSources {
 /// tables it references, for validation, and the ones the extraction of tables from a startpos reads.
 ///
 /// Each table merges the game's fragments and then the pack's, in load order: a row replaces an earlier row with the
-/// same key. Tables neither has come from the game's Assembly Kit.
+/// same key. Tables neither has come from the game's Assembly Kit; the ones its schema doesn't define are empty, and
+/// the [`OPTIONAL_COLUMNS`] a game lacks get their default.
 ///
 /// # Arguments
 ///
@@ -246,7 +307,21 @@ pub fn load_tables(dependencies: &Dependencies, pack: &Pack, schema: &Schema) ->
             fragments.extend(dependencies.asskit_only_db_tables().get(&format!("{table}_tables")).cloned());
         }
         fragments.extend(pack_fragments);
+
+        // Tables the game doesn't have (Rome 2 has no hordes) are empty, so builds skip what they'd add.
+        if fragments.is_empty() && schema.definitions().get(&format!("{table}_tables")).is_none() {
+            tables.add_rows::<&str>(table, &[], &[])?;
+        }
         add_merged(&mut tables, table, &fragments)?;
+    }
+
+    for (table, column, value) in OPTIONAL_COLUMNS {
+        let value = match value {
+            OptionalValue::Text => DecodedData::StringU8(String::new()),
+            OptionalValue::Integer => DecodedData::I32(0),
+            OptionalValue::Boolean => DecodedData::Boolean(false),
+        };
+        tables.add_missing_column(table, column, value);
     }
     Ok(tables)
 }
@@ -309,6 +384,8 @@ pub(crate) fn generate_startpos_with_plan(sources: &StartposSources, layout: &St
         settlements: &settlements,
         region_map: &region_map,
         legacy_overrides: &sources.legacy_overrides,
+        trading: None,
+        game: &sources.game,
     };
 
     let trade_network = TradeNetwork::from_trade_routes(&sources.trade_routes, &region_map.scale());
@@ -316,12 +393,14 @@ pub(crate) fn generate_startpos_with_plan(sources: &StartposSources, layout: &St
         world: &world,
         trade_network: &trade_network,
         victory_objectives: &sources.victory_objectives,
+        game: &sources.game,
         map_data: &sources.map_data,
         hlp_data: &sources.hlp_data,
         dynamic_resources: &sources.dynamic_resources,
         campaign: &sources.campaign,
         map: &sources.map,
         season_name: &sources.season_name,
+        texts: &sources.texts,
         region_palette: &sources.region_palette,
         script_variables: sources.script_variables.as_deref(),
     };
@@ -505,6 +584,26 @@ fn script_variables(dependencies: &Dependencies, pack: &Pack, campaign: &str) ->
             None
         },
     }
+}
+
+/// Returns the localised texts the save game header can show: every faction's screen name and every character's
+/// names, by localisation key, from the pack if it has them, else from the game.
+fn header_texts(tables: &StartposTables, dependencies: &Dependencies, pack: &Pack) -> Result<HashMap<String, String>> {
+    let mut keys = vec![];
+    for row in tables.table("start_pos_factions")?.rows() {
+        keys.push(format!("{FACTION_SCREEN_NAME_PREFIX}{}", row.str("faction")?));
+    }
+    for row in tables.table("start_pos_characters")?.rows() {
+        for column in NAME_COLUMNS {
+            keys.push(format!("{CHARACTER_NAME_PREFIX}{}", row.str(column)?));
+        }
+    }
+
+    // Texts are looked up once each: the localisation scan is slow.
+    let pack_texts = pack.files_by_type(&[FileType::Loc]).into_iter().flat_map(loc_texts).collect::<HashMap<_, _>>();
+    Ok(keys.into_iter()
+        .filter_map(|key| pack_texts.get(&key).or_else(|| dependencies.localisation_data().get(&key)).cloned().map(|text| (key, text)))
+        .collect())
 }
 
 /// Returns the text of a localisation key, from the pack if it has it, else from the game.

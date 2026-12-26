@@ -24,6 +24,7 @@
 //! - [`calendar`]: the campaign's start date and turns per year.
 //! - [`characters`]: per-character values (birth year, loyalty, faction leader, map position).
 //! - [`diplomacy`]: diplomatic relationships between factions.
+//! - [`estates`]: the estates of the region slots (Thrones of Britannia).
 //! - [`factions`]: per-faction values (capital, subjects, victory regions, flags and colours...).
 //! - [`garrisons`]: the garrison army and navy of each settlement.
 //! - [`government`]: government posts and political parties.
@@ -48,6 +49,7 @@ pub mod bodyguards;
 pub mod calendar;
 pub mod characters;
 pub mod diplomacy;
+pub mod estates;
 pub mod factions;
 pub mod garrisons;
 pub mod government;
@@ -55,6 +57,7 @@ pub mod legacy;
 pub mod pools;
 pub mod provinces;
 pub mod rebels;
+pub mod unit_bonuses;
 pub mod writer;
 
 #[cfg(test)] pub(crate) mod world_test;
@@ -66,8 +69,9 @@ const SPOUSE_RELATIONSHIP: &str = "spouse";
 /// `names.type`.
 pub const NAME_COLUMNS: [&str; 4] = ["Name", "Surname", "clan_name", "other_name"];
 
-/// Building instance (`building_levels.building_instance_key`) of the primary buildings of major settlements.
-const MAJOR_SETTLEMENT_INSTANCE: &str = "att_city_major";
+/// Building instances (`building_levels.building_instance_key`) of the primary buildings of major settlements, in
+/// Attila and Thrones.
+const MAJOR_SETTLEMENT_INSTANCES: [&str; 2] = ["att_city_major", "vik_settlement"];
 
 //---------------------------------------------------------------------------//
 //                              Types
@@ -204,6 +208,10 @@ pub struct CharacterEntry {
     #[getset(get_copy = "pub")]
     age: i64,
 
+    /// The character is a man.
+    #[getset(get_copy = "pub")]
+    is_male: bool,
+
     /// Names, in [`NAME_COLUMNS`] order. Names whose `names.type` isn't their column's kind are empty: the game drops
     /// them.
     #[getset(get = "pub")]
@@ -307,7 +315,7 @@ impl CampaignIndex {
         let region_of_id = regions.iter().map(|region| (region.id.to_owned(), region.key.to_owned())).collect::<HashMap<_, _>>();
 
         let major_buildings = tables.table("building_levels")?.rows()
-            .filter(|row| row.str("building_instance_key").is_ok_and(|instance| instance == MAJOR_SETTLEMENT_INSTANCE))
+            .filter(|row| row.str("building_instance_key").is_ok_and(|instance| MAJOR_SETTLEMENT_INSTANCES.contains(&instance.as_ref())))
             .map(|row| row.str("level_name").map(|level| level.into_owned()))
             .collect::<Result<HashSet<_>>>()?;
 
@@ -357,7 +365,8 @@ impl CampaignIndex {
         let mut women = HashSet::new();
         for row in tables.table("start_pos_characters")?.rows() {
             let Some(faction) = faction_of_id.get(row.str("faction")?.as_ref()) else { continue };
-            if row.bool("is_male").is_ok_and(|is_male| !is_male) {
+            let is_male = !row.bool("is_male").is_ok_and(|is_male| !is_male);
+            if !is_male {
                 women.insert(row.str("ID")?.into_owned());
             }
             characters.push(CharacterEntry {
@@ -365,6 +374,7 @@ impl CampaignIndex {
                 faction: faction.to_owned(),
                 agent: row.str("Type")?.into_owned(),
                 age: row.int("Age")?,
+                is_male,
                 names: character_names(&row, name_kinds.as_ref())?,
                 start_x: cell_coordinate(&row, "startx")?,
                 start_y: cell_coordinate(&row, "starty")?,
@@ -444,7 +454,7 @@ impl CampaignIndex {
 
 impl SettlementEntry {
 
-    /// Returns if the settlement is a major one (its primary building is a [`MAJOR_SETTLEMENT_INSTANCE`]). Major
+    /// Returns if the settlement is a major one (its primary building is one of the [`MAJOR_SETTLEMENT_INSTANCES`]). Major
     /// settlements have walls and are the main region of their province.
     pub fn is_major(&self) -> bool {
         self.major

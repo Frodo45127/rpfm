@@ -108,8 +108,8 @@ pub enum MissionObjective {
     /// Earn an amount of money from raiding.
     EarnXAmountFromRaiding { total: u32 },
 
-    /// Own a number of units (`OWN_N_UNITS`), or of naval units (`OWN_N_NAVAL_UNITS`).
-    OwnNUnits { total: u32, naval: bool },
+    /// Own a number of units (`OWN_N_UNITS`), or of naval units (`OWN_N_NAVAL_UNITS`), optionally of some kinds (`unit`).
+    OwnNUnits { total: u32, naval: bool, units: Vec<String> },
 
     /// Own a number of provinces where the faction's culture dominates.
     OwnNProvincesWithCulturalDominance { total: u32 },
@@ -117,8 +117,8 @@ pub enum MissionObjective {
     /// Construct a number of buildings among some (`building_level`), for a faction.
     ConstructNBuildingsIncluding { total: u32, buildings: Vec<String>, faction: String },
 
-    /// Subjugate a number of factions.
-    SubjugateFactions { total: u32 },
+    /// Subjugate a number of factions, optionally including one (`faction`).
+    SubjugateFactions { total: u32, faction: Option<String> },
 
     /// Keep a number of client states.
     MaintainNClientStates { total: u32 },
@@ -156,8 +156,47 @@ pub enum MissionObjective {
     /// Confederate a number of factions.
     ConfederateFactions { total: u32 },
 
-    /// Reach a fame level (`fame_level`).
-    AttainFameLevel { level: u32 },
+    /// Reach a fame level (`fame_level`), with an optional text for its completion (`custom_completion_status`).
+    AttainFameLevel { level: u32, status: Option<String> },
+
+    /// Complete a script's objective (`script_key`), with an optional text (`override_text`).
+    Scripted { script_key: String, text: Option<String> },
+
+    /// Control a number of ports, including some regions' (`region`).
+    ControlNPortsIncluding { total: u32, regions: Vec<String> },
+
+    /// Own a port next to one of some sea regions (`region`).
+    OwnAPortAdjoiningSeaRegionsIncluding { regions: Vec<String> },
+
+    /// Hold every region of a number of provinces among some (`province`).
+    HoldEntiretyOfNProvincesIncluding { total: u32, provinces: Vec<String> },
+
+    /// Construct a number of buildings from some (`building_level`), for a faction.
+    ConstructNBuildingsFrom { total: u32, buildings: Vec<String>, faction: String },
+
+    /// Construct a number of one building (`building_level`), for a faction.
+    ConstructNOfABuilding { total: u32, building: String, faction: String },
+
+    /// Have an amount of money.
+    HaveAtLeastXMoney { total: u32 },
+
+    /// Trade with a number of factions.
+    MaintainTradeWithNFactions { total: u32 },
+
+    /// Make an alliance with a faction.
+    MakeAlliance { faction: String },
+
+    /// Construct one of some buildings (`building_level`), for a faction (Rome 2).
+    ConstructBuilding { buildings: Vec<String>, faction: String },
+
+    /// Win a multiplayer versus campaign (Rome 2).
+    MpCompetitive,
+
+    /// Own a source of every resource but some (`exclude_resource`) (Rome 2).
+    OwnAtLeastOneSourceOfEachResource { excluded: Vec<String> },
+
+    /// Own a number of regions among some (`region`) (Rome 2).
+    OwnNRegionsIncluding { total: u32, regions: Vec<String> },
 }
 
 //---------------------------------------------------------------------------//
@@ -295,12 +334,18 @@ impl MissionObjective {
             },
             Self::EarnXAmountFromBuildingWealth { total } |
             Self::EarnXAmountFromRaiding { total } |
-            Self::OwnNUnits { total, .. } |
             Self::OwnNProvincesWithCulturalDominance { total } |
-            Self::SubjugateFactions { total } |
             Self::MaintainNClientStates { total } |
             Self::MaintainNAlliances { total } |
             Self::ConfederateFactions { total } => add("total", &[total.to_string()]),
+            Self::OwnNUnits { total, units, .. } => {
+                add("total", &[total.to_string()]);
+                add("unit", units);
+            },
+            Self::SubjugateFactions { total, faction } => {
+                add("total", &[total.to_string()]);
+                add("faction", faction.as_slice());
+            },
             Self::ConstructNBuildingsIncluding { total, buildings, faction } => {
                 add("total", &[total.to_string()]);
                 add("building_level", buildings);
@@ -318,7 +363,46 @@ impl MissionObjective {
             Self::StayHorde => {},
             Self::IncomeAtLeastX { income } => add("income", &[income.to_string()]),
             Self::EliminateCharacterInBattle { faction } => add("faction", std::slice::from_ref(faction)),
-            Self::AttainFameLevel { level } => add("fame_level", &[level.to_string()]),
+            Self::AttainFameLevel { level, status } => {
+                add("fame_level", &[level.to_string()]);
+                add("custom_completion_status", status.as_slice());
+            },
+            Self::Scripted { script_key, text } => {
+                add("script_key", std::slice::from_ref(script_key));
+                add("override_text", text.as_slice());
+            },
+            Self::ControlNPortsIncluding { total, regions } => {
+                add("total", &[total.to_string()]);
+                add("region", regions);
+            },
+            Self::OwnAPortAdjoiningSeaRegionsIncluding { regions } => add("region", regions),
+            Self::HoldEntiretyOfNProvincesIncluding { total, provinces } => {
+                add("total", &[total.to_string()]);
+                add("province", provinces);
+            },
+            Self::ConstructNBuildingsFrom { total, buildings, faction } => {
+                add("total", &[total.to_string()]);
+                add("building_level", buildings);
+                add("faction", std::slice::from_ref(faction));
+            },
+            Self::ConstructNOfABuilding { total, building, faction } => {
+                add("total", &[total.to_string()]);
+                add("building_level", std::slice::from_ref(building));
+                add("faction", std::slice::from_ref(faction));
+            },
+            Self::HaveAtLeastXMoney { total } |
+            Self::MaintainTradeWithNFactions { total } => add("total", &[total.to_string()]),
+            Self::MakeAlliance { faction } => add("faction", std::slice::from_ref(faction)),
+            Self::ConstructBuilding { buildings, faction } => {
+                add("building_level", buildings);
+                add("faction", std::slice::from_ref(faction));
+            },
+            Self::MpCompetitive => {},
+            Self::OwnAtLeastOneSourceOfEachResource { excluded } => add("exclude_resource", excluded),
+            Self::OwnNRegionsIncluding { total, regions } => {
+                add("total", &[total.to_string()]);
+                add("region", regions);
+            },
         }
         statements
     }
@@ -350,6 +434,19 @@ impl MissionObjective {
             Self::EliminateCharacterInBattle { .. } => "ELIMINATE_CHARACTER_IN_BATTLE",
             Self::ConfederateFactions { .. } => "CONFEDERATE_FACTIONS",
             Self::AttainFameLevel { .. } => "ATTAIN_FAME_LEVEL",
+            Self::Scripted { .. } => "SCRIPTED",
+            Self::ControlNPortsIncluding { .. } => "CONTROL_N_PORTS_INCLUDING",
+            Self::OwnAPortAdjoiningSeaRegionsIncluding { .. } => "OWN_A_PORT_ADJOINING_SEA_REGIONS_INCLUDING",
+            Self::HoldEntiretyOfNProvincesIncluding { .. } => "HOLD_ENTIRETY_OF_N_PROVINCES_INCLUDING",
+            Self::ConstructNBuildingsFrom { .. } => "CONSTRUCT_N_BUILDINGS_FROM",
+            Self::ConstructNOfABuilding { .. } => "CONSTRUCT_N_OF_A_BUILDING",
+            Self::HaveAtLeastXMoney { .. } => "HAVE_AT_LEAST_X_MONEY",
+            Self::MaintainTradeWithNFactions { .. } => "MAINTAIN_TRADE_WITH_N_FACTIONS",
+            Self::MakeAlliance { .. } => "MAKE_ALLIANCE",
+            Self::ConstructBuilding { .. } => "CONSTRUCT_BUILDING",
+            Self::MpCompetitive => "MP_COMPETITIVE",
+            Self::OwnAtLeastOneSourceOfEachResource { .. } => "OWN_AT_LEAST_ONE_SOURCE_OF_EACH_RESOURCE",
+            Self::OwnNRegionsIncluding { .. } => "OWN_N_REGIONS_INCLUDING",
         }
     }
 
@@ -371,15 +468,15 @@ impl MissionObjective {
             },
             "EARN_X_AMOUNT_FROM_BUILDING_WEALTH" => Self::EarnXAmountFromBuildingWealth { total: total()? },
             "EARN_X_AMOUNT_FROM_RAIDING" => Self::EarnXAmountFromRaiding { total: total()? },
-            "OWN_N_UNITS" => Self::OwnNUnits { total: total()?, naval: false },
-            "OWN_N_NAVAL_UNITS" => Self::OwnNUnits { total: total()?, naval: true },
+            "OWN_N_UNITS" => Self::OwnNUnits { total: total()?, naval: false, units: item.child_values("unit") },
+            "OWN_N_NAVAL_UNITS" => Self::OwnNUnits { total: total()?, naval: true, units: item.child_values("unit") },
             "OWN_N_PROVINCES_WITH_CULTURAL_DOMINANCE" => Self::OwnNProvincesWithCulturalDominance { total: total()? },
             "CONSTRUCT_N_BUILDINGS_INCLUDING" => Self::ConstructNBuildingsIncluding {
                 total: total()?,
                 buildings: item.child_values("building_level"),
                 faction: item.child_value("faction")?,
             },
-            "SUBJUGATE_FACTIONS" => Self::SubjugateFactions { total: total()? },
+            "SUBJUGATE_FACTIONS" => Self::SubjugateFactions { total: total()?, faction: item.child_values("faction").into_iter().next() },
             "MAINTAIN_N_CLIENT_STATES" => Self::MaintainNClientStates { total: total()? },
             "LOOT_OR_SACK_N_DIFFERENT_SETTLEMENTS_INCLUDING" => Self::LootOrSackNDifferentSettlementsIncluding { total: total()?, regions: item.child_values("region") },
             "RAZE_OR_SACK_N_DIFFERENT_SETTLEMENTS_INCLUDING" => Self::RazeOrSackNDifferentSettlementsIncluding { total: total()?, regions: item.child_values("region") },
@@ -392,7 +489,31 @@ impl MissionObjective {
             "INCOME_AT_LEAST_X" => Self::IncomeAtLeastX { income: item.child_number("income")? },
             "ELIMINATE_CHARACTER_IN_BATTLE" => Self::EliminateCharacterInBattle { faction: item.child_value("faction")? },
             "CONFEDERATE_FACTIONS" => Self::ConfederateFactions { total: total()? },
-            "ATTAIN_FAME_LEVEL" => Self::AttainFameLevel { level: item.child_number("fame_level")? },
+            "ATTAIN_FAME_LEVEL" => Self::AttainFameLevel {
+                level: item.child_number("fame_level")?,
+                status: item.child_values("custom_completion_status").into_iter().next(),
+            },
+            "SCRIPTED" => Self::Scripted { script_key: item.child_value("script_key")?, text: item.child_values("override_text").into_iter().next() },
+            "CONTROL_N_PORTS_INCLUDING" => Self::ControlNPortsIncluding { total: total()?, regions: item.child_values("region") },
+            "OWN_A_PORT_ADJOINING_SEA_REGIONS_INCLUDING" => Self::OwnAPortAdjoiningSeaRegionsIncluding { regions: item.child_values("region") },
+            "HOLD_ENTIRETY_OF_N_PROVINCES_INCLUDING" => Self::HoldEntiretyOfNProvincesIncluding { total: total()?, provinces: item.child_values("province") },
+            "CONSTRUCT_N_BUILDINGS_FROM" => Self::ConstructNBuildingsFrom {
+                total: total()?,
+                buildings: item.child_values("building_level"),
+                faction: item.child_value("faction")?,
+            },
+            "CONSTRUCT_N_OF_A_BUILDING" => Self::ConstructNOfABuilding {
+                total: total()?,
+                building: item.child_value("building_level")?,
+                faction: item.child_value("faction")?,
+            },
+            "HAVE_AT_LEAST_X_MONEY" => Self::HaveAtLeastXMoney { total: total()? },
+            "MAINTAIN_TRADE_WITH_N_FACTIONS" => Self::MaintainTradeWithNFactions { total: total()? },
+            "MAKE_ALLIANCE" => Self::MakeAlliance { faction: item.child_value("faction")? },
+            "CONSTRUCT_BUILDING" => Self::ConstructBuilding { buildings: item.child_values("building_level"), faction: item.child_value("faction")? },
+            "MP_COMPETITIVE" => Self::MpCompetitive,
+            "OWN_AT_LEAST_ONE_SOURCE_OF_EACH_RESOURCE" => Self::OwnAtLeastOneSourceOfEachResource { excluded: item.child_values("exclude_resource") },
+            "OWN_N_REGIONS_INCLUDING" => Self::OwnNRegionsIncluding { total: total()?, regions: item.child_values("region") },
             other => return Err(script_error(format!("unsupported objective type {other}"))),
         })
     }

@@ -98,6 +98,9 @@ pub struct SessionState {
     /// Why the dependencies couldn't be fully loaded the last time they were, if they couldn't.
     dependencies_error: Option<String>,
 
+    /// Whether parent pack loading follows only hard dependencies (`enabled == true`), ignoring soft ones.
+    hard_dependencies_only: bool,
+
     /// Keys of the packs changed since their last autosave.
     changed_packs: BTreeSet<String>,
 
@@ -187,6 +190,7 @@ impl SessionState {
             pack_modes: BTreeMap::new(),
             dependencies: Dependencies::default(),
             dependencies_error: None,
+            hard_dependencies_only: false,
             changed_packs: BTreeSet::new(),
             autosave_thread: None,
             search: None,
@@ -210,6 +214,7 @@ impl SessionState {
                 vanilla_loaded: self.dependencies.is_vanilla_data_loaded(false),
                 assembly_kit_loaded: !self.dependencies.asskit_only_db_tables().is_empty(),
                 parent_files: self.dependencies.parent_files().len(),
+                hard_dependencies_only: self.hard_dependencies_only,
                 error: self.dependencies_error.clone(),
             },
             packs: self.packs.iter().map(|(key, pack)| pack_summary(key, pack)).collect(),
@@ -254,9 +259,16 @@ fn loaded_schema_mut(schema: &mut Option<Schema>) -> Result<&mut Schema> {
 }
 
 /// Returns the names of the parent packs of every open pack.
-fn parent_pack_names(packs: &BTreeMap<String, Pack>) -> Vec<String> {
+///
+/// When `hard_dependencies_only` is `true`, only hard dependencies (`enabled == true`) are included.
+fn parent_pack_names(packs: &BTreeMap<String, Pack>, hard_dependencies_only: bool) -> Vec<String> {
     packs.values()
-        .flat_map(|pack| pack.dependencies().iter().map(|(_, name)| name.clone()))
+        .flat_map(|pack| {
+            pack.dependencies()
+                .iter()
+                .filter(move |(hard, _)| !hard_dependencies_only || *hard)
+                .map(|(_, name)| name.clone())
+        })
         .collect()
 }
 
@@ -345,5 +357,26 @@ fn load_schema(schema: &mut Option<Schema>, packs: &mut BTreeMap<String, Pack>, 
 
     for pack in packs.values_mut() {
         decode_tables(&mut pack.files_by_type_mut(&[FileType::DB]), schema);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rpfm_lib::games::pfh_version::PFHVersion;
+
+    #[test]
+    fn parent_pack_names_respects_hard_dependencies_only() {
+        let mut pack = Pack::new_with_version(PFHVersion::PFH5);
+        pack.set_dependencies(vec![
+            (true, "hard_dep.pack".to_owned()),
+            (false, "soft_dep.pack".to_owned()),
+        ]);
+
+        let mut packs = BTreeMap::new();
+        packs.insert("test".to_owned(), pack);
+
+        assert_eq!(parent_pack_names(&packs, false), vec!["hard_dep.pack", "soft_dep.pack"]);
+        assert_eq!(parent_pack_names(&packs, true), vec!["hard_dep.pack"]);
     }
 }

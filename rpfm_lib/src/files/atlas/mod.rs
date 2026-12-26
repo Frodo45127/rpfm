@@ -64,8 +64,7 @@ use crate::files::{DecodeableExtraData, Decodeable, EncodeableExtraData, Encodea
 use crate::schema::{Definition, Field, FieldType};
 use crate::utils::check_size_mismatch;
 
-/// File extension for atlas files.
-pub const EXTENSION: &str = ".atlas";
+pub use crate::files::detection::atlas::EXTENSION;
 
 /// Standard texture atlas size in pixels (4096x4096).
 ///

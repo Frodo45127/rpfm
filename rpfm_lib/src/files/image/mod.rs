@@ -64,15 +64,7 @@ use crate::binary::{ReadBytes, WriteBytes};
 use crate::error::{Result, RLibError};
 use crate::files::{DecodeableExtraData, Decodeable, EncodeableExtraData, Encodeable};
 
-/// Extensions used by Images.
-pub const EXTENSIONS: [&str; 6] = [
-    ".jpg",
-    ".jpeg",
-    ".tga",
-    ".dds",
-    ".png",
-    ".gif"
-];
+pub use crate::files::detection::image::EXTENSIONS;
 
 #[cfg(test)] mod image_test;
 

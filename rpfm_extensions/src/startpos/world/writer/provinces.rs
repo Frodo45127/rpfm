@@ -16,14 +16,15 @@
 use std::collections::HashMap;
 
 use rpfm_lib::error::Result;
-use rpfm_lib::files::esf::RecordNode;
+use rpfm_lib::files::esf::{NodeType, RecordNode};
 
 use super::sight::{write_line_of_sight, SightPlan};
 use super::{child, horde_details, next_id, WorldInputs, WorldPlan, REBEL_FACTION_ID, WORLD_PATH};
-use crate::startpos::tables::{Row, StartposTables};
+use crate::startpos::layout::child_path;
+use crate::startpos::tables::{hash_set_order, hash_set_order_by, Row, StartposTables};
 use crate::startpos::vision::Vision;
 use crate::startpos::world::pools::{province_mercenary_pool, MercenaryUnit};
-use crate::startpos::world::provinces::{province_managers, sea_regions, ProvinceManager, SeaRegion};
+use crate::startpos::world::provinces::{junction_rows, province_managers, sea_regions, ProvinceManager, SeaRegion};
 
 /// Path of a province.
 const PROVINCE_PATH: &str = "CAMPAIGN_STARTPOS/CAMPAIGN_ENV/CAMPAIGN_MODEL/WORLD/PROVINCE_MANAGER/PROVINCE_ARRAY/PROVINCE";
@@ -36,6 +37,9 @@ const SEA_REGION_PATH: &str = "CAMPAIGN_STARTPOS/CAMPAIGN_ENV/CAMPAIGN_MODEL/WOR
 
 /// Path of a faction's manager of a sea region.
 const SEA_MANAGER_PATH: &str = "CAMPAIGN_STARTPOS/CAMPAIGN_ENV/CAMPAIGN_MODEL/WORLD/SEA_REGION_MANAGER/SEA_REGIONS_BLOCK/SEA_REGION/FACTION_SEA_REGION_MANAGER_BLOCK/FACTION_SEA_REGION_MANAGER";
+
+/// Value the game xors a faction's id with to hash it (`FUN_106e5000`).
+const FACTION_HASH_KEY: u32 = 0x4a54_5eed;
 
 /// Limit of a province's public order, both ways (`province_public_order_*_threshold` campaign variables).
 const MAX_PUBLIC_ORDER: i64 = 100;
@@ -131,7 +135,7 @@ pub fn write_province_and_sea_managers(inputs: &WorldInputs, plan: &WorldPlan, s
 
 impl ProvinceWriter<'_, '_> {
 
-    /// Writes the provinces, in `region_to_province_junctions` order (the game uses a hash order).
+    /// Writes the provinces, in the game's order (see [`campaign_provinces`]).
     fn write_province_manager(&mut self) -> Result<RecordNode> {
         let inputs = self.inputs;
         let managers = province_managers(inputs.tables, inputs.index)?;
@@ -144,7 +148,11 @@ impl ProvinceWriter<'_, '_> {
             let province_id = u32::try_from(index + 1).unwrap_or(u32::MAX);
             self.province_ids.insert(province.to_owned(), province_id);
             let mut manager_array = child(inputs.layout, PROVINCE_PATH, "FACTION_PROVINCE_MANAGER_ARRAY")?;
-            for manager in managers.iter().filter(|manager| manager.province() == province) {
+            // The game keeps a province's managers in a hash set of their factions (`FUN_10b98da0`), hashed by id.
+            let province_managers = managers.iter().filter(|manager| manager.province() == province).collect::<Vec<_>>();
+            let factions = hash_set_order_by(province_managers.iter().map(|manager| self.faction_id(manager.faction().as_deref())), |id| id ^ FACTION_HASH_KEY);
+            let ordered = factions.iter().filter_map(|id| province_managers.iter().find(|manager| self.faction_id(manager.faction().as_deref()) == *id).copied()).collect::<Vec<_>>();
+            for manager in ordered {
                 let record = self.write_province_faction_manager(manager, next_id(&mut next_manager))?;
                 manager_array.push_group()?.set_record("FACTION_PROVINCE_MANAGER", Some(record))?;
             }
@@ -244,7 +252,10 @@ impl ProvinceWriter<'_, '_> {
     fn write_sea_region(&mut self, sea: &SeaRegion, id: u32, next_manager: &mut u32) -> Result<RecordNode> {
         let layout = self.inputs.layout;
         let mut managers = child(layout, SEA_REGION_PATH, "FACTION_SEA_REGION_MANAGER_BLOCK")?;
-        for (faction, regions) in sea.ports() {
+        // The game takes a sea's factions in the order of their first port's region id.
+        let mut ports = sea.ports().iter().collect::<Vec<_>>();
+        ports.sort_by_key(|(_, regions)| regions.iter().filter_map(|region| self.plan.region_id(region)).min());
+        for (faction, regions) in ports {
             let mut region_ids = regions.iter().map(|region| self.plan.region_id(region).unwrap_or_default()).collect::<Vec<_>>();
             region_ids.sort_unstable();
 
@@ -297,7 +308,10 @@ impl ProvinceWriter<'_, '_> {
     }
 }
 
-/// Returns the provinces of a campaign with their regions, in `region_to_province_junctions` order.
+/// Returns the provinces of a campaign with their regions, in the game's order.
+///
+/// The game walks `region_to_province_junctions` in key order (see [`junction_rows`]), adding each province
+/// to a hash set the first time it shows up, and lists the provinces in the set's order ([`hash_set_order`]).
 ///
 /// # Arguments
 ///
@@ -309,7 +323,7 @@ impl ProvinceWriter<'_, '_> {
 /// Returns an error if the table or a column is missing.
 pub(crate) fn campaign_provinces(tables: &StartposTables, plan: &WorldPlan) -> Result<Vec<(String, Vec<String>)>> {
     let mut provinces = Vec::<(String, Vec<String>)>::new();
-    for row in tables.table("region_to_province_junctions")?.rows() {
+    for row in junction_rows(tables)? {
         let region = row.str("region")?;
         if plan.region_id(&region).is_none() {
             continue;
@@ -320,6 +334,12 @@ pub(crate) fn campaign_provinces(tables: &StartposTables, plan: &WorldPlan) -> R
             None => provinces.push((province.into_owned(), vec![region.into_owned()])),
         }
     }
+
+    let order = hash_set_order(provinces.iter().map(|(province, _)| province.as_str())).into_iter()
+        .enumerate()
+        .map(|(index, province)| (province.to_owned(), index))
+        .collect::<HashMap<_, _>>();
+    provinces.sort_by_key(|(province, _)| order.get(province).copied());
     Ok(provinces)
 }
 
@@ -327,15 +347,28 @@ pub(crate) fn campaign_provinces(tables: &StartposTables, plan: &WorldPlan) -> R
 pub(super) fn write_mercenary_pool(inputs: &WorldInputs, parent: &str, units: &[MercenaryUnit]) -> Result<RecordNode> {
     let path = format!("{parent}/MERCENARY_POOL");
     let mut array = child(inputs.layout, &path, "MERCENARY_POOL_UNIT_ARRAY")?;
-    for (index, unit) in units.iter().enumerate() {
-        array.push_group()?
-            .set_str("^+1", unit.unit())?
+
+    // Thrones keeps the chance as a whole percent, twice.
+    let unit_layout = inputs.layout.record(&child_path(&path, "MERCENARY_POOL_UNIT_ARRAY"));
+    let whole_chance = unit_layout.and_then(|layout| layout.leaf_default("^+3")).is_some_and(|default| matches!(default, NodeType::I32(_)));
+    let second_chance = unit_layout.is_some_and(|layout| layout.has_slot("^+12"));
+    for unit in units {
+        let group = array.push_group()?;
+        group.set_str("^+1", unit.unit())?
             .set_u32("^+2", unit.initial_count())?
-            .set_f32("^+3", unit.replenish_chance())?
             .set_u32("^+4", unit.max_count())?
             .set_u32("^+5", unit.max_replenish_per_turn())?
             .set_u32("^+6", unit.max_count())?
-            .set_u32("^+8", u32::try_from(index).unwrap_or(u32::MAX))?;
+            .set_u32("^+8", unit.creation_index())?;
+        if whole_chance {
+            let chance = unit.replenish_chance().round() as i32;
+            group.set_i32("^+3", chance)?;
+            if second_chance {
+                group.set_i32("^+12", chance)?;
+            }
+        } else {
+            group.set_f32("^+3", unit.replenish_chance())?;
+        }
     }
 
     let mut record = inputs.layout.builder(&path)?;

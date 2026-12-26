@@ -69,7 +69,6 @@
 //! - Cloth materials include additional physics data
 
 use getset::{Getters, MutGetters, Setters};
-use half::f16;
 use nalgebra::{Vector2, Vector4};
 use serde::{Deserialize, Serialize};
 
@@ -142,6 +141,9 @@ pub struct Vertex {
 
     /// 3D position of the vertex (x, y, z, w).
     /// Often stored as f16 in file, expanded to f32 in memory.
+    /// Terrain blocks (RsTerrain, and up to version 6 WeightedTextureBlend and ProjectedDecalV4): w is the vertex's alpha (0 on the
+    /// edges and the skirt), not a scale.
+    /// River blocks (RsRiver, RsRiverDeprecated): w is one of the river's parameters (see `normal`).
     position: Vector4<f32>,
 
     /// Primary texture UV coordinates (u, v).
@@ -157,6 +159,8 @@ pub struct Vertex {
 
     /// Vertex normal vector for lighting calculations (x, y, z, w).
     /// Often stored as u8 normalized in file, expanded to f32 in memory.
+    /// River blocks (RsRiver, RsRiverDeprecated): not a normal. With `position.w` it holds the river's parameters: flow speed, width,
+    /// distance along, alpha fade and position across (RsRiver's order; RsRiverDeprecated has them in another order).
     normal: Vector4<f32>,
 
     /// Tangent vector for normal mapping (x, y, z, w).
@@ -175,11 +179,14 @@ pub struct Vertex {
     /// For Cinematic format: all 4 are used.
     bone_indices: Vector4<u8>,
 
-    /// Bone weights for skeletal animation (up to 4 weights, should sum to 1.0).
-    /// Often stored as u8 percentages in file, expanded to f32 in memory.
+    /// Bone weights for skeletal animation (up to 4 weights), as stored: u8 percentages in the file, expanded to f32 in memory.
+    /// Weighted vertices store one weight that counts: see [`Vertex::skinning_weights`] for the weights the game skins with.
     weights: Vector4<f32>,
 
-    /// Unknown field (version 8+ only, purpose undocumented).
+    /// Four bytes as stored, whose meaning depends on the layout. DefaultMaterial layout: the vertex colour (BGRA; in cloth
+    /// simulation vertices the alpha is the particle's weight, 0 pinned and 255 free). TextureComboVertexWind: the wind weights.
+    /// CustomTerrain: the normal's bytes (z, y, x) and the blend weight in the alpha (0 on the plateau, 255 on the faces).
+    /// Weighted and Cinematic (version 8+), Grass, Uk12, Uk27: unknown.
     uk_1: Vector4<u8>,
 
     /// Second position of the vertex (x, y, z, w). Seen in bow wave vertices and in tree vertices, where it's the LOD position:
@@ -229,6 +236,22 @@ impl From<VertexFormat> for u16 {
 
 impl Vertex {
 
+    /// Returns the bone weights the game's vertex shaders skin this vertex with.
+    ///
+    /// A Weighted (2 bone) vertex stores one weight that counts: the shader gives the first bone `weights.x` and the second
+    /// `1 - weights.x`, never reading the second stored weight (0 in the games' own files). Every other format's weights are
+    /// returned as stored.
+    ///
+    /// # Arguments
+    ///
+    /// * `vtype` - Vertex format of the mesh the vertex belongs to.
+    pub fn skinning_weights(&self, vtype: VertexFormat) -> Vector4<f32> {
+        match vtype {
+            VertexFormat::Weighted => Vector4::new(self.weights.x, 1.0 - self.weights.x, 0.0, 0.0),
+            _ => self.weights,
+        }
+    }
+
     /// Reads a vertex from binary data based on the vertex format and material type.
     ///
     /// Different combinations of vertex format and material type have different binary
@@ -270,18 +293,26 @@ impl Vertex {
                     v.bitangent = data.read_vector_4_f32_normal_from_vector_4_u8()?;
                     v.uk_1 = data.read_vector_4_u8()?;
                 },
+                // Terrain vertices: x, height, z and an alpha (0 on the edges and the skirt), then the normal. The alpha is no
+                // scale: the game places each vertex at its raw x, height, z.
                 MaterialType::RsTerrain => {
-                    v.position = data.read_vector_4_f32_normal_from_vector_4_f16()?;
-                    v.normal = data.read_vector_4_f32_normal_from_vector_4_f16()?;
+                    v.position = data.read_vector_4_f32_from_vector_4_f16()?;
+                    v.normal = data.read_vector_4_f32_from_vector_4_f16()?;
+                },
+                // Up to version 6 this type is a terrain block (RS_TERRAIN_depreciated2), read as RsTerrain's.
+                MaterialType::WeightedTextureBlend if version <= 6 => {
+                    v.position = data.read_vector_4_f32_from_vector_4_f16()?;
+                    v.normal = data.read_vector_4_f32_from_vector_4_f16()?;
                 },
                 MaterialType::WeightedTextureBlend => {
                     v.position = data.read_vector_4_f32_normal_from_vector_4_f16()?;
                     v.normal = data.read_vector_4_f32_normal_from_vector_4_f16()?;
                 },
+                // The terrain block BOB writes: x, height, z and an alpha, as RsTerrain's.
                 MaterialType::ProjectedDecalV4 => {
-                    v.position = data.read_vector_4_f32_normal_from_vector_4_f16()?;
+                    v.position = data.read_vector_4_f32_from_vector_4_f16()?;
                 },
-                MaterialType::RiverOutfield |
+                MaterialType::RsRiverDeprecated |
                 MaterialType::RsRiver => {
                     v.position = data.read_vector_4_f32()?;
                     v.normal = data.read_vector_4_f32()?;
@@ -323,6 +354,15 @@ impl Vertex {
                     v.position2 = data.read_vector_4_f32_normal_from_vector_4_f16()?;
                     v.texture_coordinate = data.read_vector_2_f32_from_vector_2_f16()?;
                     v.uk_4 = data.read_f32()?;
+                },
+                // Up to version 6 the last 8 bytes are four f16: the uv, then two the shader passes on (0 in every file).
+                MaterialType::CustomTerrain if version <= 6 => {
+                    v.position = data.read_vector_4_f32()?;
+                    v.uk_1 = data.read_vector_4_u8()?;
+                    v.normal = data.read_vector_4_f32_normal_from_vector_4_u8()?;
+                    v.tangent = data.read_vector_4_f32_normal_from_vector_4_u8()?;
+                    v.texture_coordinate = data.read_vector_2_f32_from_vector_2_f16()?;
+                    v.texture_coordinate2 = data.read_vector_2_f32_from_vector_2_f16()?;
                 },
                 MaterialType::CustomTerrain => {
                     v.position = data.read_vector_4_f32()?;
@@ -396,7 +436,7 @@ impl Vertex {
                 v.texture_coordinate = data.read_vector_2_f32_from_vector_2_f16()?;
                 v.texture_coordinate2 = data.read_vector_2_f32_from_vector_2_f16()?;
                 v.uk_2 = data.read_vector_2_f32_from_vector_2_f16()?;
-                v.tree_colour_wind = read_vector_4_f32_from_vector_4_f16(data)?;
+                v.tree_colour_wind = data.read_vector_4_f32_from_vector_4_f16()?;
             }
             VertexFormat::Billboard |
             VertexFormat::Uk8 => {
@@ -404,8 +444,8 @@ impl Vertex {
                 v.texture_coordinate = data.read_vector_2_f32_from_vector_2_f16()?;
             }
             VertexFormat::Uk12 if version <= 6 => {
-                v.position = read_vector_4_f32_from_vector_4_f16(data)?;
-                v.normal = read_vector_4_f32_from_vector_4_f16(data)?;
+                v.position = data.read_vector_4_f32_from_vector_4_f16()?;
+                v.normal = data.read_vector_4_f32_from_vector_4_f16()?;
             }
             VertexFormat::Uk12 => {
                 v.position = data.read_vector_4_f32_normal_from_vector_4_f16()?;
@@ -462,17 +502,21 @@ impl Vertex {
                     data.write_vector_4_u8(self.uk_1)?;
                 }
                 MaterialType::RsTerrain => {
-                    data.write_vector_4_f32_normal_as_vector_4_f16(*self.position())?;
-                    data.write_vector_4_f32_normal_as_vector_4_f16(*self.normal())?;
+                    data.write_vector_4_f32_as_vector_4_f16(*self.position())?;
+                    data.write_vector_4_f32_as_vector_4_f16(*self.normal())?;
+                }
+                MaterialType::WeightedTextureBlend if version <= 6 => {
+                    data.write_vector_4_f32_as_vector_4_f16(*self.position())?;
+                    data.write_vector_4_f32_as_vector_4_f16(*self.normal())?;
                 }
                 MaterialType::WeightedTextureBlend => {
                     data.write_vector_4_f32_normal_as_vector_4_f16(*self.position())?;
                     data.write_vector_4_f32_normal_as_vector_4_f16(*self.normal())?;
                 }
                 MaterialType::ProjectedDecalV4 => {
-                    data.write_vector_4_f32_normal_as_vector_4_f16(*self.position())?;
+                    data.write_vector_4_f32_as_vector_4_f16(*self.position())?;
                 }
-                MaterialType::RiverOutfield |
+                MaterialType::RsRiverDeprecated |
                 MaterialType::RsRiver => {
                     data.write_vector_4_f32(*self.position())?;
                     data.write_vector_4_f32(*self.normal())?;
@@ -515,6 +559,14 @@ impl Vertex {
                     data.write_vector_4_f32_normal_as_vector_4_f16(self.position2)?;
                     data.write_vector_2_f32_as_vector_2_f16(self.texture_coordinate)?;
                     data.write_f32(self.uk_4)?;
+                }
+                MaterialType::CustomTerrain if version <= 6 => {
+                    data.write_vector_4_f32(self.position)?;
+                    data.write_vector_4_u8(self.uk_1)?;
+                    data.write_vector_4_f32_normal_as_vector_4_u8(self.normal)?;
+                    data.write_vector_4_f32_normal_as_vector_4_u8(self.tangent)?;
+                    data.write_vector_2_f32_as_vector_2_f16(self.texture_coordinate)?;
+                    data.write_vector_2_f32_as_vector_2_f16(self.texture_coordinate2)?;
                 }
                 MaterialType::CustomTerrain => {
                     data.write_vector_4_f32(self.position)?;
@@ -583,7 +635,7 @@ impl Vertex {
                 data.write_vector_2_f32_as_vector_2_f16(self.texture_coordinate)?;
                 data.write_vector_2_f32_as_vector_2_f16(self.texture_coordinate2)?;
                 data.write_vector_2_f32_as_vector_2_f16(self.uk_2)?;
-                write_vector_4_f32_as_vector_4_f16(data, self.tree_colour_wind)?;
+                data.write_vector_4_f32_as_vector_4_f16(self.tree_colour_wind)?;
             }
             VertexFormat::Billboard |
             VertexFormat::Uk8 => {
@@ -591,8 +643,8 @@ impl Vertex {
                 data.write_vector_2_f32_as_vector_2_f16(self.texture_coordinate)?;
             }
             VertexFormat::Uk12 if version <= 6 => {
-                write_vector_4_f32_as_vector_4_f16(data, self.position)?;
-                write_vector_4_f32_as_vector_4_f16(data, self.normal)?;
+                data.write_vector_4_f32_as_vector_4_f16(self.position)?;
+                data.write_vector_4_f32_as_vector_4_f16(self.normal)?;
             }
             VertexFormat::Uk12 => {
                 data.write_vector_4_f32_normal_as_vector_4_f16(*self.position())?;
@@ -616,20 +668,6 @@ fn static_layout(version: u32, mtype: MaterialType) -> MaterialType {
         MaterialType::TerrainBlend if version <= 6 => MaterialType::DefaultMaterial,
         _ => mtype,
     }
-}
-
-/// Reads four f16 values as they are, without the w scaling of `read_vector_4_f32_normal_from_vector_4_f16`.
-fn read_vector_4_f32_from_vector_4_f16<R: ReadBytes>(data: &mut R) -> Result<Vector4<f32>> {
-    Ok(Vector4::new(data.read_f16()?.to_f32(), data.read_f16()?.to_f32(), data.read_f16()?.to_f32(), data.read_f16()?.to_f32()))
-}
-
-/// Writes four values as f16, without the w scaling of `write_vector_4_f32_normal_as_vector_4_f16`.
-fn write_vector_4_f32_as_vector_4_f16<W: WriteBytes>(data: &mut W, value: Vector4<f32>) -> Result<()> {
-    for component in value.iter() {
-        data.write_f16(f16::from_f32(*component))?;
-    }
-
-    Ok(())
 }
 
 /*

@@ -67,8 +67,7 @@ use crate::utils::*;
 
 use super::DecodeableExtraData;
 
-/// File extension for DAT audio configuration files.
-pub const EXTENSION: &str = ".dat";
+pub use crate::files::detection::dat::EXTENSION;
 
 //#[cfg(test)] mod test_dat;
 

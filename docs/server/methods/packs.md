@@ -25,7 +25,7 @@ Returns the details of an open pack.
 | `index_includes_timestamp` | `boolean` | yes | If the index of the pack includes the timestamp of each file. |
 | `extended_header` | `boolean` | yes | If the pack has the extended header of some Arena packs. |
 | `timestamp` | `integer` | yes | Unix time of the last time the pack was saved. |
-| `dependencies` | array of [`PackDependency`](#type-packdependency) | yes | Packs this pack depends on, loaded as parent files. |
+| `dependencies` | array of [`PackDependency`](#type-packdependency) | yes | Full dependency list of the pack (both hard dependencies written to the pack header and soft dependencies kept for RPFM tools). |
 | `operational_mode` | `any` | yes | If the pack is in normal mode (`"Normal"`) or MyMod mode (`{"MyMod": [game_folder, mod_name]}`). |
 | `file_count` | `integer` | yes | Amount of files in the pack. |
 | `key` | `string` | yes | Key identifying the pack in every method that works on it: a UUID, like `0b4c5a62-7d3e-4f1a-9c2b-8e6d5f4a3b21`. It never changes while the pack is open. |
@@ -171,7 +171,7 @@ Changes properties of an open pack. Only the fields set are changed.
 | `index_includes_timestamp` | `boolean` | yes | If the index of the pack includes the timestamp of each file. |
 | `extended_header` | `boolean` | yes | If the pack has the extended header of some Arena packs. |
 | `timestamp` | `integer` | yes | Unix time of the last time the pack was saved. |
-| `dependencies` | array of [`PackDependency`](#type-packdependency) | yes | Packs this pack depends on, loaded as parent files. |
+| `dependencies` | array of [`PackDependency`](#type-packdependency) | yes | Full dependency list of the pack (both hard dependencies written to the pack header and soft dependencies kept for RPFM tools). |
 | `operational_mode` | `any` | yes | If the pack is in normal mode (`"Normal"`) or MyMod mode (`{"MyMod": [game_folder, mod_name]}`). |
 | `file_count` | `integer` | yes | Amount of files in the pack. |
 | `key` | `string` | yes | Key identifying the pack in every method that works on it: a UUID, like `0b4c5a62-7d3e-4f1a-9c2b-8e6d5f4a3b21`. It never changes while the pack is open. |
@@ -226,7 +226,7 @@ A pack another pack depends on.
 
 | Name | Type | Required | Description |
 |------|------|----------|-------------|
-| `enabled` | `boolean` | yes | If the dependency is loaded. |
+| `enabled` | `boolean` | yes | Whether this is a hard dependency (written to the pack header and required by the game). If false, it is a soft dependency used only by RPFM (such as diagnostics and parent files). |
 | `name` | `string` | yes | File name of the pack. |
 
 ### Type `PackSettingsValues`

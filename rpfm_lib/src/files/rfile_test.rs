@@ -59,3 +59,138 @@ fn test_encode_rfile() {
         _ => panic!("Incorrect file type"),
     }
 }
+
+#[test]
+fn test_enclosed_extract_path_cases() {
+    let base = Path::new("extract_base");
+    let cases = [
+        // Safe relative container paths.
+        ("db/units_tables/data__", true),
+        ("readme.txt", true),
+        ("a/.hidden", true),
+        ("..foo/bar.txt", true),
+        ("data/my:file?.txt", true),
+
+        // Empty, dot-only, and slash edge cases (Go filepath.Localize / zip-rs).
+        ("", false),
+        (".", false),
+        ("..", false),
+        ("/", false),
+        ("db/folder/", false),
+        ("a//b.txt", false),
+        ("a/./b.txt", false),
+        ("a/..", false),
+
+        // Parent traversal.
+        ("../outside.txt", false),
+        ("a/../b.txt", false),
+        ("a/b/../../../outside.txt", false),
+        ("a/../b:/../../c", false),
+
+        // Absolute Unix and UNC paths.
+        ("/etc/passwd", false),
+        ("//server/share/file.txt", false),
+
+        // Backslashes and Windows verbatim/device prefixes (zip-rs path.rs).
+        (r"\", false),
+        (r"\Windows\evil.dll", false),
+        (r"..\outside.txt", false),
+        (r"a\..\..\outside.txt", false),
+        (r"\\server\share\file.txt", false),
+        (r"\\?\C:\foo\bar.txt", false),
+        (r"\\?\C:\../b", false),
+        (r"\\?\UNC\server\share\../b", false),
+        (r"\\.\C:\foo\bar.txt", false),
+
+        // Windows drive prefixes anywhere in the path (zip-rs path.rs).
+        ("C:", false),
+        ("C:/Windows/evil.dll", false),
+        ("C:evil.bat", false),
+        ("/c:x", false),
+        ("./c:x", false),
+        ("b/c:x", false),
+        ("b/c:", false),
+        ("b/C:/y", false),
+        ("b/c:..", false),
+
+        // Windows trailing dot/space variants.
+        ("a/.. /outside.txt", false),
+        ("a/.../outside.txt", false),
+        ("a/ .. /outside.txt", false),
+
+        // NUL bytes.
+        ("\0", false),
+        ("foo\0bar.txt", false),
+    ];
+
+    for (path, expected_ok) in cases {
+        let result = enclosed_extract_path(base, path);
+        if expected_ok {
+            assert_eq!(result.unwrap(), base.join(path), "expected '{path}' to be accepted");
+        } else {
+            assert!(matches!(result, Err(RLibError::InvalidExtractPath(_))), "expected '{path}' to be rejected");
+        }
+    }
+}
+
+#[test]
+fn test_extract_file_rejects_traversal_path() {
+    let root = tempfile::tempdir().unwrap();
+    let dest = root.path().join("out");
+    let mut pack = Pack::default();
+    pack.insert(RFile::new_from_vec(b"payload", FileType::Text, 0, "../escaped.txt")).unwrap();
+
+    let result = pack.extract(ContainerPath::File("../escaped.txt".to_owned()), &dest, true, &None, false, false, &None);
+
+    assert!(matches!(result, Err(RLibError::InvalidExtractPath(_))));
+    assert!(!root.path().join("escaped.txt").exists());
+    assert!(!dest.exists());
+}
+
+#[test]
+fn test_extract_folder_rejects_traversal_before_writing_anything() {
+    let root = tempfile::tempdir().unwrap();
+    let dest = root.path().join("out");
+    let mut pack = Pack::default();
+    pack.insert(RFile::new_from_vec(b"safe", FileType::Text, 0, "script/ok.lua")).unwrap();
+    pack.insert(RFile::new_from_vec(b"payload", FileType::Text, 0, "script/../../escaped.lua")).unwrap();
+
+    let result = pack.extract(ContainerPath::Folder(String::new()), &dest, true, &None, false, false, &None);
+
+    assert!(matches!(result, Err(RLibError::InvalidExtractPath(_))));
+    assert!(!root.path().join("escaped.lua").exists());
+    assert!(!dest.join("script/ok.lua").exists());
+}
+
+#[test]
+fn test_extract_allows_safe_file_and_flat_mode() {
+    let root = tempfile::tempdir().unwrap();
+    let dest = root.path().join("out");
+    let mut pack = Pack::default();
+    pack.insert(RFile::new_from_vec(b"hello", FileType::Text, 0, "script/ok.lua")).unwrap();
+
+    // Leading slash in the lookup argument still resolves `script/ok.lua`.
+    let extracted = pack.extract(ContainerPath::File("/script/ok.lua".to_owned()), &dest, true, &None, false, false, &None).unwrap();
+    assert_eq!(extracted, vec![dest.join("script/ok.lua")]);
+    assert_eq!(std::fs::read(&extracted[0]).unwrap(), b"hello");
+
+    // Flat extraction (`keep_container_path_structure = false`) writes directly to the caller's target path.
+    let flat_target = root.path().join("flat.lua");
+    let extracted_flat = pack.extract(ContainerPath::File("script/ok.lua".to_owned()), &flat_target, false, &None, false, false, &None).unwrap();
+    assert_eq!(extracted_flat, vec![flat_target.clone()]);
+    assert_eq!(std::fs::read(&flat_target).unwrap(), b"hello");
+}
+
+#[cfg(feature = "format_animpack")]
+#[test]
+fn test_animpack_extract_rejects_traversal_path() {
+    let root = tempfile::tempdir().unwrap();
+    let dest = root.path().join("out");
+    let mut animpack = AnimPack::default();
+    animpack.insert(RFile::new_from_vec(b"payload", FileType::Unknown, 0, "../escaped.anim")).unwrap();
+
+    let result = animpack.extract(ContainerPath::Folder(String::new()), &dest, true, &None, false, false, &None);
+
+    assert!(matches!(result, Err(RLibError::InvalidExtractPath(_))));
+    assert!(!root.path().join("escaped.anim").exists());
+}

@@ -183,7 +183,7 @@ pub fn dispatch(state: &mut SessionState, request: RpcRequest, settings: &Settin
         }),
         RebuildDependencies::METHOD => call(params, |request: RebuildDependencies| {
             context.report_stage("Rebuilding the dependencies");
-            state.rebuild_dependencies(request.only_parent_packs, settings)?;
+            state.rebuild_dependencies(request.only_parent_packs, request.hard_dependencies_only, settings)?;
             Ok(state.session_status())
         }),
         ListDependencyTables::METHOD => call(params, |_: ListDependencyTables| Ok(state.dependency_table_versions())),

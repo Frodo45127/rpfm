@@ -14,6 +14,7 @@ use std::collections::{HashMap, HashSet};
 
 use rpfm_lib::error::{RLibError, Result};
 use rpfm_lib::files::esf::RecordNode;
+use rpfm_lib::games::supported_games::KEY_THRONES_OF_BRITANNIA;
 
 use super::factions::write_flag;
 use super::forces::{ForcePlan, PlannedForce};
@@ -21,10 +22,24 @@ use super::sight::{write_line_of_sight, SightPlan};
 use super::{child, horde_details, next_id, HORDE_BUILDING_COLUMNS, WorldInputs, WorldPlan, REBEL_FACTION_ID, WORLD_PATH};
 use crate::startpos::coords::{EdgePiece, HexCell};
 use crate::startpos::settlements::{SettlementLayout, SlotLayout};
-use crate::startpos::tables::Row;
-use crate::startpos::world::RegionEntry;
+use crate::startpos::tables::{Row, StartposTables};
+use crate::startpos::world::{CharacterEntry, RegionEntry};
+use crate::startpos::world::estates::EstateRules;
+use crate::startpos::world::government::faction_leader;
 use crate::startpos::world::legacy::ForceKind;
 use crate::startpos::world::rebels::rebel_setup;
+
+#[cfg(test)] #[path = "regions_test.rs"] mod regions_test;
+
+/// Games whose startposes store their regions' base GDP (`SETTLEMENT+2`): Attila's are 0 there, though its
+/// buildings have GDP effects too.
+const GDP_GAMES: [&str; 1] = [KEY_THRONES_OF_BRITANNIA];
+
+/// Prefix of the bonus values of a building's base GDP.
+const GDP_BONUS_PREFIX: &str = "gdp_";
+
+/// Prefix of the bonus values that modify GDP by a percentage.
+const GDP_MODIFIER_PREFIX: &str = "gdp_mod";
 
 /// Path of a region.
 const REGION_PATH: &str = "CAMPAIGN_STARTPOS/CAMPAIGN_ENV/CAMPAIGN_MODEL/WORLD/REGION_MANAGER/REGIONS_ARRAY/REGION";
@@ -92,6 +107,15 @@ struct RegionWriter<'a, 'b> {
 
     /// Next building id (horde and region buildings share the counter).
     next_building: u32,
+
+    /// Id of the next estate.
+    next_estate: u32,
+
+    /// Estates written so far in each region, by estate type.
+    region_estates: HashMap<(String, String), u32>,
+
+    /// Base GDP of the buildings written so far in the current region.
+    region_gdp: i64,
 }
 
 /// Table rows the region writer looks up, indexed once.
@@ -117,6 +141,12 @@ struct RegionRows<'a> {
 
     /// Religion percentages, by region row id and religion key.
     religion_shares: HashMap<(String, String), f32>,
+
+    /// Estates the buildings give, and the owners the table gives them.
+    estates: EstateRules,
+
+    /// Base GDP each building level gives (see [`building_gdp`]).
+    building_gdp: HashMap<String, i64>,
 }
 
 /// The kind of a region slot, with its building.
@@ -149,6 +179,9 @@ pub fn write_region_manager<'a>(inputs: &WorldInputs<'a>, plan: &WorldPlan<'a>, 
         next_slot: 1,
         next_residence: 1,
         next_building: horde_building_count(inputs)? + 1,
+        next_estate: 1,
+        region_estates: HashMap::new(),
+        region_gdp: 0,
     };
 
     let mut regions = child(inputs.layout, &format!("{WORLD_PATH}/REGION_MANAGER"), "REGIONS_ARRAY")?;
@@ -203,7 +236,7 @@ impl<'a> RegionRows<'a> {
             religion_shares.insert((row.str("region")?.into_owned(), row.str("religion")?.into_owned()), row.f32("percentage")?);
         }
 
-        Ok(Self { regions, settlement_keys, governments, templates, building_levels, religions, religion_shares })
+        Ok(Self { regions, settlement_keys, governments, templates, building_levels, religions, religion_shares, estates: EstateRules::new(tables)?, building_gdp: building_gdp(tables)? })
     }
 }
 
@@ -222,6 +255,7 @@ impl RegionWriter<'_, '_> {
         let mut localisation = child(layout, REGION_PATH, "CAMPAIGN_LOCALISATION")?;
         localisation.group()?.set_str("^+1", &format!("{REGION_NAME_PREFIX}{key}"))?;
 
+        self.region_gdp = 0;
         let slots = self.write_slot_manager(region, map_layout)?;
         let settlement = self.write_settlement(region, map_layout)?;
 
@@ -232,6 +266,7 @@ impl RegionWriter<'_, '_> {
             .set_record("POPULATION", Some(self.write_population(region)?))?
             .set_record("REGION_SLOT_MANAGER", Some(slots))?
             .set_record("SETTLEMENT", Some(settlement))?
+            .set_u32("SETTLEMENT+2", if GDP_GAMES.contains(&self.inputs.game) { u32::try_from(self.region_gdp).unwrap_or_default() } else { 0 })?
             .set_u32("SETTLEMENT+3", wealth)?
             .set_u32("SETTLEMENT+4", wealth)?
             .set_u32("SETTLEMENT+5", wealth)?
@@ -246,21 +281,15 @@ impl RegionWriter<'_, '_> {
         record.build()
     }
 
-    /// Writes the population of a region: its religion shares, in `religions` order.
-    ///
-    /// Shares are normalised, so percentages that don't add up to 100 still give a total of 1. The game computes them
-    /// in single precision as `(percentage * 0.01) / (total * 0.01)`, which isn't always the same float as
-    /// `percentage / total`.
+    /// Writes the population of a region: its religion shares (see [`religion_shares`]), in `religions` order.
     fn write_population(&self, region: &RegionEntry) -> Result<RecordNode> {
         let percentages = self.rows.religions.iter()
             .map(|religion| self.rows.religion_shares.get(&(region.id().to_owned(), religion.to_owned())).copied().unwrap_or_default())
             .collect::<Vec<_>>();
-        let total = percentages.iter().sum::<f32>() * 0.01;
 
         let path = format!("{REGION_PATH}/POPULATION/REGION_FACTORS");
         let mut breakdown = child(self.inputs.layout, &path, "RELIGION_BREAKDOWN")?;
-        for (religion, percentage) in self.rows.religions.iter().zip(percentages) {
-            let share = if total > 0.0 { percentage * 0.01 / total } else { 0.0 };
+        for (religion, share) in self.rows.religions.iter().zip(religion_shares(&percentages)) {
             breakdown.push_group()?
                 .set_str("^+1", religion)?
                 .set_f32("^+2", share)?;
@@ -349,12 +378,15 @@ impl RegionWriter<'_, '_> {
         residence.group()?.set_u32("^+1", next_id(&mut self.next_residence))?;
 
         let building = content.building.map(|building| self.write_building(region, building, content.slot_type == "primary")).transpose()?;
+        let estates = self.write_estates(region, content.building.unwrap_or_default())?;
+        self.region_gdp += content.building.and_then(|building| self.rows.building_gdp.get(building)).copied().unwrap_or_default();
         let mut manager = child(layout, SLOT_PATH, "REGION_BUILDING_MANAGER")?;
         manager.group()?
             .set_bool("^+2", building.is_some())?
             .set_bool("^+5", building.is_some())?
             .set_bool("^+6", region.owner().is_none())?
-            .set_record("BUILDING_BASE", building)?;
+            .set_record("BUILDING_BASE", building)?
+            .set_record("ESTATES", Some(estates))?;
 
         let mut record = layout.builder(SLOT_PATH)?;
         record.group()?
@@ -367,15 +399,52 @@ impl RegionWriter<'_, '_> {
         record.build()
     }
 
+    /// Writes the estates a slot's building gives (see [`EstateRules`]), numbered in writing order.
+    fn write_estates(&mut self, region: &RegionEntry, building: &str) -> Result<RecordNode> {
+        let path = format!("{SLOT_PATH}/REGION_BUILDING_MANAGER");
+        let mut estates = child(self.inputs.layout, &path, "ESTATES")?;
+        let owner_faction = self.building_owner(region);
+        for estate in self.rows.estates.estates_of(building) {
+            let number = self.region_estates.entry((region.key().to_owned(), estate.to_owned())).or_default();
+            *number += 1;
+            let owner = match self.rows.estates.table_owner(region.key(), estate, *number) {
+                Some(id) => self.character_id(|entry| *entry.id() == id),
+                None => faction_leader(self.inputs.index, &owner_faction).and_then(|leader| self.character_id(|entry| entry.id() == leader.id())),
+            };
+
+            let mut record = child(self.inputs.layout, &format!("{path}/ESTATES"), "ESTATE")?;
+            record.push_group()?
+                .set_u32("^+1", next_id(&mut self.next_estate))?
+                .set_u32("^+2", owner.unwrap_or_default())?
+                .set_str("^+3", estate)?;
+            estates.push_group()?
+                .set_str("^+1", estate)?
+                .set_record("ESTATE", Some(record.build()?))?;
+        }
+        estates.build()
+    }
+
+    /// Returns the runtime id of the first planned character whose table row matches.
+    fn character_id(&self, matches: impl Fn(&CharacterEntry) -> bool) -> Option<u32> {
+        self.forces.characters().iter().find(|character| character.entry().is_some_and(&matches)).map(|character| character.id())
+    }
+
+    /// Returns the faction that owns a region's buildings: its owner, or the first faction of the world for regions
+    /// without one.
+    fn building_owner(&self, region: &RegionEntry) -> String {
+        region.owner().as_deref()
+            .or_else(|| self.plan.factions().first().map(|faction| faction.key().as_str()))
+            .unwrap_or_default()
+            .to_owned()
+    }
+
     /// Writes a building of a region slot (`BUILDING_BASE`).
     ///
     /// Buildings of unowned regions belong to the first faction of the world. The two floats of the record (meaning
     /// unknown) are the level's `create_time`, raised to its `level` plus 3, plus 1 in the primary slot.
     fn write_building(&mut self, region: &RegionEntry, building: &str, in_primary_slot: bool) -> Result<RecordNode> {
-        let owner = region.owner().as_deref()
-            .or_else(|| self.plan.factions().first().map(|faction| faction.key().as_str()))
-            .unwrap_or_default();
-        let government = self.rows.governments.get(owner).map(String::as_str).unwrap_or_default();
+        let owner = self.building_owner(region);
+        let government = self.rows.governments.get(&owner).map(String::as_str).unwrap_or_default();
         let (create_time, level) = self.rows.building_levels.get(building).copied()
             .ok_or_else(|| RLibError::StartposInvalidValue("building_levels".to_owned(), "level_name".to_owned(), building.to_owned()))?;
         let value = create_time.max(level + BUILDING_BASE_VALUE_OFFSET + i64::from(in_primary_slot)) as f32;
@@ -386,7 +455,7 @@ impl RegionWriter<'_, '_> {
             .set_str("^+2", building)?
             .set_f32("^+3", value)?
             .set_f32("^+4", value)?
-            .set_str("^+5", owner)?
+            .set_str("^+5", &owner)?
             .set_str("^+6", government)?;
         record.build()
     }
@@ -580,4 +649,39 @@ fn horde_building_count(inputs: &WorldInputs) -> Result<u32> {
         }
     }
     Ok(count)
+}
+
+/// Returns the religion shares of a region from the percentages of its religions.
+///
+/// Shares are normalised, so percentages that don't add up to 100 still give a total of 1. The game computes them
+/// in single precision as `(percentage * 0.01) / (total * 0.01)`, which isn't always the same float as
+/// `percentage / total`. Regions without percentages have every religion in the same share (verified on Thrones).
+fn religion_shares(percentages: &[f32]) -> Vec<f32> {
+    let total = percentages.iter().sum::<f32>() * 0.01;
+    let even = 1.0 / percentages.len().max(1) as f32;
+    percentages.iter().map(|percentage| if total > 0.0 { percentage * 0.01 / total } else { even }).collect()
+}
+
+/// Returns the base GDP each building level gives: the values of its `building_effects_junction` effects whose
+/// `effect_bonus_value_basic_junction` bonus value is a base GDP one (`gdp_*`, not the `gdp_mod_*` modifiers). A region
+/// stores the sum of its buildings' (`SETTLEMENT+2`). Verified on Thrones: 228 of 229 regions.
+///
+/// # Errors
+///
+/// Returns an error if a table or column is missing.
+fn building_gdp(tables: &StartposTables) -> Result<HashMap<String, i64>> {
+    let mut effects = HashSet::new();
+    for row in tables.table("effect_bonus_value_basic_junction")?.rows() {
+        let bonus = row.str("bonus_value_id")?;
+        if bonus.starts_with(GDP_BONUS_PREFIX) && !bonus.starts_with(GDP_MODIFIER_PREFIX) {
+            effects.insert(row.str("effect")?.into_owned());
+        }
+    }
+    let mut gdp = HashMap::new();
+    for row in tables.table("building_effects_junction")?.rows() {
+        if effects.contains(row.str("effect")?.as_ref()) {
+            *gdp.entry(row.str("building")?.into_owned()).or_default() += row.number("value")? as i64;
+        }
+    }
+    Ok(gdp)
 }

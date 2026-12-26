@@ -1245,6 +1245,39 @@ pub trait ReadBytes: Read + Seek {
         Ok(Vector4::new(x / 255.0, y / 255.0, z / 255.0, w / 255.0))
     }
 
+    /// This function tries to read a Vector of 4 f16 values from `self`, as f32 values, unchanged.
+    ///
+    /// Unlike [`Self::read_vector_4_f32_normal_from_vector_4_f16`], the first three components are not scaled by the fourth.
+    ///
+    /// It may fail if there are not enough bytes to read the value or `self` cannot be read.
+    ///
+    /// ```rust
+    /// use nalgebra::Vector4;
+    /// use std::io::Cursor;
+    ///
+    /// use rpfm_lib::binary::ReadBytes;
+    ///
+    /// let data = vec![
+    ///     0x0A, 0x3F,
+    ///     0x0A, 0x3F,
+    ///     0x0A, 0x3F,
+    ///     0x0A, 0x3F
+    /// ];
+    /// let mut cursor = Cursor::new(data);
+    /// let data = cursor.read_vector_4_f32_from_vector_4_f16().unwrap();
+    ///
+    /// assert_eq!(data, Vector4::new(1.7597656, 1.7597656, 1.7597656, 1.7597656));
+    /// assert_eq!(cursor.read_vector_4_f32_from_vector_4_f16().is_err(), true);
+    /// ```
+    fn read_vector_4_f32_from_vector_4_f16(&mut self) -> Result<Vector4<f32>> {
+        let x = self.read_f16()?.to_f32();
+        let y = self.read_f16()?.to_f32();
+        let z = self.read_f16()?.to_f32();
+        let w = self.read_f16()?.to_f32();
+
+        Ok(Vector4::new(x, y, z, w))
+    }
+
     /// This function tries to read a Vector of 4 f32 normalized values from `self`.
     ///
     /// It may fail if there are not enough bytes to read the value or `self` cannot be read.

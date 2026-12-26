@@ -66,6 +66,14 @@
 //!
 //! - `integration_assembly_kit`: Enable Assembly Kit raw table parsing
 //! - `integration_git`: Enable Git repository operations
+//! - `all_formats` (default): Enable every `format_*` feature below
+//! - `format_<module>`: Enable decoding and encoding of the format in [`files`]`::<module>`. One per format:
+//!   `anim`, `animpack` (enables `anims_table`, `anim_fragment_battle` and `matched_combat`), `anims_table`,
+//!   `anim_fragment_battle`, `matched_combat`, `group_formations`, `sound_bank`, `sound_bank_database`,
+//!   `sound_events`, `audio`, `uic`, `portrait_settings`, `font`, `atlas`, `dat`, `trade_routes`,
+//!   `unit_variant`, `hlsl_compiled` and `image` (pulls in the `image` and `dds` crates).
+//!   With a format disabled its module doesn't exist, but its files are still detected by
+//!   [`FileType`](files::FileType), and decoded as [`Unknown`](files::unknown::Unknown) raw data, so they're saved intact.
 //!
 //! # Examples
 //!

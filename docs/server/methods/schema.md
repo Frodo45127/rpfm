@@ -224,6 +224,7 @@ What's loaded of the dependencies of the selected game.
 | `vanilla_loaded` | `boolean` | yes | If the vanilla files of the game are loaded. |
 | `assembly_kit_loaded` | `boolean` | yes | If the tables of the game's Assembly Kit are loaded. |
 | `parent_files` | `integer` | yes | Amount of files loaded from the parent packs of the open packs. |
+| `hard_dependencies_only` | `boolean` | yes | Whether parent pack loading follows only hard dependencies (`enabled: true`), ignoring soft ones. |
 | `error` | `string` or `null` | no | Why the dependencies couldn't be fully loaded, like a missing or outdated dependencies cache, if they couldn't. |
 
 ### Type `PackSummary`

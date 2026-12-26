@@ -175,6 +175,10 @@ table_filter = 在此输入以过滤表格。也支持正则表达式 (Regex)！
 merge_tables = 合并表格
 merge_tables_new_name = 在此处填写新文件的名称。
 merge_tables_delete_option = 删除原始表格
+merge_tables_delta_merge = Delta merge（按行 Key 合并更改，而不是直接拼接各行）
+merge_conflicts_title = 解决合并冲突
+merge_conflicts_info = 以下行在多个待合并的数据表中存在不同的更改。请为每一处冲突选择要保留的值。
+merge_conflicts_keep_all_from = 全部采用 {"{"}{"}"} 中的值
 
 ## External FileDialog
 
@@ -220,6 +224,9 @@ tt_game_selected_launch_game = 尝试在 Steam 上启动当前选中的游戏。
 tt_game_selected_open_game_data_folder = 尝试在默认文件管理器中打开当前选中游戏的 Data 文件夹（如果存在）。
 tt_game_selected_open_game_assembly_kit_folder = 尝试在默认文件管理器中打开当前选中游戏的 Assembly Kit 文件夹（如果存在）。
 tt_game_selected_open_config_folder = 尝试打开 RPFM 的配置文件夹，其中包含 config/schemas/ctd 报告。
+tt_game_selected_shogun_2_complete_edition = 将 TW:Shogun 2 Complete Edition 设为当前游戏。
+tt_game_selected_pharaoh_dynasties = 将 TW:Pharaoh Dynasties 设为当前游戏。
+tt_game_selected_pharaoh = 将 TW:Pharaoh 设为当前游戏。
 tt_game_selected_warhammer_3 = 将 '全面战争：战锤 3 (TW:Warhammer 3)' 设为 '当前游戏 (Game Selected)'。
 tt_game_selected_troy = 将 '全面战争传奇：特洛伊 (TW:Troy)' 设为 '当前游戏'。
 tt_game_selected_three_kingdoms = 将 '全面战争：三国 (TW:Three Kingdoms)' 设为 '当前游戏'。
@@ -321,7 +328,7 @@ treeview_collapse_all = 全部折叠
 
 tt_context_menu_add_file = 向当前打开的 PackFile 添加一个或多个文件。现有文件不会被覆盖！
 tt_context_menu_add_folder = 向当前打开的 PackFile 添加一个文件夹。现有文件不会被覆盖！
-tt_context_menu_copy_to_pack = Copy the selected files/folders to another open PackFile.
+tt_context_menu_copy_to_pack = 将所选文件或文件夹复制到另一个已打开的 PackFile。
 tt_context_menu_check_tables = 检查当前打开的 PackFile 中的所有 DB 数据表是否存在依赖错误。
 tt_context_menu_new_folder = 打开创建空文件夹的对话框。由于 PackFile 的构建方式，如果文件夹保持为空，它们在保存时不会被保留。
 tt_context_menu_new_packed_file_anim_pack = 打开创建 AnimPack 的对话框。
@@ -382,8 +389,8 @@ context_menu_add_file = 添加文件
 context_menu_add_files = 添加多个文件
 context_menu_add_folder = 添加文件夹
 context_menu_add_folders = 添加多个文件夹
-context_menu_copy_to_pack = Copy To Pack
-context_menu_copy_to_pack_no_packs = No other packs open
+context_menu_copy_to_pack = 复制到 Pack
+context_menu_copy_to_pack_no_packs = 没有其他已打开的 Pack
 context_menu_extract_packfile = 提取 PackFile
 
 context_menu_new_folder = 创建文件夹
@@ -574,6 +581,17 @@ settings_font_title = 字体设置
 
 title_success = 成功！
 title_error = 错误！
+title_flatpak_permissions = 缺少 Flatpak 权限
+flatpak_permissions_missing = <p>RPFM 正以 Flatpak 方式运行，以下路径属于另一个 Flatpak 应用：</p>
+    <ul>{"{"}{"}"}</ul>
+    <p>Flatpak 的 <i>host</i> 文件系统权限不包含其他 Flatpak 应用的数据文件夹。因此，即使文件选择对话框允许选择这些路径，RPFM 仍无法读取它们。</p>
+    <p>要授予 RPFM 访问权限，请关闭 RPFM，在终端中运行以下命令（或在 Flatseal 中配置相同的路径），然后重新启动 RPFM：</p>
+    <p><code>{"{"}{"}"}</code></p>
+flatpak_permissions_copy = 复制命令
+title_server_blocked = rpfm_server 未响应
+server_blocked_by_windows = <p>RPFM 后端（<b>rpfm_server.exe</b>）启动时间过长。</p>
+    <p>这通常表示 Windows 安全功能或杀毒软件因该程序未签名而阻止了它。</p>
+    <p>请在安全软件中允许 <b>rpfm_server.exe</b>（或 RPFM 所在文件夹），然后重新启动 RPFM。</p>
 rename_move_instructions = <p>非常简单：</p>
     <ul>
         <li>操作模式：</li>
@@ -680,6 +698,7 @@ context_menu_paste_as_new_row = 粘贴为新行
 
 gen_loc_diagnostics = 诊断 (Diagnostics)
 diagnostics_button_check_packfile = 检查 PackFile
+diagnostics_check_progress = 诊断：%p%
 diagnostics_button_check_current_packed_file = 仅检查打开的 PackedFile
 diagnostics_button_error = 错误 (Error)
 diagnostics_button_warning = 警告 (Warning)
@@ -1140,6 +1159,8 @@ new_tip = 新建快速笔记
 tip_edit = 编辑快速笔记
 tip_delete = 删除快速笔记
 toggle_quick_notes = 切换快速笔记
+open_in_other_pane = 移至另一分栏
+merge_panes = 合并分栏
 
 debug_colour_light_label = 浅色主题
 debug_colour_dark_label = 深色主题
@@ -1495,8 +1516,63 @@ translator_info = 它是如何工作的？
 translator_move_selection_up = 上移
 translator_move_selection_down = 下移
 translator_copy_from_source = 从来源复制
+translator_clear_translation = 清空译文
 translator_import_from_translated_pack = 从已翻译的 Pack 导入
-translator_language = 语言:
+translator_batch_translate = 自动翻译所有待更新行
+translator_batch_translate_deepl = 使用 DeepL 自动翻译所有待更新行
+translator_batch_translate_ai = 使用 AI 自动翻译所有待更新行
+translator_batch_translate_google = 使用 Google Translate 自动翻译所有待更新行
+translator_batch_translate_overwrite = 覆盖已有的待更新译文
+translator_batch_cancel = 取消
+translator_batch_progress = 已处理 {"{"}{"}"} 行，共 {"{"}{"}"} 行…
+translator_batch_results_title = 批量自动翻译结果
+translator_batch_results = 已翻译：{"{"}{"}"}<br/>失败：{"{"}{"}"}<br/>未处理（已取消）：{"{"}{"}"}
+translator_batch_deepl_glossary = 正在准备 DeepL 术语表…
+translator_batch_results_deepl_glossary_failed = <br/><br/>无法将术语表保存到 DeepL，已改为作为提示发送：{"{"}{"}"}
+translator_batch_results_failed = <br/><br/>翻译失败的行将保留原有状态。点击“显示详细信息（Show Details...）”可查看这些行及各自的失败原因。
+translator_language = 目标语言：
+translator_source_language = 源语言：
+translator_source_language_dialog_title = 翻译来源
+translator_source_language_dialog_label = 请选择要从哪种语言翻译：
+translator_vanilla_source_title = 源语言的原版文本
+translator_vanilla_source_missing = RPFM 未找到游戏的 {"{"}{"}"} 文本，因此不会自动翻译与原版内容相同的行。<br/><br/>
+    要获取这些文本，请在 Steam 中将游戏语言改为 {"{"}{"}"}（属性 → 通用 → 语言），等待下载完成，然后以 {"{"}{"}"} 为源语言重新打开翻译器。RPFM 会保存这些文本，之后即可将游戏改回原先的语言。
+translator_vanilla_source_generated = 已保存原版 {"{"}{"}"} 文本。现在可以在 Steam 中将游戏改回原先的语言，然后重新打开翻译器。
+translator_version = 格式版本：
+translator_version_tooltip = 文件在磁盘上保存时使用的格式版本。v0 为旧格式，兼容旧版工具；v1 为当前格式，可保存源语言、作者、术语表和自动翻译标记。只有 v1 支持英语以外的源语言。更改此项后，下次保存将以所选格式重写文件。
+translator_version_0 = 0（旧格式）
+translator_version_1 = 1（当前格式）
+translator_authors = 译者：
+translator_authors_tooltip = 参与此翻译的译者列表，使用英文逗号分隔。
+translator_authors_unsupported = 保存译者信息需要格式版本 1。旧格式无法存储这些信息。
+translator_glossary_title = 术语表
+translator_glossary_toggle = 术语表
+translator_glossary_toggle_tooltip = 显示或隐藏术语表。术语表为特定词语指定首选译法，供 DeepL 和 AI 翻译参考。Google Translate 不支持此功能。
+translator_glossary_unsupported = 保存术语表需要格式版本 1。旧格式无法存储术语表。
+translator_glossary_hide = 隐藏术语表
+translator_use_deepl_glossary = 使用 DeepL 术语表。启用后，DeepL 翻译会将术语表保存到您的 DeepL 账号（每个 Pack 的每组源语言与目标语言对应一份，术语表变更时会同步更新），使 DeepL 按指定术语翻译。禁用后，术语表仅作为提示发送。
+translator_glossary_source = 原文术语
+translator_glossary_translation = 译文
+translator_submit_to_hub = 提交至 Translation Hub
+translator_submit_to_hub_tooltip = 保存此翻译并以 pull request 提交至 Translation Hub，供其他人使用。需要 GitHub 账号。
+translator_submit_title = 提交至 Translation Hub
+translator_submit_intro = RPFM 会为此译文在 Translation Hub 创建 pull request。若已有尚未关闭的 pull request，则会更新它。
+translator_submit_summary = <b>游戏：</b>{"{"}{"}"}<br/><b>Pack：</b>{"{"}{"}"}<br/><b>语言：</b>{"{"}{"}"} -> {"{"}{"}"}<br/><b>格式版本：</b>{"{"}{"}"}<br/><b>已翻译行数：</b>{"{"}{"}"} / {"{"}{"}"}
+translator_submit_pending_warning = 仍有 {"{"}{"}"} 行需要翻译，玩家将看到这些行的原文。
+translator_submit_auto_warning = 有 {"{"}{"}"} 行由自动翻译生成，尚未人工审校。
+translator_submit_authors_placeholder = 填写用于署名的名字（多位译者用英文逗号分隔）
+translator_submit = 提交
+translator_submit_progress = 正在提交翻译。大型翻译文件可能需要几分钟…
+translator_submit_created = 已为您的翻译创建 pull request，Translation Hub 维护者将进行审核。
+translator_submit_updated = 已更新您为此翻译创建的未关闭 pull request。
+translator_submit_open = 打开 pull request
+translator_submit_sign_in_failed = GitHub 仍然拒绝登录。请在设置中退出账号后重新登录。
+translator_help_toggle = 帮助
+translator_help_toggle_tooltip = 显示或隐藏快速入门说明。
+translator_preview_toggle = 预览
+translator_preview_toggle_tooltip = 显示或隐藏原文和译文的格式化预览（游戏内样式）。
+translator_behavior_toggle = 自动翻译设置
+translator_behavior_toggle_tooltip = 显示或隐藏选中行时触发的自动翻译设置。
 
 updater_title = 更新管理器
 updater_info_title = 信息
@@ -1554,8 +1630,19 @@ updater_update_schemas_updating = 正在更新，请稍候...
 updater_update_twautogen_updating = 正在更新，请稍候...
 updater_update_old_ak_updating = 正在更新，请稍候...
 special_stuff_build_starpos = 构建 Startpos
+special_stuff_extract_startpos = 提取 Startpos 数据表
+special_stuff_extract_startpos_none = 此 Pack 中没有 Startpos
+extract_startpos_in_progress_message = 正在提取 Startpos 数据表…
+special_stuff_keep_startpos_campaign = 在 Startpos 数据表中仅保留一个战役
+special_stuff_keep_startpos_campaign_none = 已打开的 Pack 的 Startpos 数据表中找不到战役
+are_you_sure_keep_startpos_campaign = 此操作会从 Pack 的 Startpos 数据表中移除不属于所选战役的行（与 Assembly Kit 在构建 Startpos 前的处理方式相同），并删除清空后的数据表。确定继续吗？
 games_closed = 当游戏关闭时点击此项
 build_starpos = 构建 Startpos
+generate_starpos = 使用 RPFM 生成（实验性）
+generate_starpos_in_progress_message = 正在生成 Startpos，可能需要几秒钟…
+startpos_validation_in_progress_message = 正在检查 Startpos 数据表…
+startpos_validation_errors = Startpos 数据表存在会导致构建失败或卡住的错误。请修正以下问题后重试：
+startpos_validation_warnings = Startpos 数据表存在问题。游戏会丢弃受影响的行或值以继续运行（见详情）。仍要构建 Startpos 吗？
 build_starpos_instructions = <p>说明：</p>
     <ul>
         <li>这仅在 Windows 下经过测试。不知道在 Linux 构建上是否有效。
@@ -1584,6 +1671,8 @@ build_starpos_instructions = <p>说明：</p>
         <li>全面战争：幕府将军 2 (Shogun 2)。</li>
     </ul>
     <p>如果它不在此列表中，则表示尚未经过测试，可能有效……也可能无效，因此如果您使用它发现任何问题请报告。如果显示“部分”，这意味着我对其进行了一些有限的测试，它有效，但可能仍然包含错误，所以如果您使用它并且某些功能不起作用，请报告。</p>
+
+    <p>Attila 可勾选 <b>使用 RPFM 生成</b>，由 RPFM 构建 Startpos。这样更快，且无须将 Pack 保存到 /data。此功能仍处于实验阶段，请在游戏中验证生成结果。</p>
 
 campaign_id = 战役 ID (Campaign ID):
 process_hlp_spd_data = 处理 HLP 和 SPD 数据
@@ -1620,6 +1709,28 @@ filter_variant_both = 两者
 
 label_lua_invalid_key = Lua 脚本中无效的表格值
 text_invalid_key_explanation = 在被标记为从数据表使用值的 lua 表格中，存在不在该数据表中的值。这意味着如果您假设这些值都存在于数据表中并最终使用它们，则脚本可能会崩溃。
+label_lua_syntax_error = Lua 语法错误
+text_lua_syntax_error_explanation = 无法解析此 Lua 脚本。游戏将无法加载它，其中的代码也不会执行。
+label_lua_unknown_method = 未知的 Lua 方法
+text_lua_unknown_method_explanation = 对已知类型的对象调用了一个方法，但 Assembly Kit 的脚本文档未列出该类型的这个方法，已打开的脚本也均未定义此方法。通常是方法名称拼写有误，脚本执行到这一行时会报错。
+label_lua_wrong_argument_count = Lua 参数数量错误
+text_lua_wrong_argument_count_explanation = 根据 Assembly Kit 的脚本文档，调用某个有文档记录的函数时，传入的参数多于它接受的数量，或少于它要求的数量。
+label_lua_unknown_event = 未知的 Lua 事件
+text_lua_unknown_event_explanation = 监听器注册的事件既不会由游戏触发，也不会由任何已打开的脚本触发，因此这个监听器永远不会运行。
+context_menu_run_lua_tests = 运行 Lua 测试
+lua_tests_title = Lua 测试结果
+lua_tests_running_title = 正在运行 Lua 测试
+lua_tests_running = 正在运行 {"{"}{"}"} 的测试…
+lua_tests_summary = {"{"}{"}"} 项测试通过，{"{"}{"}"} 项失败。
+lua_tests_file_summary = {"{"}{"}"} 项通过，{"{"}{"}"} 项失败
+lua_tests_column_test = 测试
+lua_tests_column_result = 结果
+lua_tests_passed = 通过
+lua_tests_failed = 失败
+lua_tests_errors = 错误
+lua_tests_unmocked_calls = 未记录在文档中的调用，返回占位值
+lua_tests_output = 输出
+lua_tests_boot_errors = 启动时其他脚本的错误，不计为测试失败
 translation_download_error = 尝试下载最新 mod 翻译时出错: {"{"}{"}"}。
 reload_renderer = 重新加载 3D 渲染器
 settings_enable_renderer = 启用 3D 渲染器
@@ -1674,39 +1785,42 @@ invalid_file_name_explanation = Windows 不允许文件名中包含某些符号�
 
 audio_wem_warning_label = <p><b style="color:red;">警告：音频播放器尚不支持 .wem 文件。</b></p>
 
-optimizer_instructions_label = <h3>您确定要优化此 PackFile 吗？</h3>
-    <p>
-        对于那些不知道这是什么的人，根据您在此对话框右侧选择的选项，它会执行以下操作：
-        <ul>
-            <li><b>Pack:</b></li>
+optimizer_instructions_label = <h3>确定要优化此 PackFile 吗？</h3>
+    <p>根据右侧勾选的选项，将执行以下操作：</p>
+    <ul>
+        <li><b>Pack：</b>
             <ul>
-                <li><b>删除从父级/原版文件中直接复制且未做更改的文件。</b></li>
+                <li>删除与父级或原版文件完全相同、未经修改的文件。</li>
+                <li>删除路径仅大小写不同且内容相同的重复文件。</li>
+                <li><b>压缩 Pack：</b>使用游戏支持的最新压缩格式，下次保存时写入压缩后的 Pack。</li>
+                <li><b>加密 Pack：</b>同时启用索引和数据加密，下次保存时写入加密后的 Pack。仅支持 Pack 加密的游戏可用。</li>
             </ul>
-            <li><b>DB/Loc 文件:</b></li>
+        </li>
+        <li><b>DB/Loc 文件：</b>
             <ul>
-                <li><b>分析数据核心化 (datacored) 的数据表，并将其删除的键导入 twad_key_deletes（仅限战锤 3）。</b></li>
-                <li><b>删除重复的条目</b>（除非数据表是 datacoring 或它们位于不同的文件中）。</li>
-                <li><b>删除与原版或父文件未发生更改的条目</b>（除非数据表是 datacoring）。</li>
-                <li><b>删除与默认值未发生更改的条目</b>（除非数据表是 datacoring）。</li>
-                <li><b>删除空的 DB 或 Loc 数据表。</b></li>
+                <li>分析进行 Datacoring 的数据表，并将被删除行的 Key 导入 twad_key_deletes（仅限 WH3）。</li>
+                <li>删除重复条目，但进行 Datacoring 的数据表或分属不同文件的条目除外。</li>
+                <li>删除与原版或父级文件内容相同的条目，进行 Datacoring 的数据表除外。</li>
+                <li>删除与默认值相同的条目，进行 Datacoring 的数据表除外。</li>
+                <li>删除空的 DB 或 Loc 数据表。</li>
             </ul>
-            <li><b>文本文件:</b></li>
+        </li>
+        <li><b>文本文件：</b>
             <ul>
-                <li><b>删除地图文件夹中未使用的 XML 文件</b>，这是 bob 导出地图 pack 时产生的副产品。</li>
-                <li><b>删除 prefab 文件夹中未使用的 XML 文件</b>，这是 bob 导出 prefabs 时产生的副产品。</li>
-                <li><b>删除 .agf 文件</b>，这是 bob 导出模型时产生的副产品。</li>
-                <li><b>删除 .model_statistics 文件</b>，这是 bob 导出模型时产生的副产品。</li>
+                <li>删除 BOB 导出地图 Pack 时生成的无用 XML 文件。</li>
+                <li>删除 BOB 导出 Prefab 时生成的无用 XML 文件。</li>
+                <li>删除 BOB 导出模型时生成的无用 .agf 和 .model_statistics 文件。</li>
             </ul>
-            <li><b>肖像设置文件:</b></li>
+        </li>
+        <li><b>Portrait Settings 文件：</b>
             <ul>
-                <li><b>删除肖像设置文件中未使用/无效的变体和艺术集。</b></li>
-                <li><b>删除肖像设置变体中空的掩码 (Masks)。</b></li>
-                <li><b>删除空的肖像设置文件</b>（仅限 .bin 文件，保留 .xml 文件以防您使用 selfie）。</li>
-                <li><b>删除空的肖像设置文件。</b></li>
+                <li>删除未使用或无效的 Variant 和 Art Set。</li>
+                <li>删除 Variant 中空的 Mask。</li>
+                <li>删除空的 Portrait Settings 文件，仅删除 .bin，并保留 .xml 供 selfie 使用。</li>
             </ul>
-        </ul>
-        所以，您确定要这样做吗？
-    </p>
+        </li>
+    </ul>
+    <p>确定继续吗？</p>
 
 translator_key = 键:
 context = 上下文
@@ -1736,6 +1850,21 @@ translator_translate_with_deepl = 使用 DeepL 翻译
 
 settings_deepl_api_key = DeepL API Key:
 tt_deepl_api_key_tip = DeepL API Key。您必须从 DeepL 获取，它是免费的。
+settings_github_title = GitHub
+settings_github_account = GitHub 账号：
+tt_settings_github_account = 用于以 pull request 将翻译提交至 Translation Hub。登录时会在浏览器中打开 GitHub，您需要输入代码来授权 RPFM。RPFM 将登录凭据保存在系统 keyring 中。
+settings_github_sign_in = 登录
+settings_github_sign_out = 退出登录
+settings_github_not_signed_in = 未登录
+settings_github_signed_in_as = 已登录为 {"{"}{"}"}
+settings_github_unavailable = 不可用（悬停查看详情）
+github_sign_in_title = 使用 GitHub 登录
+github_sign_in_intro = RPFM 已在浏览器中打开 GitHub。请在该页面输入以下代码，授权 RPFM 为您提交翻译。代码已复制到剪贴板。
+github_sign_in_waiting = 正在等待您在 GitHub 上授权 RPFM…
+github_sign_in_copy = 复制代码
+github_sign_in_open = 重新打开 GitHub
+github_sign_in_expired = 登录代码在授权完成前已过期，请重新登录。
+github_sign_in_denied = GitHub 登录授权被拒绝。
 is_numeric = 是数值
 
 label_file_duplicated = 文件重复
@@ -1842,24 +1971,24 @@ filter_bar_add_chip = 将输入内容添加为新的过滤芯片
 filter_bar_settings = 过滤器设置
 filter_bar_help = 过滤语法帮助
 filter_help_title = 过滤语法
-filter_help_body = <p>在输入框中输入过滤条件，然后按 <b>Enter</b>（或 <b>+</b> 按钮）将其转换为可移除的过滤芯片。</p>
+filter_help_body = <p>在输入框中输入筛选条件，然后按 <b>Enter</b>（或 <b>+</b> 按钮）将其转换为可移除的筛选条件（Chip）。</p>
     <p>语法规则（值之后的所有内容都是可选的）：</p>
-    <pre>[!] [列名:]值 [/i] [/r] [/s] [/n] [/source|/lookup|/both] [@组号]</pre>
+    <pre>[!] [column:]value [/i] [/r] [/s] [/n] [/source|/lookup|/both] [@group]</pre>
     <p><b>示例</b></p>
     <ul>
-    <li><code>ork</code> — 匹配任意列中包含 "ork" 的文本（不区分大小写的正则表达式）</li>
+    <li><code>ork</code> — 匹配任意列中包含 "ork" 的文本（不区分大小写的 Regex）</li>
     <li><code>faction:ork</code> — 仅在 "Faction" 列中匹配</li>
     <li><code>!faction:ork</code> — 排除 Faction 列中包含 "ork" 的行</li>
-    <li><code>cost:^1\d+$ /s</code> — 在 Cost 列中使用区分大小写的正则表达式</li>
-    <li><code>name:foo /n</code> — 精确匹配文本 "foo"，不使用正则表达式</li>
-    <li><code>name:dwarf /lookup</code> — 匹配查找解析后的值，而非原始值</li>
-    <li><code>faction:ork @1</code> — 将此芯片分配到第 1 组</li>
+    <li><code>cost:^1\d+$ /s</code> — 在 Cost 列中使用区分大小写的 Regex</li>
+    <li><code>name:foo /n</code> — 按字面文本匹配 "foo"，不使用 Regex</li>
+    <li><code>name:dwarf /lookup</code> — 匹配 Lookup 解析后的值，而非原始值</li>
+    <li><code>faction:ork @1</code> — 将此筛选条件分配到第 1 组</li>
     <li><code>cost:&gt;100</code> — 数值比较：Cost 大于 100</li>
     <li><code>cost:&lt;=50</code> — 数值比较：Cost 小于或等于 50</li>
     </ul>
-    <p><b>数值比较</b>：在数字列上，值可以以 <code>&gt;</code>、<code>&lt;</code>、<code>&gt;=</code>、<code>&lt;=</code>、<code>=</code> 或 <code>!=</code> 开头，后跟数字（例如 <code>&gt;1</code>、<code>=5</code>、<code>!=0</code>）。芯片将仅保留满足比较条件的行。</p>
-    <p><b>分组</b>：相同 <code>@N</code> 的芯片以 AND 组合；不同分组以 OR 组合。默认分组为 0。</p>
-    <p>您也可以在创建芯片后通过点击其<b>齿轮</b>按钮来微调芯片的各项设置。</p>
+    <p><b>数值比较</b>：在数字列上，值可以以 <code>&gt;</code>、<code>&lt;</code>、<code>&gt;=</code>、<code>&lt;=</code>、<code>=</code> 或 <code>!=</code> 开头，后跟数字（例如 <code>&gt;1</code>、<code>=5</code>、<code>!=0</code>）。筛选条件将仅保留满足比较条件的行。</p>
+    <p><b>分组</b>：相同 <code>@N</code> 的筛选条件以 AND 组合；不同分组以 OR 组合。默认情况下，每个新条件各自成组，各组按 OR 组合；启用设置中的“新筛选条件默认加入上一组”后，新条件会加入已有分组中编号最大的一组，与组内条件按 AND 组合。</p>
+    <p>您也可以在创建筛选条件后通过点击其<b>齿轮</b>按钮来微调筛选条件的各项设置。</p>
 filter_chip_remove = 移除此过滤
 filter_chip_options = 过滤选项
 filter_chip_not = 取反 (NOT)
@@ -1926,6 +2055,10 @@ settings_paths_config = 配置文件夹*
 settings_paths_config_ph = RPFM 配置数据的自定义文件夹。留空则使用默认系统配置文件夹。已有数据不会自动迁移。
 tt_settings_clean_ui_tip = 勾选此项以隐藏 UI 中的非必要部分。
 tt_settings_single_pack_mode_tip = 勾选此项以同时只保持一个 Pack 打开。打开新 Pack 时会先关闭已打开的 Pack。
+settings_global_search_collapse_results = 默认折叠全局搜索结果
+tt_settings_global_search_collapse_results_tip = 勾选后，全局搜索结果默认保持折叠，不再自动展开各文件的匹配项。
+settings_global_search_auto_select_open_packs = 在全局搜索中自动选中已打开的 Pack
+tt_settings_global_search_auto_select_open_packs_tip = 勾选后，新打开的 Pack 会自动被选为全局搜索来源。取消勾选后，需要手动选择。
 
 ### Settings - Colours
 
@@ -1976,6 +2109,8 @@ tt_settings_use_debug_view_unit_variant_tip = 为单位变体编辑器使用调�
 tt_settings_use_debug_view_group_formations_tip = 为阵型组 (Group Formations) 文件使用调试视图而非编辑器。
 settings_ui_show_table_toolbar_label = 显示表格操作工具栏
 tt_settings_ui_show_table_toolbar_tip = 在每个表格视图顶部显示工具栏，将右键菜单操作以按钮形式呈现。新打开的表格视图会应用更改；已打开的视图需重新打开。
+settings_ui_table_filter_new_chips_share_group_label = 新筛选条件默认加入上一组
+tt_settings_ui_table_filter_new_chips_share_group_tip = 启用后，未显式指定 @group 的新筛选条件会加入已有分组中编号最大的一组，与该组条件按 AND 组合。默认禁用：每个新条件单独分组，与其他分组按 OR 组合。无论选择哪种默认行为，都可以使用 @N 后缀或齿轮菜单中的分组选项，为单个条件指定分组。
 
 ### Table Filter Flags
 
@@ -2047,9 +2182,10 @@ build_ceo_instructions = <p>说明：</p>
     <ul>
         <li>仅在 Windows 下经过测试。</li>
         <li>在设置中正确配置 Assembly Kit 路径。</li>
-        <li>在 RPFM 中从 Assembly Kit 依赖项导入所有必要的 CEO 文件。</li>
-        <li>进行所需更改，然后点击 <b>构建 CEO (Build CEO)</b> 按钮。这将打开 BOB——如果构建成功，BOB 将关闭；如果 CEO 中存在错误，BOB 将保持打开。</li>
-        <li>完成后，点击 <b>导入 CCD (Import CCD)</b>，它会将 <b>ceo_data.ccd</b> 导入到 <b>campaigns/</b> 文件夹中。</li>
+        <li>在 RPFM 中从 Assembly Kit 依赖项导入所需的 CEO 文件。</li>
+        <li>CEO 数据表必须位于 Pack 的 <b>ceo_db/</b> 文件夹中。构建时会忽略 <b>db/</b> 中的数据表。</li>
+        <li>完成修改后，点击 <b>构建 CEO</b>。这会打开 BOB。构建成功后 BOB 会关闭，CEO 中有错误时则会保持打开。</li>
+        <li>完成后，点击 <b>导入 CCD</b>，将 <b>ceo_data.ccd</b> 导入 <b>campaigns/</b> 文件夹。</li>
     </ul>
 build_ceo_import = 导入 CCD
 build_ceo_done = BOB 完成 - 导入 CCD
@@ -2057,6 +2193,7 @@ build_ceo_done = BOB 完成 - 导入 CCD
 ### Optimizer - Extra
 
 optimizer_pack_apply_compression = 压缩 Pack
+optimizer_pack_apply_encryption = 加密 Pack
 optimizer_pack_remove_duplicated_files = 删除重复文件
 
 ### Feedback Dialog

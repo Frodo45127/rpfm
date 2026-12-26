@@ -618,6 +618,10 @@ pub enum RLibError {
     #[error("Operation not allowed: destiny is blank for your file.")]
     EmptyDestiny,
 
+    /// Container path rejected during extraction because it could escape the destination directory.
+    #[error("Cannot extract file with unsafe path: \"{0}\".")]
+    InvalidExtractPath(String),
+
     /// No packs provided to operation.
     #[error("No Packs provided.")]
     NoPacksProvided,
@@ -900,18 +904,22 @@ pub enum RLibError {
     LzmaError(#[from] lzma_rs::error::Error),
 
     /// Wrapper for [`image::ImageError`] errors.
+    #[cfg(feature = "format_image")]
     #[error(transparent)]
     ImageError(#[from] image::ImageError),
 
     /// Wrapper for [`dds::DecodingError`] errors.
+    #[cfg(feature = "format_image")]
     #[error(transparent)]
     DDSDecError(#[from] dds::DecodingError),
 
     /// Wrapper for [`dds::EncodingError`] errors.
+    #[cfg(feature = "format_image")]
     #[error(transparent)]
     DDSEncError(#[from] dds::EncodingError),
 
     /// DDS colour format not supported.
+    #[cfg(feature = "format_image")]
     #[error("Unsupported colour format for DDS files.")]
     DecodingDDSColourFormatUnsupported,
 }

@@ -36,7 +36,7 @@ impl Cs2Parsed {
             for _ in 0..data.read_u32()? {
                 vec.push(data.read_i16()?);
             }
-            destruct.bin_data.push(vec);
+            destruct.action_vfx_triangles.push(vec);
         }
 
         piece.destructs.push(destruct);
@@ -56,11 +56,11 @@ impl Cs2Parsed {
                     vfx.matrix_1.encode(buffer, &None)?;
                 }
 
-                buffer.write_u32(destruct.bin_data.len() as u32)?;
-                for bin_data in &destruct.bin_data {
-                    buffer.write_u32(bin_data.len() as u32)?;
-                    for bin_data in bin_data {
-                        buffer.write_i16(*bin_data)?;
+                buffer.write_u32(destruct.action_vfx_triangles.len() as u32)?;
+                for triangles in &destruct.action_vfx_triangles {
+                    buffer.write_u32(triangles.len() as u32)?;
+                    for triangle in triangles {
+                        buffer.write_i16(*triangle)?;
                     }
                 }
             }

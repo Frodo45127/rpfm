@@ -53,7 +53,6 @@ fn test_plan_numbers_generals_then_garrisons() {
         (4, None, Some(2)),
         (5, None, Some(3)),
         (6, None, Some(4)),
-        (7, None, Some(5)),
     ]);
     assert_eq!(forces, vec![
         (1, ForceKind::Army, None, 0),
@@ -61,7 +60,6 @@ fn test_plan_numbers_generals_then_garrisons() {
         (3, ForceKind::GarrisonArmy, Some("reg_a1"), 3),
         (4, ForceKind::GarrisonNavy, Some("reg_a1"), 4),
         (5, ForceKind::GarrisonArmy, Some("reg_a2"), 5),
-        (6, ForceKind::GarrisonArmy, Some("reg_b1"), 6),
     ]);
     assert_eq!(force_plan.garrison_of("reg_a1", ForceKind::GarrisonNavy).map(|force| force.id()), Some(4));
 }
@@ -82,7 +80,7 @@ fn test_plan_numbers_units_by_force() {
     // command their first unit.
     assert_eq!(units(0), vec![("band", true, 2), ("levy", false, 1)]);
     assert_eq!(units(1), vec![("boat", false, 3), ("boat", false, 4)]);
-    assert_eq!(units(2), vec![("levy", true, 5), ("band", false, 6), ("levy", false, 7)]);
+    assert_eq!(units(2), vec![("band", true, 5), ("levy", false, 6), ("levy", false, 7)]);
     assert_eq!(force_plan.forces()[0].commander_unit_id(), Some(2));
     assert_eq!(force_plan.forces()[1].commander_unit_id(), None);
 }
@@ -130,4 +128,29 @@ fn test_plan_matches_the_game_startpos() {
 
     // The two known garrison exceptions (see garrisons_test.rs).
     assert_eq!(mismatches, vec!["att_fact_votadini".to_owned(), "att_fact_burgundii".to_owned()]);
+}
+
+#[test]
+fn test_armies_list_units_by_their_group_order() {
+    let tables = force_tables();
+    let index = fixture_index(&tables);
+    let faction = index.faction("fact_a").unwrap();
+    let mut force_plan = ForcePlan { list_rank: HashMap::from([("levy".to_owned(), 2), ("archer".to_owned(), 1)]), ..ForcePlan::default() };
+
+    let unit = |unit: &str, commands: bool| PlannedUnit { unit: unit.to_owned(), soldiers: FULL_UNIT, commands };
+    let army = force_plan.push_force(faction, ForceKind::Army, None, vec![unit("band", true), unit("levy", false), unit("archer", false)], 0);
+    let force = &force_plan.forces()[army];
+    let listed = force.units().iter().zip(force.unit_ids()).map(|(unit, id)| (unit.unit().as_str(), id)).collect::<Vec<_>>();
+
+    // The bodyguard stays first with the last id; the others keep their creation ids.
+    assert_eq!(listed, vec![("band", 3), ("archer", 2), ("levy", 1)]);
+}
+
+#[test]
+fn test_list_ranks_follow_the_unit_groupings() {
+    let mut tables = StartposTables::new();
+    add_table(&mut tables, "ui_unit_groupings", &["key", "order"], &[&["infantry", "1"], &["missile", "2"]]);
+    add_table(&mut tables, "main_units", &["unit", "ui_unit_group_land"], &[&["levy", "infantry"], &["archer", "missile"], &["boat", ""]]);
+
+    assert_eq!(list_ranks(&tables), HashMap::from([("levy".to_owned(), 1), ("archer".to_owned(), 2)]));
 }

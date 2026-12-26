@@ -68,3 +68,41 @@ fn test_hex_colours() {
     assert!(row.colour("short").is_err());
     assert!(row.colour("bad").is_err());
 }
+
+#[test]
+fn test_key_hash_matches_the_game() {
+    assert_eq!(key_hash(b""), 0xf73a_51c9);
+    assert_eq!(key_hash(b"989"), 0xf703_69f0);
+
+    // Bytes above 0x7f are sign-extended.
+    assert_eq!(key_hash(&[0xe9]), 0x08c5_ae20);
+}
+
+#[test]
+fn test_rows_in_key_order_follow_the_slots() {
+    let mut tables = StartposTables::new();
+    let rows = ["1000", "1009", "989", "999"].iter().map(|key| vec![text(key)]).collect::<Vec<_>>();
+    tables.add_rows("posts", &["key"], &rows).unwrap();
+
+    let table = tables.table("posts").unwrap();
+    let keys = table.rows_in_key_order("key").unwrap().iter().map(|row| row.str("key").unwrap().into_owned()).collect::<Vec<_>>();
+
+    assert_eq!(keys, ["1009", "1000", "989", "999"]);
+}
+
+#[test]
+fn test_hash_set_order_follows_buckets_then_insertion() {
+
+    // e and a share bucket 0 of 4, so they keep their insertion order.
+    assert_eq!(hash_set_order(["e", "b", "a"]), ["e", "a", "b"]);
+
+    // The fifth key grows the set to 9 buckets; repeated keys are kept once.
+    assert_eq!(hash_set_order(["a", "b", "c", "d", "e", "b"]), ["a", "c", "b", "e", "d"]);
+}
+
+#[test]
+fn test_hash_set_order_by_takes_any_hash() {
+
+    // Faction ids hashed like the game's faction sets: 32 goes to bucket 1, the others to bucket 2 in insertion order.
+    assert_eq!(hash_set_order_by([7, 31, 39, 32], |id| id ^ 0x4a54_5eed), [32, 7, 31, 39]);
+}
