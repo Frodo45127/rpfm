@@ -28,7 +28,15 @@
 //! [...]      DXBC shader blob, up to the end of the file
 //! ```
 //!
-//! Only version 4 is known, used by Rome 2's and Attila's DX11 shaders. The two games differ only in the signature.
+//! Version 4 is used by Rome 2's and Attila's DX11 shaders, which differ only in the signature, and by a few shaders of later games.
+//!
+//! Version 5 is used by the rest of the `.fxc` files of Warhammer II, Three Kingdoms and Warhammer III. It has a list of shaders
+//! instead of the single blob:
+//!
+//! ```text
+//! [u32]      shader count: 1, or 2 in some vertex shaders (the second one has no outputs)
+//! [...]      shaders: a DXBC shader blob each (u32 size and that many bytes)
+//! ```
 //!
 //! # Usage
 //!
@@ -57,6 +65,7 @@ pub const SIGNATURE: u32 = 0x075B_CD15;
 pub const SIGNATURE_ROME_2: u32 = 0xF8C5_DEAD;
 
 mod v4;
+mod v5;
 
 #[cfg(test)] mod fxc_test;
 
@@ -84,8 +93,11 @@ pub struct Fxc {
     /// Files the shader's source includes, in file order.
     includes: Vec<FxcInclude>,
 
-    /// The compiled shader: a DXBC blob, with its reflection data.
+    /// The compiled shader: a DXBC blob, with its reflection data. In version 5, the first one of the list.
     shader: Vec<u8>,
+
+    /// The rest of the shaders of the list, in file order. Only in version 5.
+    extra_shaders: Vec<Vec<u8>>,
 }
 
 /// A preprocessor define of a compiled shader.
@@ -132,6 +144,7 @@ impl Decodeable for Fxc {
 
         match fxc.version {
             4 => fxc.read_v4(data, extra_data)?,
+            5 => fxc.read_v5(data, extra_data)?,
             _ => return Err(RLibError::DecodingFxcUnsupportedVersion(fxc.version)),
         }
 
@@ -147,6 +160,7 @@ impl Encodeable for Fxc {
 
         match self.version {
             4 => self.write_v4(buffer, extra_data)?,
+            5 => self.write_v5(buffer, extra_data)?,
             _ => return Err(RLibError::EncodingFxcUnsupportedVersion(self.version)),
         }
 
