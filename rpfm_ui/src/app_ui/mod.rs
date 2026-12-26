@@ -4039,7 +4039,7 @@ impl AppUI {
         _pack_file_contents_ui: &Rc<PackFileContentsUI>,
         dependencies_ui: &Rc<DependenciesUI>,
     ) {
-        match run_job(&RebuildDependencies { only_parent_packs: true }).and_then(|_| call_api_async(&GetDependenciesInfo {})) {
+        match run_job(&RebuildDependencies { only_parent_packs: true, hard_dependencies_only: None }).and_then(|_| call_api_async(&GetDependenciesInfo {})) {
             Ok(dep_info) => {
                 let mut parent_build_data = BuildData::new();
                 parent_build_data.data = Some((ContainerInfo::default(), dep_info.parent_packed_files().to_vec()));
@@ -4205,7 +4205,7 @@ impl AppUI {
         UI_STATE.set_is_modified(false, app_ui, pack_file_contents_ui);
 
         // Force a dependency rebuild.
-        match run_job(&RebuildDependencies { only_parent_packs: true }).and_then(|_| call_api_async(&GetDependenciesInfo {})) {
+        match run_job(&RebuildDependencies { only_parent_packs: true, hard_dependencies_only: None }).and_then(|_| call_api_async(&GetDependenciesInfo {})) {
             Ok(response) => {
                 let mut parent_build_data = BuildData::new();
                 parent_build_data.data = Some((ContainerInfo::default(), response.parent_packed_files().to_vec()));

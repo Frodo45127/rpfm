@@ -287,6 +287,19 @@ impl IntoCallToolResult for JobToolResponse {
 #[tool_handler(router = self.tool_router)]
 impl rmcp::ServerHandler for McpServer {
 
+    /// Advertises only stateful MCP protocol revisions.
+    ///
+    /// Per SEP-2567, `2026-07-28` requests are served statelessly by `rmcp` (creating a fresh
+    /// session on every request), which breaks stateful tools like `open_packfiles` and `set_game_selected`.
+    fn supported_protocol_versions(&self) -> std::borrow::Cow<'static, [rmcp::model::ProtocolVersion]> {
+        std::borrow::Cow::Borrowed(&[
+            rmcp::model::ProtocolVersion::V_2024_11_05,
+            rmcp::model::ProtocolVersion::V_2025_03_26,
+            rmcp::model::ProtocolVersion::V_2025_06_18,
+            rmcp::model::ProtocolVersion::V_2025_11_25,
+        ])
+    }
+
     async fn discover(&self, _context: RequestContext<RoleServer>) -> Result<DiscoverResult, McpError> {
         Ok(DiscoverResult::from_server_info(self.supported_protocol_versions().into_owned(), self.get_info())
             .with_ttl_ms(MCP_CACHE_TTL_MS)
@@ -703,7 +716,7 @@ impl McpServer {
 
     #[tool(
         name = "pack_info",
-        description = "Get the details of an open pack: type, format version, compression, encryption flags, the packs it depends on, and its MyMod mode.",
+        description = "Get the details of an open pack: type, format version, compression, encryption flags, its dependency list (hard entries have `enabled: true` and are required by the game; soft entries have `enabled: false` and are only used by RPFM tools), and its MyMod mode.",
         annotations(read_only_hint = true),
         output_schema = schema_for_output::<PackDetails>(),
     )]
@@ -773,7 +786,7 @@ impl McpServer {
 
     #[tool(
         name = "rebuild_dependencies",
-        description = "Reload the dependencies of the selected game, like after changing the packs the open packs depend on. Runs as a job: waits up to 45 seconds and returns its state; if it's still running, call `wait_for_job`.",
+        description = "Reload the dependencies of the selected game, like after changing the packs the open packs depend on. Set `hard_dependencies_only: true` to follow only hard dependencies (`enabled: true`) when loading parent packs. Runs as a job: waits up to 45 seconds and returns its state; if it's still running, call `wait_for_job`.",
         annotations(read_only_hint = false, destructive_hint = false),
         output_schema = schema_for_output::<JobStatus>(),
     )]
@@ -1565,7 +1578,7 @@ Runs as a job: waits up to 45 seconds and returns its state, with the report as 
 
     #[tool(
         name = "update_pack",
-        description = "Change properties of an open pack: type, compression, encryption and timestamp flags, the packs it depends on, and its MyMod mode. Only the fields you set are changed.",
+        description = "Change properties of an open pack: type, compression, encryption and timestamp flags, the packs it depends on (preserve `enabled: true` for hard dependencies vs `enabled: false` for soft dependencies), and its MyMod mode. Only the fields you set are changed.",
         annotations(read_only_hint = false, destructive_hint = true),
         output_schema = schema_for_output::<PackDetails>(),
     )]
@@ -1839,7 +1852,10 @@ Workflow:
 
 Tips:
 - `update_pack` with `dependencies` lets you mark other mods as dependencies of your pack,
-  and `pack_info` shows the current ones.
+  and `pack_info` shows the current ones (`enabled: true` = hard dependency required by the game;
+  `enabled: false` = soft dependency only for RPFM diagnostics/parent files).
+- Pass `hard_dependencies_only: true` to `rebuild_dependencies` if you want `parent_files` to
+  include only hard dependencies at every level.
 - Columns returned by `table_info` and `table_definition` match the values of each row,
   in the same order.
 ",

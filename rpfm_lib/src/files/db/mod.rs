@@ -1352,6 +1352,24 @@ impl DB {
                 );
             }
 
+            // The "level" key column is not part of the combined key: only the remaining keys are concatenated, in twad order.
+            "character_skill_nodes_skill_locks_tables" => {
+                let level_pos = definition.column_position_by_name("level");
+                let key_cols = definition.key_column_positions_by_ca_order()
+                    .into_iter()
+                    .filter(|x| Some(*x) != level_pos)
+                    .collect::<Vec<_>>();
+
+                keys.extend(self.data()
+                    .iter()
+                    .map(|x| key_cols.iter()
+                        .map(|y| x[*y].data_to_string())
+                        .join("")
+                    )
+                    .collect::<Vec<_>>()
+                );
+            }
+
             // For anything else (single-keys and keys that follow the schemas without weird behavior), use the twad order.
             _ => {
                 let key_cols = definition.key_column_positions_by_ca_order();

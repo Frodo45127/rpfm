@@ -160,7 +160,7 @@ use std::collections::{HashMap, HashSet};
 use std::{fmt, fmt::{Debug, Display}};
 use std::fs::{DirBuilder, File};
 use std::io::{BufReader, Cursor, Read, Seek, SeekFrom, BufWriter, Write};
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 use crate::binary::{ReadBytes, WriteBytes};
 use crate::compression::{CompressionFormat, Decompressible};
@@ -883,6 +883,7 @@ pub trait Container {
     ///
     /// Returns an error if:
     /// - The specified container path doesn't exist
+    /// - A file's path would escape `destination_path`
     /// - Disk I/O operations fail
     /// - File decoding fails (for TSV export)
     ///
@@ -929,8 +930,10 @@ pub trait Container {
                     container_path.remove(0);
                 }
 
+                let rfile = self.files_mut().get_mut(&container_path).ok_or_else(|| RLibError::FileNotFound(container_path.to_string()))?;
+
                 let destination_path = if keep_container_path_structure {
-                    destination_path.to_owned().join(&container_path)
+                    enclosed_extract_path(destination_path, rfile.path_in_container_raw())?
                 } else {
                     destination_path.to_owned()
                 };
@@ -938,8 +941,6 @@ pub trait Container {
                 let mut destination_folder = destination_path.to_owned();
                 destination_folder.pop();
                 DirBuilder::new().recursive(true).create(&destination_folder)?;
-
-                let rfile = self.files_mut().get_mut(&container_path).ok_or_else(|| RLibError::FileNotFound(container_path.to_string()))?;
 
                 // If we want to extract as tsv and we got a db/loc, export to tsv.
                 if let Some(schema) = schema {
@@ -984,15 +985,18 @@ pub trait Container {
                     container_path.remove(0);
                 }
 
-                let mut rfiles = self.files_by_path_mut(&ContainerPath::Folder(container_path.clone()), case_insensitive);
-                for rfile in &mut rfiles {
-                    let container_path = rfile.path_in_container_raw();
-                    let destination_path = if keep_container_path_structure {
-                        destination_path.to_owned().join(container_path)
-                    } else {
-                        destination_path.to_owned()
-                    };
+                let rfiles = self.files_by_path_mut(&ContainerPath::Folder(container_path.clone()), case_insensitive);
 
+                // Validate every path up front so an unsafe entry aborts before anything is written.
+                let target_paths = rfiles.iter()
+                    .map(|rfile| if keep_container_path_structure {
+                        enclosed_extract_path(destination_path, rfile.path_in_container_raw())
+                    } else {
+                        Ok(destination_path.to_owned())
+                    })
+                    .collect::<Result<Vec<_>>>()?;
+
+                for (rfile, destination_path) in rfiles.into_iter().zip(target_paths) {
                     let mut destination_folder = destination_path.to_owned();
                     destination_folder.pop();
                     DirBuilder::new().recursive(true).create(&destination_folder)?;
@@ -3238,4 +3242,49 @@ impl<'a> EncodeableExtraData<'a> {
         extra_data.set_compression_format(cf);
         extra_data
     }
+}
+
+/// Resolves a container path inside `destination_path`, rejecting traversal and absolute paths.
+///
+/// # Arguments
+///
+/// * `destination_path` - Base directory on disk that extracted files must stay inside.
+/// * `container_path` - Relative path of the file inside the container.
+///
+/// # Returns
+///
+/// The validated target path under `destination_path`.
+///
+/// # Errors
+///
+/// Returns [`RLibError::InvalidExtractPath`] if `container_path` is empty, absolute, contains `..`,
+/// backslashes, null bytes, trailing slashes, or a Windows drive/UNC prefix.
+fn enclosed_extract_path(destination_path: &Path, container_path: &str) -> Result<PathBuf> {
+    if container_path.contains('\0') || container_path.contains('\\') {
+        return Err(RLibError::InvalidExtractPath(container_path.to_owned()));
+    }
+
+    let mut relative = PathBuf::new();
+    for segment in container_path.split('/') {
+
+        // Reject empty segments (`""`, leading/trailing `/`, `//`), `.`, `..`,
+        // and Windows trailing dot/space variants like `.. ` or `...`.
+        if segment.trim_end_matches([' ', '.']).is_empty() {
+            return Err(RLibError::InvalidExtractPath(container_path.to_owned()));
+        }
+
+        // Reject Windows drive prefixes (e.g. `C:` or `C:foo`) on every platform.
+        let bytes = segment.as_bytes();
+        if bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':' {
+            return Err(RLibError::InvalidExtractPath(container_path.to_owned()));
+        }
+
+        let mut components = Path::new(segment).components();
+        match (components.next(), components.next()) {
+            (Some(Component::Normal(part)), None) => relative.push(part),
+            _ => return Err(RLibError::InvalidExtractPath(container_path.to_owned())),
+        }
+    }
+
+    Ok(destination_path.join(relative))
 }
