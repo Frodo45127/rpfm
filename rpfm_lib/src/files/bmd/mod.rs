@@ -32,6 +32,7 @@
 //! - **Version 25**
 //! - **Version 26**
 //! - **Version 27**
+//! - **Versions 27 to 33, and 35** (Three Kingdoms). Their contents are in [`Bmd::tree()`], instead of in the lists.
 //!
 //! # File Contents
 //!
@@ -113,7 +114,7 @@ use serde_derive::{Serialize, Deserialize};
 
 use std::collections::HashMap;
 use std::fs::File;
-use std::io::{BufWriter, Write};
+use std::io::{BufWriter, SeekFrom, Write};
 use std::path::Path;
 
 use crate::binary::{ReadBytes, WriteBytes};
@@ -137,6 +138,7 @@ use self::camera_zones::CameraZones;
 use self::civilian_deployment_list::CivilianDeploymentList;
 use self::civilian_shelter_list::CivilianShelterList;
 use self::prop_list::PropList;
+use self::table::{BmdNode, read_tree, write_tree};
 use self::particle_emitter_list::ParticleEmitterList;
 use self::ai_hints::AIHints;
 use self::light_probe_list::LightProbeList;
@@ -206,6 +208,7 @@ mod grass_list_reference_list;
 mod water_outlines;
 
 pub mod common;
+pub mod table;
 mod v6;
 mod v23;
 mod v24;
@@ -227,7 +230,8 @@ mod v27;
 /// # Field Categories
 ///
 /// ## Core
-/// - `serialise_version`: File format version (23-27)
+/// - `serialise_version`: File format version (23-27, up to 35 in Three Kingdoms)
+/// - `tree`: Contents of a Three Kingdoms file, whose lists are empty
 ///
 /// ## Buildings & Objects
 /// - `battlefield_building_list` - Buildings inside the battlefield area
@@ -314,8 +318,11 @@ mod v27;
 #[derive(Default, PartialEq, Clone, Debug, Getters, MutGetters, Setters, Serialize, Deserialize)]
 #[getset(get = "pub", get_mut = "pub", set = "pub")]
 pub struct Bmd {
-    /// File format version number (23-27).
+    /// File format version number (23-27, up to 35 in Three Kingdoms).
     serialise_version: u16,
+
+    /// Contents of a Three Kingdoms file. If it's set, the lists are empty.
+    tree: Option<BmdNode>,
 
     /// Building instances inside the battlefield area.
     battlefield_building_list: BattlefieldBuildingList,
@@ -466,7 +473,8 @@ impl Decodeable for Bmd {
             24 => fastbin.read_v24(data, extra_data)?,
             25 => fastbin.read_v25(data, extra_data)?,
             26 => fastbin.read_v26(data, extra_data)?,
-            27 => fastbin.read_v27(data, extra_data)?,
+            27 => fastbin.read_v27_of_any_game(data, extra_data)?,
+            28..=35 => fastbin.tree = Some(read_tree(data, fastbin.serialise_version)?),
             _ => return Err(RLibError::DecodingFastBinUnsupportedVersion(String::from("Bmd"), fastbin.serialise_version)),
         }
 
@@ -483,6 +491,10 @@ impl Encodeable for Bmd {
         buffer.write_all(SIGNATURE)?;
         buffer.write_u16(self.serialise_version)?;
 
+        if let Some(tree) = &self.tree {
+            return write_tree(buffer, tree, self.serialise_version);
+        }
+
         match self.serialise_version {
             4..=6 => self.write_v4_to_v6(buffer, extra_data)?,
             23 => self.write_v23(buffer, extra_data)?,
@@ -498,6 +510,23 @@ impl Encodeable for Bmd {
 }
 
 impl Bmd {
+
+    /// Reads version 27, which has a layout in Warhammer and another one in Three Kingdoms.
+    ///
+    /// Only the right one ends where the file does. If none of them do, the error is the one of Warhammer's.
+    fn read_v27_of_any_game<R: ReadBytes>(&mut self, data: &mut R, extra_data: &Option<DecodeableExtraData>) -> Result<()> {
+        let start = data.stream_position()?;
+        let result = self.read_v27(data, extra_data)
+            .and_then(|_| check_size_mismatch(data.stream_position()? as usize, data.len()? as usize));
+
+        let Err(error) = result else { return Ok(()) };
+
+        data.seek(SeekFrom::Start(start))?;
+        let tree = read_tree(data, self.serialise_version).map_err(|_| error)?;
+        *self = Self { serialise_version: self.serialise_version, tree: Some(tree), ..Default::default() };
+        Ok(())
+    }
+
     /// Exports this BMD to Terry (Creative Assembly's editor) format.
     ///
     /// Generates two files for use in Terry:
@@ -513,7 +542,7 @@ impl Bmd {
     /// # Returns
     ///
     /// - `Ok(())`: Successfully exported files
-    /// - `Err(_)`: I/O error or conversion error
+    /// - `Err(_)`: I/O error or conversion error, or [`RLibError::ExportingBmdTree`] if it's a Three Kingdoms file
     ///
     /// # Generated Files
     ///
@@ -548,6 +577,11 @@ impl Bmd {
     /// Not all BMD data lists are currently exported. Some are commented out
     /// in the implementation and will be added as export support is completed.
     pub fn export_prefab_to_raw_data(&self, name: &str, vegetation: Option<&BmdVegetation>, output_path: &Path) -> Result<()> {
+
+        // The lists are what's exported, and these files have them empty.
+        if self.tree.is_some() {
+            return Err(RLibError::ExportingBmdTree);
+        }
 
         // We need to generate two files:
         // - .terry: The project file with just one layer.

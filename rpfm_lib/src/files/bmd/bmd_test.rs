@@ -10,10 +10,11 @@
 
 //! Module containing tests for decoding/encoding `Bmd` files.
 
-use std::io::{BufReader, BufWriter, Write};
+use std::io::{BufReader, BufWriter, Cursor, Write};
 use std::fs::File;
 
 use crate::binary::ReadBytes;
+use crate::error::RLibError;
 use crate::files::*;
 
 use super::Bmd;
@@ -111,6 +112,8 @@ fn test_encode_bmd_map_data_v27() {
     let data_len = reader.len().unwrap();
     let before = reader.read_slice(data_len as usize, true).unwrap();
     let mut data = Bmd::decode(&mut reader, &Some(decodeable_extra_data)).unwrap();
+    assert!(data.tree().is_none());
+
     let mut after = vec![];
     data.encode(&mut after, &None).unwrap();
 
@@ -118,6 +121,15 @@ fn test_encode_bmd_map_data_v27() {
     writer.write_all(&after).unwrap();
 
     assert_eq!(before, after);
+}
+
+#[test]
+fn test_decode_bmd_map_data_v27_with_bytes_left_over() {
+    let mut data = std::fs::read("../test_files/fastbin/v27_bmd_data.bin").unwrap();
+    data.push(0);
+
+    let result = Bmd::decode(&mut Cursor::new(&data), &None);
+    assert!(matches!(result, Err(RLibError::DecodingMismatchSizeError(..))));
 }
 
 #[test]
