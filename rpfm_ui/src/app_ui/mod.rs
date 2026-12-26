@@ -56,6 +56,7 @@ use qt_core::QBox;
 use qt_core::QEventLoop;
 use qt_core::QListOfInt;
 use qt_core::QListOfQObject;
+use qt_core::QListOfQString;
 use qt_core::QPointerOfQObject;
 use qt_core::QPtr;
 use qt_core::QRegularExpression;
@@ -3406,6 +3407,12 @@ impl AppUI {
         dialog.set_window_title(&qtr("merge_conflicts_title"));
         info_label.set_text(&qtr("merge_conflicts_info"));
 
+        let headers = QListOfQString::new_0a();
+        for key in ["gen_loc_row", "merge_conflicts_field", "merge_conflicts_resolution"] {
+            headers.append_q_string(&qtr(key));
+        }
+        conflicts_table.set_horizontal_header_labels(&headers);
+
         // One row and one candidate combo box per conflict, the combo listing each candidate value
         // tagged with the source(s) that proposed it.
         conflicts_table.set_row_count(conflicts.len() as i32);
@@ -3454,7 +3461,10 @@ impl AppUI {
             (button, slot)
         }).collect::<Vec<_>>();
 
-        button_box.button(StandardButton::Ok).released().connect(dialog.slot_accept());
+        let ok_button = button_box.button(StandardButton::Ok);
+        ok_button.set_text(&qtr("ok"));
+        button_box.button(StandardButton::Cancel).set_text(&qtr("cancel"));
+        ok_button.released().connect(dialog.slot_accept());
 
         if dialog.exec() == 1 {
             Some(conflicts.iter().zip(combos.iter()).map(|(conflict, combo)| {
