@@ -26,7 +26,7 @@
 //!
 //! # Supported Versions
 //!
-//! - **Version 2**: Current format used in Warhammer III
+//! - **Version 2**: Current format used in Warhammer II, Three Kingdoms and Warhammer III
 //!
 //! # File Contents
 //!
@@ -116,7 +116,7 @@ mod v2;
 ///
 /// # Version Support
 ///
-/// - **Version 2**: Current format used in Warhammer III
+/// - **Version 2**: Current format used in Warhammer II, Three Kingdoms and Warhammer III
 ///
 /// # Integration
 ///

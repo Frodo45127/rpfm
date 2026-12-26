@@ -20,7 +20,9 @@
 //!
 //! # Supported Versions
 //!
-//! - **Version 4**: Current format used in Total War: Warhammer III
+//! - **Version 1**: Total War: Attila
+//! - **Version 2**: Total War: Warhammer II and Three Kingdoms (adds parameters to each type of grass)
+//! - **Version 4**: Current format used in Total War: Warhammer III (only without grass)
 //!
 //! # Implementation Notes
 //!
@@ -49,6 +51,7 @@ use crate::files::{Decodeable, EncodeableExtraData, Encodeable};
 use super::DecodeableExtraData;
 
 mod v1;
+mod v2;
 mod v4;
 
 //---------------------------------------------------------------------------//
@@ -57,11 +60,11 @@ mod v4;
 
 /// Grass placement data for a battle map: groups of grass positions, by grass type.
 ///
-/// Only version 1, used by Attila, is decoded. Version 4 is only read when empty.
+/// Versions 1 and 2 are decoded. Version 4 is only read when empty.
 ///
 /// # Fields
 ///
-/// * `serialise_version` - File format version (1 in Attila, 4 in later games)
+/// * `serialise_version` - File format version (1 in Attila, 2 in Warhammer II and Three Kingdoms, 4 in Warhammer III)
 /// * `grass_list` - Grass positions, by grass type
 #[derive(Default, PartialEq, Clone, Debug, Getters, MutGetters, Setters, Serialize, Deserialize)]
 #[getset(get = "pub", get_mut = "pub", set = "pub")]
@@ -77,8 +80,14 @@ pub struct GrassList {
 #[derive(Default, PartialEq, Clone, Debug, Getters, MutGetters, Setters, Serialize, Deserialize)]
 #[getset(get = "pub", get_mut = "pub", set = "pub")]
 pub struct GrassItemVector {
-    /// Grass type, like `grass/0`.
+    /// Grass type, like `grass/0`. In version 2 of the list it's the path of its model.
     key: String,
+
+    /// Version of the entry: 1. Only in version 2 of the list.
+    entry_version: u16,
+
+    /// `alpha_mul`, `alpha_add` and `far_addition` of the model, as `grass_generation_spec.xml` calls them. Only in version 2 of the list.
+    params: [f32; 3],
 
     /// Positions of the grass of this type.
     value: Vec<GrassItem>,
@@ -110,6 +119,7 @@ impl Decodeable for GrassList {
 
         match decoded.serialise_version {
             1 => decoded.read_v1(data, extra_data)?,
+            2 => decoded.read_v2(data, extra_data)?,
             4 => decoded.read_v4(data, extra_data)?,
             _ => return Err(RLibError::DecodingFastBinUnsupportedVersion(String::from("GrassList"), decoded.serialise_version)),
         }
@@ -125,6 +135,7 @@ impl Encodeable for GrassList {
 
         match self.serialise_version {
             1 => self.write_v1(buffer, extra_data)?,
+            2 => self.write_v2(buffer, extra_data)?,
             4 => self.write_v4(buffer, extra_data)?,
             _ => return Err(RLibError::EncodingFastBinUnsupportedVersion(String::from("GrassList"), self.serialise_version)),
         }
