@@ -59,9 +59,9 @@ impl RigidModel {
                 // Possible mesh lenght.
                 mesh.mesh.render_flags = data.read_u16()?;
                 let _mesh_section_size = data.read_u32()?;
-                let _vertex_offset = data.read_u32()?;
+                let vertex_offset = data.read_u32()?;
                 let vertex_count = data.read_u32()?;
-                let _index_offset = data.read_u32()?;
+                let index_offset = data.read_u32()?;
                 let index_count = data.read_u32()?;
 
                 mesh.mesh.min_bb = Vector3::new(data.read_f32()?, data.read_f32()?, data.read_f32()?);
@@ -77,14 +77,20 @@ impl RigidModel {
 
                 mesh.material = Material::read(data, self.version, mesh.mesh.material_type)?;
 
+                // Some tree billboards have their indices before their vertices.
+                let indices_first = index_offset < vertex_offset;
+                if indices_first {
+                    read_indices(data, &mut mesh.mesh)?;
+                }
+
                 if mesh.mesh.material_type != MaterialType::AlphaBlend {
                     for _ in 0..mesh.mesh.vertices().capacity() {
                         mesh.mesh.vertices.push(Vertex::read(data, self.version, *mesh.material.vertex_format(), *mesh.mesh.material_type())?);
                     }
                 }
 
-                for _ in 0..mesh.mesh.indices.capacity() {
-                    mesh.mesh.indices.push(data.read_u16()?);
+                if !indices_first {
+                    read_indices(data, &mut mesh.mesh)?;
                 }
 
                 lod.mesh_blocks.push(mesh);
@@ -182,4 +188,13 @@ impl RigidModel {
 
         Ok(())
     }
+}
+
+/// Reads the indices of a mesh, as many as it has room for.
+fn read_indices<R: ReadBytes>(data: &mut R, mesh: &mut Mesh) -> Result<()> {
+    for _ in 0..mesh.indices.capacity() {
+        mesh.indices.push(data.read_u16()?);
+    }
+
+    Ok(())
 }

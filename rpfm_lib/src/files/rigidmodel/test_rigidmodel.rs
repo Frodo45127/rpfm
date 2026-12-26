@@ -302,3 +302,104 @@ fn test_terrain_v6_type_96_vertex_unscaled() {
     let vertex = Vertex::read(&mut std::io::Cursor::new(&bytes), 7, VertexFormat::Static, MaterialType::WeightedTextureBlend).unwrap();
     assert_eq!(*vertex.position(), nalgebra::Vector4::new(1.0, 1.5, 2.0, 0.5));
 }
+
+#[test]
+fn test_terrain_v7_type_96_vertex() {
+    use super::vertices::{Vertex, VertexFormat};
+
+    // x 2, height 3, z 4, w 0 as f16, then the start of the next vertex.
+    let bytes = [0x00, 0x40, 0x00, 0x42, 0x00, 0x44, 0x00, 0x00, 0x00, 0x3C];
+
+    for version in [7, 8] {
+        let mut cursor = std::io::Cursor::new(&bytes);
+        let vertex = Vertex::read(&mut cursor, version, VertexFormat::Static, MaterialType::WeightedTextureBlend).unwrap();
+        assert_eq!(cursor.position(), 8);
+        assert_eq!(*vertex.position(), nalgebra::Vector4::new(2.0, 3.0, 4.0, 0.0));
+
+        let mut written = vec![];
+        vertex.write(&mut written, version, VertexFormat::Static, MaterialType::WeightedTextureBlend).unwrap();
+        assert_eq!(written, bytes[..8]);
+    }
+}
+
+#[test]
+fn test_terrain_blend_vertex() {
+    use super::vertices::{Vertex, VertexFormat};
+
+    // Position (w 1) and both UVs as f16. Then normal, tangent and bitangent as four u8 each, and four more bytes.
+    let mut bytes = vec![0x00, 0x40, 0x00, 0x42, 0x00, 0x44, 0x00, 0x3C, 0x00, 0x38, 0x00, 0x34, 0x00, 0x00, 0x00, 0xBC];
+    bytes.extend_from_slice(&[0, 0, 255, 0, 255, 0, 0, 0, 0, 255, 0, 0, 10, 20, 30, 40]);
+
+    for version in [6, 7, 8] {
+        let mut cursor = std::io::Cursor::new(&bytes);
+        let vertex = Vertex::read(&mut cursor, version, VertexFormat::Static, MaterialType::TerrainBlend).unwrap();
+        assert_eq!(cursor.position(), 32);
+        assert_eq!(*vertex.position(), nalgebra::Vector4::new(2.0, 3.0, 4.0, 1.0));
+        assert_eq!(*vertex.texture_coordinate(), nalgebra::Vector2::new(0.5, 0.25));
+        assert_eq!(*vertex.texture_coordinate2(), nalgebra::Vector2::new(0.0, -1.0));
+        assert_eq!(*vertex.normal(), nalgebra::Vector4::new(-1.0, -1.0, 1.0, -1.0));
+        assert_eq!(*vertex.uk_1(), nalgebra::Vector4::new(10, 20, 30, 40));
+
+        let mut written = vec![];
+        vertex.write(&mut written, version, VertexFormat::Static, MaterialType::TerrainBlend).unwrap();
+        assert_eq!(written, bytes);
+    }
+}
+
+#[test]
+fn test_river_vertex() {
+    use super::vertices::{Vertex, VertexFormat};
+
+    // Position and both UVs as f32. Then normal, tangent and bitangent as four u8 each, and four more bytes.
+    let mut bytes = vec![];
+    for value in [1.0f32, 2.0, 3.0, 1.0, 0.25, 0.5, 0.75, -1.0] {
+        bytes.extend_from_slice(&value.to_le_bytes());
+    }
+    bytes.extend_from_slice(&[0, 0, 255, 0, 255, 0, 0, 0, 0, 255, 0, 0, 10, 20, 30, 40]);
+
+    let format = VertexFormat::try_from(13).unwrap();
+    let mut cursor = std::io::Cursor::new(&bytes);
+    let vertex = Vertex::read(&mut cursor, 8, format, MaterialType::DefaultMaterial).unwrap();
+    assert_eq!(format, VertexFormat::River);
+    assert_eq!(cursor.position(), 48);
+    assert_eq!(*vertex.position(), nalgebra::Vector4::new(1.0, 2.0, 3.0, 1.0));
+    assert_eq!(*vertex.texture_coordinate(), nalgebra::Vector2::new(0.25, 0.5));
+    assert_eq!(*vertex.texture_coordinate2(), nalgebra::Vector2::new(0.75, -1.0));
+    assert_eq!(*vertex.normal(), nalgebra::Vector4::new(-1.0, -1.0, 1.0, -1.0));
+    assert_eq!(*vertex.tangent(), nalgebra::Vector4::new(1.0, -1.0, -1.0, -1.0));
+    assert_eq!(*vertex.bitangent(), nalgebra::Vector4::new(-1.0, 1.0, -1.0, -1.0));
+    assert_eq!(*vertex.uk_1(), nalgebra::Vector4::new(10, 20, 30, 40));
+
+    let mut written = vec![];
+    vertex.write(&mut written, 8, format, MaterialType::DefaultMaterial).unwrap();
+    assert_eq!(written, bytes);
+}
+
+#[test]
+fn test_rigidmodel_v8_indices_before_vertices() {
+    let usual_order = std::fs::read("../test_files/test_decode_rigidmodel_v8.rigid_model_v2").unwrap();
+    let read_u32 = |offset: usize| u32::from_le_bytes(usual_order[offset..offset + 4].try_into().unwrap()) as usize;
+
+    // The 140 bytes of the file's header are followed by the one of the first LOD, which has the position of its first mesh.
+    let start = read_u32(140 + 12);
+    let end = start + read_u32(start + 4);
+    let vertex_offset = read_u32(start + 8);
+    let index_offset = read_u32(start + 16);
+    let (vertices, indices) = (start + vertex_offset..start + index_offset, start + index_offset..end);
+    assert!(!vertices.is_empty() && !indices.is_empty());
+
+    // Swap its vertices and its indices, changing their offsets to match.
+    let mut indices_first = usual_order.clone();
+    indices_first[start + vertex_offset..end].copy_from_slice(&[&usual_order[indices.clone()], &usual_order[vertices]].concat());
+    indices_first[start + 8..start + 12].copy_from_slice(&((vertex_offset + indices.len()) as u32).to_le_bytes());
+    indices_first[start + 16..start + 20].copy_from_slice(&(vertex_offset as u32).to_le_bytes());
+    assert_ne!(indices_first, usual_order);
+
+    let mut data = RigidModel::decode(&mut std::io::Cursor::new(&indices_first), &None).unwrap();
+    assert_eq!(data, RigidModel::decode(&mut std::io::Cursor::new(&usual_order), &None).unwrap());
+
+    // They're written in the usual order.
+    let mut after = vec![];
+    data.encode(&mut after, &None).unwrap();
+    assert_eq!(after, usual_order);
+}
