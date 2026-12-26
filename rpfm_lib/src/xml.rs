@@ -10,7 +10,9 @@
 
 //! Minimal XML reading for formats that need more than serde: attributes in file order, repeated ones included.
 //!
-//! Text, comments and declarations are skipped. Errors are plain descriptions, which each format wraps in its own error.
+//! Comments and declarations are skipped. Errors are plain descriptions, which each format wraps in its own error.
+
+#[cfg(test)] #[path = "xml_test.rs"] mod xml_test;
 
 /// Result of the XML helpers: errors are descriptions of what's wrong.
 pub(crate) type XmlResult<T> = std::result::Result<T, String>;
@@ -20,11 +22,14 @@ pub(crate) struct XmlElement {
     pub(crate) name: String,
     pub(crate) attributes: Vec<(String, String)>,
     pub(crate) children: Vec<usize>,
+
+    /// Text directly inside the element, with its whitespace.
+    pub(crate) text: String,
 }
 
 /// Parses the elements of an XML document, keeping every attribute in order, repeated ones included.
 ///
-/// Text, comments and declarations are skipped. Returns the elements and the indices of the root ones.
+/// Comments and declarations are skipped. Returns the elements and the indices of the root ones.
 pub(crate) fn parse_elements(xml: &str) -> XmlResult<(Vec<XmlElement>, Vec<usize>)> {
     let mut elements: Vec<XmlElement> = vec![];
     let mut roots = vec![];
@@ -32,6 +37,10 @@ pub(crate) fn parse_elements(xml: &str) -> XmlResult<(Vec<XmlElement>, Vec<usize
     let mut rest = xml;
 
     while let Some(start) = rest.find('<') {
+        if let Some(&parent) = open.last() {
+            elements[parent].text.push_str(&unescape(&rest[..start]));
+        }
+
         rest = &rest[start..];
 
         if let Some(skipped) = rest.strip_prefix("<?").map(|tail| ("?>", tail)).or_else(|| rest.strip_prefix("<!--").map(|tail| ("-->", tail))) {
@@ -62,6 +71,7 @@ pub(crate) fn parse_elements(xml: &str) -> XmlResult<(Vec<XmlElement>, Vec<usize
             name: tag[..name_end].to_owned(),
             attributes: parse_attributes(&tag[name_end..])?,
             children: vec![],
+            text: String::new(),
         };
 
         let index = elements.len();

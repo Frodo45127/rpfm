@@ -1,0 +1,42 @@
+<warscape_asset_variation_db serialise_version='3' meta_data_checksum='-1234567'>
+	<meta_data_entries>
+		<meta_data_entry serialise_version='1' name='season'>
+			<values>
+				<value>summer</value>
+				<value>winter</value>
+			</values>
+		</meta_data_entry>
+		<meta_data_entry serialise_version='1' name='weather'>
+			<values>
+				<value>dry</value>
+				<value>rain</value>
+				<value>snow &amp; ice</value>
+			</values>
+		</meta_data_entry>
+	</meta_data_entries>
+	<entries>
+		<entry>
+			<key serialise_version='1' namespace='battle' key='environment'/>
+			<value serialise_version='1'>
+				<variations>
+					<variation serialise_version='4' filename='weather/test_winter.environment' flags='30' display_name='Test&apos;s winter' display_r='255' display_g='128' display_b='1'>
+						<!-- flags = winter|dry|rain|snow & ice -->
+					</variation>
+					<variation serialise_version='4' filename='weather/test_summer.environment' flags='13' display_name='' display_r='0' display_g='0' display_b='0'>
+						<!-- flags = summer|dry|rain -->
+					</variation>
+				</variations>
+			</value>
+		</entry>
+		<entry>
+			<key serialise_version='1' namespace='tiles\test_tile\' key='environment'/>
+			<value serialise_version='1'>
+				<variations>
+					<variation serialise_version='4' filename='tiles/test_tile/any.environment' flags='31' display_name='' display_r='0' display_g='0' display_b='0'>
+						<!-- flags = summer|winter|dry|rain|snow & ice -->
+					</variation>
+				</variations>
+			</value>
+		</entry>
+	</entries>
+</warscape_asset_variation_db>

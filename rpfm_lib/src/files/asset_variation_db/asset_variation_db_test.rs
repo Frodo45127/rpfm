@@ -18,6 +18,7 @@ use super::*;
 
 const PATH_BIN: &str = "../test_files/asset_variation_db/test_decode_att.bin";
 const PATH_XML: &str = "../test_files/asset_variation_db/test_decode_att.xml";
+const PATH_XML_V3: &str = "../test_files/asset_variation_db/test_decode_v3.xml";
 const PATH_ENVIRONMENT_MAP: &str = "../test_files/asset_variation_db/environment_map_att.xml";
 
 fn load() -> AssetVariationDb {
@@ -51,6 +52,20 @@ fn test_encode_asset_variation_db() {
     let mut after = vec![];
     db.encode(&mut after, &None).unwrap();
     assert_eq!(before, after);
+}
+
+#[test]
+fn test_decode_asset_variation_db_counts_bigger_than_the_file() {
+
+    // Up to the count of categories, up to the one of entries, and up to the one of variations of an entry with an empty key.
+    for fields in [&[1u16][..], &[1, 0, 0], &[1, 0, 0, 1, 0, 0, 1]] {
+        let mut bytes = SIGNATURE.to_vec();
+        bytes.extend(fields.iter().flat_map(|field| field.to_le_bytes()));
+        bytes.extend_from_slice(&u32::MAX.to_le_bytes());
+
+        let result = AssetVariationDb::decode(&mut Cursor::new(&bytes), &None);
+        assert!(matches!(result, Err(RLibError::IOError(_) | RLibError::DecodingStringSizeError(_))), "{fields:?}");
+    }
 }
 
 #[test]
@@ -167,4 +182,234 @@ fn test_environment_map_asset_variation_db() {
     let entry = db.entry("environment").unwrap();
     assert_eq!(entry.variations().len(), xml.matches("<environment_file ").count());
     assert!(entry.variations().iter().all(|variation| !variation.filename().is_empty() && *variation.flags() != 0));
+}
+
+fn push_str(bytes: &mut Vec<u8>, string: &str) {
+    bytes.extend_from_slice(&(string.len() as u16).to_le_bytes());
+    bytes.extend_from_slice(string.as_bytes());
+}
+
+/// Filename, flags, display name and display colour of a variation.
+type FakeVariation = (&'static str, u64, &'static str, [u8; 3]);
+
+/// Returns a version 3 database, the same one the XML of version 3 has.
+fn fake_v3() -> Vec<u8> {
+    let categories: [(&str, &[&str]); 2] = [
+        ("season", &["summer", "winter"]),
+        ("weather", &["dry", "rain", "snow & ice"]),
+    ];
+
+    let mut bytes = SIGNATURE.to_vec();
+    bytes.extend_from_slice(&3u16.to_le_bytes());
+    bytes.extend_from_slice(&(-1234567i32).to_le_bytes());
+
+    bytes.extend_from_slice(&(categories.len() as u32).to_le_bytes());
+    for (name, values) in categories {
+        bytes.extend_from_slice(&1u16.to_le_bytes());
+        push_str(&mut bytes, name);
+        bytes.extend_from_slice(&(values.len() as u32).to_le_bytes());
+        for value in values {
+            push_str(&mut bytes, value);
+        }
+    }
+
+    let entries: [(&str, &[FakeVariation]); 2] = [
+        ("battle", &[
+            ("weather/test_winter.environment", 0b11110, "Test's winter", [255, 128, 1]),
+            ("weather/test_summer.environment", 0b01101, "", [0, 0, 0]),
+        ]),
+        ("tiles\\test_tile\\", &[("tiles/test_tile/any.environment", 0b11111, "", [0, 0, 0])]),
+    ];
+
+    bytes.extend_from_slice(&(entries.len() as u32).to_le_bytes());
+    for (namespace, variations) in entries {
+        bytes.extend_from_slice(&1u16.to_le_bytes());
+        push_str(&mut bytes, namespace);
+        push_str(&mut bytes, "environment");
+        bytes.extend_from_slice(&1u16.to_le_bytes());
+        bytes.extend_from_slice(&(variations.len() as u32).to_le_bytes());
+        for (filename, flags, display_name, display_colour) in variations {
+            bytes.extend_from_slice(&4u16.to_le_bytes());
+            push_str(&mut bytes, filename);
+            bytes.extend_from_slice(&flags.to_le_bytes());
+            push_str(&mut bytes, display_name);
+            bytes.extend_from_slice(display_colour);
+        }
+    }
+
+    bytes
+}
+
+/// Returns a version 3 database with a category of `count` values, `value_0` onwards, and a variation per value that only allows it.
+fn one_variation_per_value(count: usize) -> AssetVariationDb {
+    AssetVariationDb {
+        serialise_version: 3,
+        categories: vec![VariationCategory {
+            name: "category".to_owned(),
+            values: (0..count).map(|index| format!("value_{index}")).collect(),
+        }],
+        entries: vec![VariationEntry {
+            namespace: "battle".to_owned(),
+            key: "environment".to_owned(),
+            variations: (0..count).map(|index| Variation { filename: format!("file_{index}"), flags: 1 << index, ..Default::default() }).collect(),
+        }],
+        ..Default::default()
+    }
+}
+
+#[test]
+fn test_encode_asset_variation_db_v3() {
+    let before = fake_v3();
+    let mut db = AssetVariationDb::decode(&mut Cursor::new(&before), &None).unwrap();
+
+    assert_eq!(*db.serialise_version(), 3);
+    assert_eq!(*db.meta_data_checksum(), -1234567);
+    assert_eq!(db.categories().len(), 2);
+    assert_eq!(db.category("weather").unwrap().values(), &["dry", "rain", "snow & ice"]);
+    assert_eq!(db.entries().len(), 2);
+    assert_eq!(db.entries()[0].namespace(), "battle");
+    assert_eq!(db.entries()[0].key(), "environment");
+
+    let variation = &db.entries()[0].variations()[0];
+    assert_eq!(variation.filename(), "weather/test_winter.environment");
+    assert_eq!(*variation.flags(), 0b11110);
+    assert_eq!(variation.display_name(), "Test's winter");
+    assert_eq!(*variation.display_colour(), [255, 128, 1]);
+    assert!(db.validate().is_empty());
+
+    let mut after = vec![];
+    db.encode(&mut after, &None).unwrap();
+    assert_eq!(before, after);
+}
+
+#[test]
+fn test_decode_asset_variation_db_v3_bad() {
+    let bytes = fake_v3();
+    for size in 0..bytes.len() {
+        assert!(AssetVariationDb::decode(&mut Cursor::new(&bytes[..size]), &None).is_err(), "{size} bytes");
+    }
+
+    let mut left_over = bytes.clone();
+    left_over.push(0);
+    assert!(AssetVariationDb::decode(&mut Cursor::new(&left_over), &None).is_err());
+
+    let find = |string: &str| bytes.windows(string.len()).position(|window| window == string.as_bytes()).unwrap();
+    let key = find("battle") - 4;
+    let entry = find("environment") + "environment".len();
+    let variation = find("weather/test_winter.environment") - 4;
+
+    // The count of categories, and the versions of the first category, key, entry and variation.
+    for (offset, wrong) in [(14, u32::MAX.to_le_bytes().as_slice()), (18, &[2, 0]), (key, &[2, 0]), (entry, &[2, 0]), (variation, &[6, 0])] {
+        let mut bytes = bytes.clone();
+        bytes[offset..offset + wrong.len()].copy_from_slice(wrong);
+        assert!(AssetVariationDb::decode(&mut Cursor::new(&bytes), &None).is_err(), "offset {offset}");
+    }
+}
+
+#[test]
+fn test_xml_asset_variation_db_v3() {
+    let db = AssetVariationDb::decode(&mut Cursor::new(fake_v3()), &None).unwrap();
+    let xml = std::fs::read_to_string(PATH_XML_V3).unwrap();
+
+    assert_eq!(AssetVariationDb::from_xml(&xml).unwrap(), db);
+    assert_eq!(db.to_xml(), xml);
+}
+
+#[test]
+fn test_xml_asset_variation_db_v3_errors() {
+    let xml = std::fs::read_to_string(PATH_XML_V3).unwrap();
+    let wrong = [
+        ("meta_data_checksum='-1234567'", ""),
+        ("<value>rain</value>", "<other>rain</other>"),
+        ("namespace='battle'", ""),
+        ("<variation serialise_version='4'", "<variation serialise_version='1'"),
+        ("flags='30'", "flags='+30'"),
+        ("flags='30'", "flags='18446744073709551616'"),
+        ("display_r='255'", "display_r='256'"),
+    ];
+
+    for (from, to) in wrong {
+        assert!(xml.contains(from), "{from}");
+        assert!(AssetVariationDb::from_xml(&xml.replacen(from, to, 1)).is_err(), "{from} as {to}");
+    }
+
+    let error = AssetVariationDb::from_xml(&xml.replacen("flags='30'", "flags='none'", 1)).unwrap_err();
+    assert!(error.to_string().contains("weather/test_winter.environment"));
+}
+
+#[test]
+fn test_matches_asset_variation_db_v3() {
+    let db = AssetVariationDb::decode(&mut Cursor::new(fake_v3()), &None).unwrap();
+    let names = |namespace: &str, weather: &str| {
+        let query = VariationQuery::from([("season".to_owned(), "summer".to_owned()), ("weather".to_owned(), weather.to_owned())]);
+        let matches = db.matches_in(namespace, "environment", &query);
+
+        // There's no category for maps, so there's no default map to ask for.
+        assert!(!matches.used_default_map);
+        matches.variations.iter().map(|variation| variation.filename().to_owned()).collect::<Vec<_>>()
+    };
+
+    assert_eq!(names("battle", "rain"), ["weather/test_summer.environment"]);
+    assert!(names("battle", "snow & ice").is_empty());
+    assert_eq!(names("tiles\\test_tile\\", "snow & ice"), ["tiles/test_tile/any.environment"]);
+    assert!(names("campaign", "rain").is_empty());
+}
+
+#[test]
+fn test_flag_bits_asset_variation_db_v3() {
+    let mut db = one_variation_per_value(40);
+    let names = |db: &AssetVariationDb, value: &str| {
+        let query = VariationQuery::from([("category".to_owned(), value.to_owned())]);
+        db.matches("environment", &query).variations.iter().map(|variation| variation.filename().to_owned()).collect::<Vec<_>>()
+    };
+
+    assert_eq!(db.flag_bits(), 64);
+    assert_eq!(names(&db, "value_1"), ["file_1"]);
+    assert_eq!(names(&db, "value_33"), ["file_33"]);
+    assert_eq!(db.bit("category", "value_33"), 1 << 33);
+    assert_eq!(db.allowed_values(1 << 33), [("category", vec!["value_33"])]);
+    assert_eq!(db.flags_for(&BTreeMap::from([("category".to_owned(), vec!["value_33".to_owned()])])), 1 << 33);
+    assert!(db.validate().is_empty());
+
+    let mut bytes = vec![];
+    db.encode(&mut bytes, &None).unwrap();
+    assert_eq!(AssetVariationDb::decode(&mut Cursor::new(&bytes), &None).unwrap(), db);
+    assert_eq!(AssetVariationDb::from_xml(&db.to_xml()).unwrap(), db);
+
+    // Values after a removed one keep their files.
+    db.remove_value("category", "value_0").unwrap_err();
+    db.entries_mut()[0].variations_mut().remove(0);
+    db.remove_value("category", "value_0").unwrap();
+    assert_eq!(names(&db, "value_39"), ["file_39"]);
+
+    for index in 40..65 {
+        db.add_value("category", &format!("value_{index}")).unwrap();
+    }
+
+    assert_eq!(db.value_count(), 64);
+    assert!(db.add_value("category", "one_too_many").is_err());
+
+    // A file can have more values than bits.
+    db.categories_mut()[0].values_mut().push("one_too_many".to_owned());
+    assert_eq!(db.validate().len(), 1);
+    assert_eq!(AssetVariationDb::from_xml(&db.to_xml()).unwrap(), db);
+}
+
+#[test]
+fn test_validate_asset_variation_db_category_without_allowed_values() {
+    let problems = |mut db: AssetVariationDb| {
+        db.entries_mut()[0].variations_mut()[0].set_flags(1);
+        db.validate().len()
+    };
+
+    assert_eq!(problems(load()), 1);
+    assert_eq!(problems(AssetVariationDb::decode(&mut Cursor::new(fake_v3()), &None).unwrap()), 0);
+}
+
+#[test]
+fn test_encode_asset_variation_db_v1_flags_too_big() {
+    let mut db = load();
+    db.entries_mut()[0].variations_mut()[0].set_flags(1 << 32);
+
+    assert!(db.encode(&mut vec![], &None).is_err());
 }
