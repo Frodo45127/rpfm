@@ -179,6 +179,8 @@ merge_tables_delta_merge = Delta merge（按行 Key 合并更改，而不是直�
 merge_conflicts_title = 解决合并冲突
 merge_conflicts_info = 以下行在多个待合并的数据表中存在不同的更改。请为每一处冲突选择要保留的值。
 merge_conflicts_keep_all_from = 全部采用 {"{"}{"}"} 中的值
+merge_conflicts_field = 字段
+merge_conflicts_resolution = 解决方案
 
 ## External FileDialog
 
@@ -1012,6 +1014,7 @@ animpack_view_instructions = <h3>如何使用此视图：</h3>
 
 send_table_for_decoding = 发送表格进行解码
 cancel = 取消
+ok = 确定
 send = 发送
 send_table_for_decoding_explanation = <p>您即将发送一个数据表供 RPFM 的作者解码。</p>
     <p>在点击发送之前，请确保以下数据是正确的，如果不正确请取消：

@@ -190,6 +190,8 @@ merge_tables_delta_merge = Delta merge (combine changes by row key instead of co
 merge_conflicts_title = Resolve Merge Conflicts
 merge_conflicts_info = The following rows were changed differently by more than one of the tables you're merging. Pick which value to keep for each one.
 merge_conflicts_keep_all_from = Keep all from {"{"}{"}"}
+merge_conflicts_field = Field
+merge_conflicts_resolution = Resolution
 
 ## External FileDialog
 
@@ -1127,6 +1129,7 @@ animpack_view_instructions = <h3>How to use this view:</h3>
 
 send_table_for_decoding = Send Table for Decoding
 cancel = Cancel
+ok = OK
 send = Send
 send_table_for_decoding_explanation = <p>You are about to send a table for being decoded by RPFM's author.</p>
     <p>Please, make sure the following data is correct before hitting send, and cancel if it's not:
