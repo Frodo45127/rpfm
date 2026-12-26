@@ -618,6 +618,10 @@ pub enum RLibError {
     #[error("Operation not allowed: destiny is blank for your file.")]
     EmptyDestiny,
 
+    /// Container path rejected during extraction because it could escape the destination directory.
+    #[error("Cannot extract file with unsafe path: \"{0}\".")]
+    InvalidExtractPath(String),
+
     /// No packs provided to operation.
     #[error("No Packs provided.")]
     NoPacksProvided,
