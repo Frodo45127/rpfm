@@ -584,6 +584,9 @@ impl<'a> RecordBuilder<'a> {
 
     /// Builds the record.
     ///
+    /// Items of an array the layout has only seen empty are left out: their fields have no slots, and the game stops
+    /// loading a startpos at an item without its children.
+    ///
     /// # Errors
     ///
     /// This doesn't fail at the moment; it returns a `Result` so validation can be added without changing callers.
@@ -592,7 +595,9 @@ impl<'a> RecordBuilder<'a> {
         record.set_name(self.record.name.to_owned());
         record.set_version(self.record.version);
         record.set_record_flags(RecordNodeFlags::from_bits_truncate(self.record.flags));
-        record.set_children(self.groups.into_iter().map(|group| group.values.into_iter().flatten().collect()).collect());
+        let without_items = self.record.array && self.record.slots.is_empty();
+        let groups = self.groups.into_iter().map(|group| group.values.into_iter().flatten().collect::<Vec<_>>());
+        record.set_children(groups.filter(|group| !without_items || !group.is_empty()).collect());
         Ok(record)
     }
 }

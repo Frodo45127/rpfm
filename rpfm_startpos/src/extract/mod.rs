@@ -45,6 +45,8 @@ use rpfm_lib::files::table::DecodedData;
 use rpfm_lib::schema::Schema;
 
 use super::cai::CAI_WORLD_PATH;
+use super::esf_nav::{as_record, child_record};
+use super::generator::ScriptValue;
 use super::layout::{child_path, GroupView, StartposLayout};
 use super::missions::{write_victory_objectives, CampaignType, MissionObjective, VictoryObjectives};
 use super::region_map::RegionMap;
@@ -71,6 +73,9 @@ const ENV_PATH: &str = "CAMPAIGN_STARTPOS/CAMPAIGN_ENV";
 
 /// Path of the campaign model.
 const MODEL_PATH: &str = "CAMPAIGN_STARTPOS/CAMPAIGN_ENV/CAMPAIGN_MODEL";
+
+/// Path of the values the campaign's scripts saved.
+const SCRIPT_VARIABLES_PATH: &str = "CAMPAIGN_STARTPOS/CAMPAIGN_ENV/CAMPAIGN_MODEL/EPISODIC_RESTRICTIONS/SCRIPT_VARIABLES";
 
 /// Path of a faction.
 const FACTION_PATH: &str = "CAMPAIGN_STARTPOS/CAMPAIGN_ENV/CAMPAIGN_MODEL/WORLD/FACTION_ARRAY/FACTION";
@@ -178,6 +183,34 @@ struct Ids {
 //---------------------------------------------------------------------------//
 //                              Implementations
 //---------------------------------------------------------------------------//
+
+/// Returns the values the campaign's scripts saved in a startpos, in order: what
+/// [`StartposFiles::script_values`](crate::generator::StartposFiles::script_values) takes when the scripts aren't run.
+///
+/// # Arguments
+///
+/// * `startpos` - The startpos.
+///
+/// # Errors
+///
+/// Returns an error if the startpos lacks the records, or a variable isn't a boolean, an integer or a string.
+pub fn script_values(startpos: &ESF) -> Result<Vec<(String, ScriptValue)>> {
+    let missing = || RLibError::StartposLayoutError(SCRIPT_VARIABLES_PATH.to_owned());
+    let mut record = as_record(startpos.root_node()).ok_or_else(missing)?;
+    for name in SCRIPT_VARIABLES_PATH.split('/').skip(1) {
+        record = child_record(record, name).ok_or_else(missing)?;
+    }
+
+    record.children().iter().flatten().filter_map(as_record).map(|variable| {
+        let value = match variable.children().first().and_then(|group| group.get(1)) {
+            Some(NodeType::Bool(value)) => ScriptValue::Bool(*value.value()),
+            Some(NodeType::I32(value)) => ScriptValue::Integer(*value.value()),
+            Some(NodeType::Ascii(value)) => ScriptValue::String(value.to_owned()),
+            other => return Err(RLibError::StartposLayoutError(format!("{SCRIPT_VARIABLES_PATH}/{}: {other:?}", variable.name()))),
+        };
+        Ok((variable.name().to_owned(), value))
+    }).collect()
+}
 
 /// Extracts the `start_pos_*` tables of a campaign from its startpos.
 ///

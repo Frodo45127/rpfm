@@ -411,7 +411,7 @@ impl<'a, 'b> ArmyWriter<'a, 'b> {
     }
 
     /// Writes the stat bonuses of a garrison unit from its faction's buildings in the province (see
-    /// [`StatBonusRules`]), or `None` if it has none.
+    /// [`StatBonusRules`]), or `None` if it has none or no startpos of the game has such a bonus, like Attila's.
     fn write_stat_bonuses(&self, force: &PlannedForce, unit: &PlannedUnit) -> Result<Option<RecordNode>> {
         let Some(region) = force.region() else { return Ok(None) };
         let province = self.provinces.get(region);
@@ -428,6 +428,10 @@ impl<'a, 'b> ArmyWriter<'a, 'b> {
         let layout = self.inputs.layout;
         let path = format!("{UNIT_PATH}/UNIT_STATISTICS_BONUSES");
         let block_path = format!("{path}/STATS_BLOCK");
+        if layout.record(&format!("{block_path}/UNIT_STATISTICS_BONUS")).is_none() {
+            return Ok(None);
+        }
+
         let mut block = child(layout, &path, "STATS_BLOCK")?;
         for (stat, value) in bonuses {
             let mut bonus = child(layout, &block_path, "UNIT_STATISTICS_BONUS")?;

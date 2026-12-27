@@ -120,6 +120,25 @@ fn test_arrays_start_empty() {
 }
 
 #[test]
+fn test_items_of_arrays_only_seen_empty_are_left_out() {
+    let mut array = RecordNode::default();
+    array.set_name("EMPTY".to_owned());
+    array.set_record_flags(RecordNodeFlags::IS_RECORD_NODE | RecordNodeFlags::HAS_NESTED_BLOCKS);
+    let mut root = RecordNode::default();
+    root.set_name("ROOT".to_owned());
+    root.set_record_flags(RecordNodeFlags::IS_RECORD_NODE);
+    root.set_children(vec![vec![NodeType::Record(Box::new(array))]]);
+    let mut esf = ESF::default();
+    esf.set_root_node(NodeType::Record(Box::new(root)));
+    let layout = StartposLayout::from_esf(&esf).unwrap();
+
+    let mut items = layout.builder("ROOT/EMPTY").unwrap();
+    items.push_group().unwrap().set_i32("^+1", 5).unwrap();
+
+    assert!(items.build().unwrap().children().is_empty());
+}
+
+#[test]
 fn test_optional_leaves() {
     let short_item = record("ITEM", RecordNodeFlags::empty(), vec![vec![NodeType::U16(1), NodeType::U8(2)]]);
     let long_item = record("ITEM", RecordNodeFlags::empty(), vec![vec![NodeType::U16(1), NodeType::Ascii("extra".to_owned()), NodeType::U8(2)]]);

@@ -13,9 +13,11 @@ use std::io::BufReader;
 use std::path::{Path, PathBuf};
 
 use rpfm_lib::files::Decodeable;
-use rpfm_lib::files::esf::{NodeType, RecordNode, ESF};
+use rpfm_lib::files::esf::ESF;
 use rpfm_lib::games::supported_games::{SupportedGames, KEY_ATTILA};
 use rpfm_lib::schema::Schema;
+
+use rpfm_startpos::extract::script_values;
 
 use super::*;
 
@@ -24,30 +26,6 @@ use super::*;
 fn test_data_path(file_name: &str) -> PathBuf {
     let folder = std::env::var("RPFM_STARTPOS_TEST_DATA").expect("set RPFM_STARTPOS_TEST_DATA to run this test");
     PathBuf::from(folder).join(file_name)
-}
-
-/// Returns the child records of a record, in order.
-fn child_records(record: &RecordNode) -> impl Iterator<Item = &RecordNode> {
-    record.children().iter().flatten().filter_map(|node| match node {
-        NodeType::Record(child) => Some(child.as_ref()),
-        _ => None,
-    })
-}
-
-/// Returns the script variables of a startpos, in order.
-fn startpos_script_values(startpos: &ESF) -> Vec<(String, ScriptValue)> {
-    let NodeType::Record(root) = startpos.root_node() else { panic!("the startpos root isn't a record") };
-    let restrictions = ["CAMPAIGN_ENV", "CAMPAIGN_MODEL", "EPISODIC_RESTRICTIONS", "SCRIPT_VARIABLES"].iter()
-        .fold(root.as_ref(), |record, name| child_records(record).find(|child| child.name() == name).unwrap());
-    child_records(restrictions).map(|variable| {
-        let value = match &variable.children()[0][1] {
-            NodeType::Bool(value) => ScriptValue::Bool(*value.value()),
-            NodeType::I32(value) => ScriptValue::Integer(*value.value()),
-            NodeType::Ascii(value) => ScriptValue::String(value.to_owned()),
-            other => panic!("unexpected script variable {other:?}"),
-        };
-        (variable.name().to_owned(), value)
-    }).collect()
 }
 
 #[test]
@@ -68,7 +46,7 @@ fn test_script_values_match_the_game_startposes() {
 
         let ours = PackAndGame::new(pack, &dependencies).script_values(campaign).unwrap();
 
-        assert_eq!(ours, startpos_script_values(&theirs), "{campaign}");
+        assert_eq!(ours, script_values(&theirs).unwrap(), "{campaign}");
     }
 }
 

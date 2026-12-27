@@ -13,7 +13,7 @@ use std::fs::File;
 use std::io::BufReader;
 
 use rpfm_lib::files::Container;
-use rpfm_lib::files::esf::NodeType;
+use rpfm_lib::files::esf::{NodeType, RecordNode, RecordNodeFlags};
 use rpfm_lib::files::pack::Pack;
 use rpfm_lib::files::table::DecodedData;
 use rpfm_lib::games::supported_games::{SupportedGames, KEY_ROME_2, KEY_THRONES_OF_BRITANNIA};
@@ -21,7 +21,7 @@ use rpfm_lib::schema::{Definition, Field, FieldType};
 
 use super::*;
 use crate::esf_nav::{as_record, child_record};
-use crate::extract::extract_tables;
+use crate::extract::{extract_tables, script_values};
 use crate::extract::compare::compare_tables;
 use crate::extract::extract_test::assert_matches;
 use crate::startpos_test::{compare, test_data_path, test_startpos, Report, TestFiles, TEST_CAMPAIGN};
@@ -123,6 +123,7 @@ fn test_startpos_generates_from_a_pack() {
     let startpos = generate_startpos(&sources, &StartposLayout::from_esf(test_startpos()).unwrap()).unwrap();
 
     assert_eq!(startpos.signature(), test_startpos().signature());
+    assert_no_empty_items(as_record(startpos.root_node()).unwrap(), "");
     // The localisation covers every campaign's characters; the campaign's ones match its Assembly Kit data.
     let index = CampaignIndex::new(&sources.tables, TEST_CAMPAIGN).unwrap();
     let campaign_overrides = index.characters().iter().map(|character| character.id().to_owned()).filter(|id| sources.legacy_overrides.contains(id)).collect::<BTreeSet<_>>();
@@ -199,10 +200,12 @@ fn test_new_campaigns_match_the_game_startposes() {
         let layout = StartposLayout::from_esfs(others).unwrap().with_fallback(&shapes);
         let theirs = ESF::decode(&mut BufReader::new(File::open(game_startpos_path(campaign)).unwrap()), &None).unwrap();
 
-        files.set_campaign(&kit, campaign, startpos_script_values(&theirs));
+        files.set_campaign(&kit, campaign, script_values(&theirs).unwrap());
         let sources = StartposSources::from_tables(game, tables.clone(), &files, campaign).unwrap();
         let ours = generate_startpos_with_plan(&sources, &layout, |index| plan_from_startpos(index, &theirs, &tables)).unwrap();
 
+        assert_no_empty_items(as_record(ours.root_node()).unwrap(), "");
+        assert_eq!(script_values(&ours).unwrap(), script_values(&theirs).unwrap());
         let report = compare_startposes(&StartposLayout::from_esf(&theirs).unwrap(), &ours, &theirs, false);
         let (matches, total) = report.totals();
         let ratio = matches as f64 / total as f64;
@@ -214,20 +217,12 @@ fn test_new_campaigns_match_the_game_startposes() {
     assert!(failures.is_empty(), "{failures:#?}");
 }
 
-/// Returns the script variables of a startpos, in order.
-fn startpos_script_values(startpos: &ESF) -> Vec<(String, ScriptValue)> {
-    let NodeType::Record(root) = startpos.root_node() else { panic!("the startpos root isn't a record") };
-    let restrictions = ["CAMPAIGN_ENV", "CAMPAIGN_MODEL", "EPISODIC_RESTRICTIONS", "SCRIPT_VARIABLES"].iter()
-        .fold(root.as_ref(), |record, name| child_record(record, name).unwrap());
-    restrictions.children().iter().flatten().filter_map(as_record).map(|variable| {
-        let value = match &variable.children()[0][1] {
-            NodeType::Bool(value) => ScriptValue::Bool(*value.value()),
-            NodeType::I32(value) => ScriptValue::Integer(*value.value()),
-            NodeType::Ascii(value) => ScriptValue::String(value.to_owned()),
-            other => panic!("unexpected script variable {other:?}"),
-        };
-        (variable.name().to_owned(), value)
-    }).collect()
+/// Checks no array has an item without children, at which the game stops loading a startpos.
+fn assert_no_empty_items(record: &RecordNode, path: &str) {
+    let path = format!("{path}/{}", record.name());
+    let array = record.record_flags().contains(RecordNodeFlags::HAS_NESTED_BLOCKS);
+    assert!(!array || record.children().iter().all(|group| !group.is_empty()), "{path} has an empty item");
+    record.children().iter().flatten().filter_map(as_record).for_each(|child| assert_no_empty_items(child, &path));
 }
 
 /// Returns a file of another game's startpos test data folder, given by an environment variable.
@@ -261,7 +256,7 @@ fn other_game_reports(variable: &str, game_key: &str, campaigns: &[&str]) -> Vec
         };
         let theirs = decode(campaign).unwrap();
 
-        files.set_campaign(&kit, campaign, startpos_script_values(&theirs));
+        files.set_campaign(&kit, campaign, script_values(&theirs).unwrap());
         let sources = StartposSources::from_tables(game, tables.clone(), &files, campaign).unwrap();
         let ours = generate_startpos_with_plan(&sources, &layout, |index| plan_from_startpos(index, &theirs, &tables)).unwrap();
         let report = compare_startposes(&StartposLayout::from_esf(&theirs).unwrap(), &ours, &theirs, true);

@@ -206,7 +206,8 @@ pub trait StartposFiles {
     fn text_keys(&self, prefix: &str) -> HashSet<String>;
 
     /// Returns the values the campaign's scripts save when the game builds its startpos, or `None` if they can't be
-    /// known, so the startpos keeps the ones of its layout.
+    /// known, so the startpos keeps the ones of its layout, which has none if it's completed with other campaigns'.
+    /// [`script_values`](crate::extract::script_values) reads the ones of another startpos of the campaign.
     ///
     /// # Arguments
     ///
