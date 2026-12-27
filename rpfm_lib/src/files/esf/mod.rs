@@ -257,6 +257,12 @@ const COMPRESSED_DATA_TAG: &str = "COMPRESSED_DATA";
 /// Name of the record node containing compression metadata (uncompressed size + LZMA header).
 const COMPRESSED_DATA_INFO_TAG: &str = "COMPRESSED_DATA_INFO";
 
+/// Last record name index that fits in the 2-byte record header.
+const MAX_OPTIMIZED_NAME_INDEX: u16 = 0x1FF;
+
+/// Last record version that fits in the 2-byte record header.
+const MAX_OPTIMIZED_VERSION: u8 = 0xF;
+
 // Record nodes use the high bit of their type byte to indicate they are records,
 // with additional flag bits controlling encoding behavior.
 bitflags! {

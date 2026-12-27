@@ -666,7 +666,7 @@ impl ESF {
     ///
     /// Record nodes use different header formats:
     /// - Root nodes: Always use 3-byte headers (flags + u16 name index + u8 version)
-    /// - Non-root with `HAS_NON_OPTIMIZED_INFO`: Same 3-byte header
+    /// - Non-root with `HAS_NON_OPTIMIZED_INFO`, or whose name or version doesn't fit in 2 bytes: Same 3-byte header
     /// - Non-root optimized: 2-byte packed header
     ///
     /// # Errors
@@ -1041,10 +1041,15 @@ impl ESF {
             // Record nodes.
             //------------------------------------------------//
             NodeType::Record(value) => {
-                if value.record_flags().contains(RecordNodeFlags::HAS_NON_OPTIMIZED_INFO) || is_root_node {
-                    buffer.write_u8(value.record_flags().bits())?;
+                let name_index = record_names.iter().position(|x| x == &value.name).unwrap() as u16;
 
-                    buffer.write_u16(record_names.iter().position(|x| x == &value.name).unwrap() as u16)?;
+                // The two-byte header only has room for some names and versions. The rest take the long one.
+                let fits_optimized = name_index <= MAX_OPTIMIZED_NAME_INDEX && value.version <= MAX_OPTIMIZED_VERSION;
+                if value.record_flags().contains(RecordNodeFlags::HAS_NON_OPTIMIZED_INFO) || is_root_node || !fits_optimized {
+                    let flags = if is_root_node { *value.record_flags() } else { *value.record_flags() | RecordNodeFlags::HAS_NON_OPTIMIZED_INFO };
+                    buffer.write_u8(flags.bits())?;
+
+                    buffer.write_u16(name_index)?;
                     buffer.write_u8(value.version)?;
                 }
 
@@ -1053,7 +1058,7 @@ impl ESF {
                 else {
                     let mut info: u16 = (value.record_flags().bits() as u16) << 8;
                     info |= (value.version as u16) << 9;
-                    info |= record_names.iter().position(|x| x == &value.name).unwrap() as u16;
+                    info |= name_index;
 
                     let [high, low] = info.to_be_bytes();
                     buffer.write_u8(high)?;

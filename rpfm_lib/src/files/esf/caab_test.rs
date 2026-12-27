@@ -64,3 +64,37 @@ fn test_encode_caab_empty_optimized_arrays() {
         NodeType::Ascii("after".to_owned()),
     ]);
 }
+
+/// Tests that records keep their names and versions when these don't fit in the two-byte record header.
+#[test]
+fn test_encode_caab_records_that_need_the_long_header() {
+    let record = |name: String, version: u8, children: Vec<NodeType>| {
+        let mut record = RecordNode::default();
+        record.set_name(name);
+        record.set_version(version);
+        record.set_record_flags(RecordNodeFlags::IS_RECORD_NODE);
+        record.set_children(vec![children]);
+        NodeType::Record(Box::new(record))
+    };
+
+    // The root takes the first name, so the children go up to index 600.
+    let children = (1..=600).map(|index| record(format!("RECORD_{index}"), 0, vec![])).chain([record("LATE_VERSION".to_owned(), 16, vec![])]).collect();
+    let mut data = ESF::default();
+    data.set_signature(ESFSignature::CAAB);
+    data.set_root_node(record("ROOT".to_owned(), 0, children));
+
+    let mut encoded = vec![];
+    data.encode(&mut encoded, &None).unwrap();
+    let decoded = ESF::decode(&mut Cursor::new(encoded), &None).unwrap();
+
+    let headers = |esf: &ESF| {
+        let NodeType::Record(root) = esf.root_node() else { panic!("the root isn't a record") };
+        root.children()[0].iter().map(|node| {
+            let NodeType::Record(child) = node else { panic!("a child isn't a record") };
+            (child.name().to_owned(), *child.version(), child.record_flags().contains(RecordNodeFlags::HAS_NON_OPTIMIZED_INFO))
+        }).collect::<Vec<_>>()
+    };
+    let decoded = headers(&decoded);
+    assert_eq!(decoded.iter().map(|(name, version, _)| (name, version)).collect::<Vec<_>>(), headers(&data).iter().map(|(name, version, _)| (name, version)).collect::<Vec<_>>());
+    assert_eq!(decoded.iter().map(|(_, _, long)| *long).collect::<Vec<_>>(), (1..=601).map(|index| index > 511).collect::<Vec<_>>());
+}
