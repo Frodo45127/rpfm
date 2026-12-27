@@ -28,6 +28,7 @@ use super::plan::{CaiPlan, ManagerIds};
 use super::stances::StartingStances;
 use super::CAI_PATH;
 use crate::layout::{child_path, variant_path, GroupBuilder, RecordBuilder, StartposLayout};
+use crate::world::calendar::GameDate;
 use crate::writer::{bool_node, i32_node, u32_node};
 
 #[cfg(test)] #[path = "managers_test.rs"] mod managers_test;
@@ -167,7 +168,7 @@ pub struct ManagerInputs<'a> {
     pub mobiles: &'a [Vec<u32>],
 
     /// Year the campaign starts in.
-    pub start_year: u32,
+    pub start_date: GameDate,
 }
 
 /// Fields of a pool object's component that differ from its type's defaults.
@@ -425,10 +426,9 @@ impl ManagerContext<'_> {
             TAXATION => self.set_single(group, &variant, "CAI_BDI_DESIRE_TAXATION", "^+1", self.faction)?,
             FINANCE_SAVINGS => {
                 let savings_path = child_path(&variant, "CAI_BDI_DESIRE_FINANCE_SAVINGS");
-                let mut date = layout.builder(&child_path(&savings_path, "DATE"))?;
-                date.group()?.set_u32("^+1", self.inputs.start_year)?;
+                let date = self.inputs.start_date.write(layout, &child_path(&savings_path, "DATE"))?;
                 let mut savings = layout.builder(&savings_path)?;
-                savings.group()?.set_record("DATE", Some(date.build()?))?;
+                savings.group()?.set_record("DATE", Some(date))?;
                 group.set_record("CAI_BDI_DESIRE_FINANCE_SAVINGS", Some(savings.build()?))?;
             },
             FINANCIAL_ANALYSER | STRATEGIC_ANALYSER => {

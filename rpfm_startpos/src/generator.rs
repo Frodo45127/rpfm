@@ -107,7 +107,7 @@ const TGA_COLOUR_MAPPED: u8 = 1;
 
 /// Columns the build reads that some games' tables don't have (Rome 2's, mostly; Attila has no `xp`), with the value they read as: the
 /// empty or zero one, meaning the game doesn't have the feature (hordes, fertility, culture filters...).
-const OPTIONAL_COLUMNS: [(&str, &str, OptionalValue); 34] = [
+const OPTIONAL_COLUMNS: [(&str, &str, OptionalValue); 36] = [
     ("agent_culture_details", "season", OptionalValue::Text),
     ("agents", "religion", OptionalValue::Text),
     ("building_chain_availabilities", "campaign", OptionalValue::Text),
@@ -124,12 +124,14 @@ const OPTIONAL_COLUMNS: [(&str, &str, OptionalValue); 34] = [
     ("commander_unit_permissions", "culture_key", OptionalValue::Text),
     ("commander_unit_permissions", "subculture_key", OptionalValue::Text),
     ("factions", "can_be_horde", OptionalValue::Boolean),
+    ("factions", "uses_legion_names", OptionalValue::Boolean),
     ("main_units", "tier", OptionalValue::Integer),
     ("military_force_legacy_emblems", "campaign", OptionalValue::Text),
     ("military_force_legacy_emblems", "faction_key", OptionalValue::Text),
     ("military_force_legacy_emblems", "subculture_key", OptionalValue::Text),
     ("ministerial_positions", "maximum_concurrent_ministers", OptionalValue::Integer),
     ("ministerial_positions", "order", OptionalValue::Integer),
+    ("start_pos_calendars", "start_week_of_year", OptionalValue::Integer),
     ("start_pos_characters", "death_type", OptionalValue::Text),
     ("start_pos_characters", "portrait_id", OptionalValue::Text),
     ("start_pos_characters", "turns_died_before_start", OptionalValue::Text),
@@ -292,7 +294,7 @@ impl StartposSources {
             Ok(bytes) => tga_palette(&bytes)?,
             Err(_) => vec![],
         };
-        let season = Calendar::new(&tables, campaign)?.start_season().to_owned();
+        let season = Calendar::new(&tables, campaign)?.first_season();
 
         Ok(Self {
             game: game.key().to_owned(),

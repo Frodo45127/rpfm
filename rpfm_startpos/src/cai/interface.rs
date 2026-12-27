@@ -85,8 +85,8 @@ impl CaiContext {
         let stances = StartingStances::new(inputs.tables, inputs.index, &keys)?;
         let characters = plan.characters().iter().map(|characters| characters.iter().map(|character| character.character()).collect()).collect::<Vec<_>>();
         let mobiles = plan.characters().iter().map(|characters| characters.iter().filter_map(|character| character.mobile()).collect()).collect::<Vec<_>>();
-        let start_year = Calendar::new(inputs.tables, inputs.campaign)?.start_year();
-        let managers = write_managers(&ManagerInputs { layout, plan, stances: &stances, characters: &characters, mobiles: &mobiles, start_year })?;
+        let start_date = Calendar::new(inputs.tables, inputs.campaign)?.start_date();
+        let managers = write_managers(&ManagerInputs { layout, plan, stances: &stances, characters: &characters, mobiles: &mobiles, start_date })?;
 
         let (world, influence) = self.with_mobiles(inputs, |mobile_inputs| {
             let world = self.write_world_with(inputs, mobile_inputs)?;

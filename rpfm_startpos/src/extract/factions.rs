@@ -18,14 +18,12 @@ use rpfm_lib::error::Result;
 use super::{FactionSource, Ids, Source, TableRows, FACTION_PATH};
 use crate::layout::child_path;
 use crate::region_map::RegionMap;
-use crate::tables::StartposTables;
+use crate::world::calendar::{GameDate, SEASONS, WEEKS_PER_YEAR};
+use crate::world::writer::effect_bundles::extract_effect_bundles;
 use crate::world::writer::REBEL_FACTION_ID;
 
 /// Localisation key prefix of the difficulties in the faction infos.
 const DIFFICULTY_KEY_PREFIX: &str = "random_localisation_strings_string_";
-
-/// Season key of the `seasons` row for no season, which shares its order with the first season.
-const NO_SEASON: &str = "none";
 
 /// Victory type of the victory conditions the startpos keeps.
 const LONG_VICTORY: &str = "long";
@@ -51,27 +49,30 @@ const PROTECTOR_STANCE: &str = "protector";
 //                              Implementations
 //---------------------------------------------------------------------------//
 
-/// Extracts `start_pos_calendars`: the start date and turns per year. The season comes from its `seasons.order`.
-pub(super) fn calendar(source: &Source, tables: &StartposTables) -> Result<TableRows> {
-    let season_order = source.start_date.u32("^+3").unwrap_or_default();
-    let mut season = String::new();
-    for row in tables.table("seasons")?.rows() {
-        let key = row.str("season")?;
-        if key != NO_SEASON && row.int("order")? == i64::from(season_order) {
-            season = key.into_owned();
-            break;
-        }
-    }
+/// Extracts `start_pos_calendars`: the start date and turns per year.
+pub(super) fn calendar(source: &Source) -> TableRows {
+    let date = GameDate {
+        year: source.start_year(),
+        week: source.start_date.u32("^+2").unwrap_or_default(),
+        month: source.start_date.u32("^+3").unwrap_or_default(),
+        season: source.start_date.u32("^+4").unwrap_or_default(),
+    };
+    let turns_per_year = source.calendar.u32("^+1").unwrap_or_default();
+
+    // Years of two turns leave the summer by skipping a turn: the week is the one before it.
+    let skipped = if turns_per_year == 2 { source.calendar.u32("^+2").unwrap_or_default() * WEEKS_PER_YEAR / 2 } else { 0 };
+    let week = date.week_of_year().saturating_sub(skipped);
+    let season = SEASONS.get(date.season as usize).copied().unwrap_or_default().to_owned();
 
     let mut rows = TableRows::new(&["campaign", "start_year", "turns_per_year", "start_season", "start_week_of_year"]);
     rows.push(vec![
         source.campaign.to_owned(),
-        source.start_year().to_string(),
-        source.calendar.u32("^+1").unwrap_or_default().to_string(),
+        date.year.to_string(),
+        turns_per_year.to_string(),
         season,
-        source.start_date.u32("^+2").unwrap_or_default().to_string(),
+        week.to_string(),
     ]);
-    Ok(rows)
+    rows
 }
 
 /// Extracts `start_pos_factions`, in startpos order.
@@ -113,6 +114,18 @@ pub(super) fn factions(source: &Source) -> Result<TableRows> {
             personality,
             starting_personality,
         ]);
+    }
+    Ok(rows)
+}
+
+/// Extracts `start_pos_faction_effect_bundles`: the effect bundles each faction starts with.
+pub(super) fn effect_bundles(source: &Source) -> Result<TableRows> {
+    let mut rows = TableRows::new(&["start_pos_faction", "effect_bundle", "duration"]);
+    for faction in &source.factions {
+        let Some(bundles) = source.faction_record(faction, "CAMPAIGN_EFFECT_BUNDLES")? else { continue };
+        for (bundle, duration) in bundles.record("EFFECT_BUNDLE_BLOCK").map(extract_effect_bundles).unwrap_or_default() {
+            rows.push(vec![faction.table_id.to_owned(), bundle, duration.to_string()]);
+        }
     }
     Ok(rows)
 }

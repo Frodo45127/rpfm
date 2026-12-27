@@ -45,6 +45,7 @@ use crate::tables::{Row, StartposTables};
 
 pub mod armies;
 pub mod characters;
+pub(crate) mod effect_bundles;
 pub mod factions;
 pub mod forces;
 pub mod government;

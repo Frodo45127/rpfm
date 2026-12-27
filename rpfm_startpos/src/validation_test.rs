@@ -117,3 +117,17 @@ fn test_game_data_drops_are_reported() {
     assert_eq!(count("start_pos_diplomacy"), 2);
     assert_eq!(issues.iter().filter(|issue| issue.table == "start_pos_characters" && issue.message.contains("isn't of type")).count(), 5);
 }
+
+#[test]
+fn test_starting_prestige_is_reported() {
+    let mut tables = StartposTables::new();
+    tables.add_rows("start_pos_factions", &["ID", "prestige_army", "prestige_navy"], &[
+        vec![text("1"), DecodedData::I32(0), DecodedData::I32(0)],
+        vec![text("2"), DecodedData::I32(0), DecodedData::I32(30)],
+    ]).unwrap();
+
+    let mut issues = vec![];
+    validate_prestige(&tables, &mut issues);
+
+    assert_eq!(issues.iter().map(|issue| (issue.severity, issue.row.as_str(), issue.column.as_deref())).collect::<Vec<_>>(), [(Severity::Warning, "2", Some("prestige_navy"))]);
+}

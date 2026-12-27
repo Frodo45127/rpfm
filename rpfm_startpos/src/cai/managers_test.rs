@@ -54,8 +54,8 @@ fn test_managers_match_the_game_startpos() {
     let stances = StartingStances::new(test_data_tables(), &index, &keys).unwrap();
     let characters = inputs.plan.characters().iter().map(|characters| characters.iter().map(|character| character.character()).collect()).collect::<Vec<_>>();
     let mobiles = inputs.plan.characters().iter().map(|characters| characters.iter().filter_map(|character| character.mobile()).collect()).collect::<Vec<_>>();
-    let start_year = Calendar::new(test_data_tables(), TEST_CAMPAIGN).unwrap().start_year();
-    let manager_inputs = ManagerInputs { layout: &inputs.layout, plan: &inputs.plan, stances: &stances, characters: &characters, mobiles: &mobiles, start_year };
+    let start_date = Calendar::new(test_data_tables(), TEST_CAMPAIGN).unwrap().start_date();
+    let manager_inputs = ManagerInputs { layout: &inputs.layout, plan: &inputs.plan, stances: &stances, characters: &characters, mobiles: &mobiles, start_date };
     let written = write_managers(&manager_inputs).unwrap();
 
     // Translate our ids to the game's: world objects by kind, pool objects by manager, type and target.

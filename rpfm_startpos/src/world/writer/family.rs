@@ -24,6 +24,7 @@ use rpfm_lib::files::esf::{NodeType, RecordNode};
 
 use super::{CharacterInfo, CharacterWriter, DetailsSubject};
 use crate::layout::child_path;
+use crate::world::calendar::GameDate;
 use crate::world::{CharacterEntry, FactionEntry};
 use crate::writer::{bool_node, u32_node};
 
@@ -126,11 +127,7 @@ impl CharacterWriter<'_, '_> {
     fn write_member(&self, id: u32, entry: Option<&CharacterEntry>, member: &Member) -> Result<RecordNode> {
         let layout = self.inputs.layout;
         let path = child_path(FAMILY_TREE_PATH, "FAMILY_MEMBER");
-        let date = |year: u32| -> Result<NodeType> {
-            let mut record = layout.builder(&child_path(&path, "DATE"))?;
-            record.group()?.set_u32("^+1", year)?;
-            Ok(NodeType::Record(Box::new(record.build()?)))
-        };
+        let date = |date: GameDate| -> Result<NodeType> { Ok(NodeType::Record(Box::new(date.write(layout, &child_path(&path, "DATE"))?))) };
         let list = |ids: &[u32]| std::iter::once(u32_node(ids.len() as u32)).chain(ids.iter().map(|id| u32_node(*id))).collect::<Vec<_>>();
 
         let dead = entry.filter(|entry| !entry.death_type().is_empty());
@@ -144,11 +141,11 @@ impl CharacterWriter<'_, '_> {
         let married = member.spouse != 0 || !member.former_spouses.is_empty();
         let adult = entry.filter(|entry| entry.death_type().is_empty()).is_none_or(|entry| entry.age() >= ADULT_AGE);
         children.extend([u32_node(0), u32_node(member.mother), u32_node(member.father), u32_node(member.spouse)]);
-        children.push(date(if married { self.start_year } else { 0 })?);
+        children.push(date(if married { self.start_date } else { GameDate::default() })?);
         children.extend(list(&member.former_spouses));
         children.extend(list(&member.children));
         children.extend(list(&member.adopted_children));
-        children.extend([bool_node(false), date(0)?, u32_node(0), bool_node(adult), bool_node(false), bool_node(member.bastard), bool_node(false)]);
+        children.extend([bool_node(false), date(GameDate::default())?, u32_node(0), bool_node(adult), bool_node(false), bool_node(member.bastard), bool_node(false)]);
         children.extend([u32_node(0), u32_node(u32::MAX), bool_node(false), bool_node(entry.is_some_and(|entry| entry.progenitor())), bool_node(member.adopted)]);
         children.push(NodeType::Ascii(String::new()));
         layout.raw_record(&path, children)
@@ -159,7 +156,7 @@ impl CharacterWriter<'_, '_> {
         let row = self.rows.get(entry.id());
         // The column is an optional string.
         let died_before = row.map(|row| row.str("turns_died_before_start")).transpose()?.and_then(|value| value.parse::<i64>().ok()).unwrap_or_default();
-        let death_year = u32::try_from(i64::from(self.start_year) - died_before).unwrap_or_default();
+        let death_year = u32::try_from(i64::from(self.start_date.year) - died_before).unwrap_or_default();
         let info = CharacterInfo {
             agent: entry.agent().to_owned(),
             is_male: row.map(|row| row.bool("is_male")).transpose()?.unwrap_or(true),

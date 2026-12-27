@@ -25,6 +25,7 @@ use crate::world::FactionEntry;
 use crate::world::calendar::Calendar;
 use crate::world::government::faction_leader;
 use crate::world::writer::characters::write_character_name;
+use crate::world::writer::effect_bundles::faction_effect_bundles;
 use crate::world::writer::forces::ForcePlan;
 use crate::world::writer::{start_pos_faction_row, WorldInputs, WorldPlan};
 
@@ -136,6 +137,7 @@ fn write_faction_infos(inputs: &WorldInputs, plan: &WorldPlan, forces: &ForcePla
             .set_str("^+8", &format!("{DIFFICULTY_KEY_PREFIX}{}", row.str("difficulty")?))?
             .set_str("^+9", &row.str("state_religion")?)?
             .set_record("CHARACTER_NAME", Some(write_character_name(inputs.layout, FACTION_INFOS_PATH, leader)?))?
+            .set_strings("CHARACTER_NAME+1", faction_effect_bundles(tables, faction)?.into_iter().map(|(bundle, _)| bundle).collect())?
             .set("CHARACTER_NAME+2", NodeType::Coord2dArray(army_positions))?;
     }
     infos.build()

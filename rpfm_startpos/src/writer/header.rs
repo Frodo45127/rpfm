@@ -106,7 +106,7 @@ pub fn write_save_game_header(inputs: &StartposInputs, plan: &WorldPlan, forces:
     record.build()
 }
 
-/// Writes the calendar: turns per year and start date.
+/// Writes the calendar: turns per year, turns of the first year before the start, and start date.
 ///
 /// # Errors
 ///
@@ -116,6 +116,7 @@ pub fn write_calendar(layout: &StartposLayout, calendar: &Calendar) -> Result<Re
     let mut record = layout.builder(&path)?;
     record.group()?
         .set_u32("^+1", calendar.turns_per_year())?
+        .set_u32("^+2", calendar.past_turns())?
         .set_record("DATE", Some(write_date(layout, &path, calendar)?))?;
     record.build()
 }
@@ -139,9 +140,7 @@ pub fn write_setup_local(layout: &StartposLayout, plan: &WorldPlan) -> Result<Re
 ///
 /// Returns an error if the layout lacks the record.
 pub fn write_date(layout: &StartposLayout, parent: &str, calendar: &Calendar) -> Result<RecordNode> {
-    let mut record = layout.builder(&child_path(parent, "DATE"))?;
-    record.group()?.set_u32("^+1", calendar.start_year())?;
-    record.build()
+    calendar.start_date().write(layout, &child_path(parent, "DATE"))
 }
 
 /// Returns the regions with a colour in the map's region lookup image, and the palette index of each one's colour.

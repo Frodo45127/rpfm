@@ -22,6 +22,7 @@
 //!   name through the child's character, which children don't have yet while the families are linked, and crashes.
 //! - Data the game drops: names whose `names.type` isn't their column's kind, technologies outside the faction's
 //!   technology tree, and the non-aggression pacts and military access of vassals with other factions.
+//! - The starting prestige of factions, which the game writes but this generator doesn't yet.
 //!
 //! The outcomes of broken references were measured on Attila, one broken reference at a time.
 
@@ -65,6 +66,9 @@ pub const FATAL_REFERENCES: [(&str, &str); 22] = [
 
 /// Age from which characters have a character while the game links their families.
 pub const ADULT_AGE: f64 = 16.0;
+
+/// Starting prestige of the factions, which the game adds to their imperium and the generator doesn't write.
+const PRESTIGE_COLUMNS: [&str; 4] = ["prestige_army", "prestige_navy", "prestige_economy", "prestige_enlightenment"];
 
 /// Stance of the `start_pos_diplomacy` rows that make `faction1` a vassal of `faction2`.
 const VASSAL_STANCE: &str = "vassal";
@@ -152,6 +156,7 @@ pub fn validate(tables: &StartposTables, schema: &Schema, campaign: &str) -> Vec
     validate_references(tables, schema, &mut issues);
     validate_generals_pool(tables, &mut issues);
     validate_adoptions(tables, &mut issues);
+    validate_prestige(tables, &mut issues);
     validate_name_kinds(tables, &mut issues);
     validate_technologies(tables, campaign, &mut issues);
     validate_vassal_pacts(tables, &mut issues);
@@ -232,6 +237,22 @@ fn validate_generals_pool(tables: &StartposTables, issues: &mut Vec<StartposIssu
                 row: row_name(&row, &["ID".to_owned()], position),
                 column: Some("is_in_generals_pool".to_owned()),
                 message: "the character is in the generals pool, but also placed on the map with an army. The game quits while building the startpos.".to_owned(),
+            });
+        }
+    }
+}
+
+/// Checks no faction starts with prestige.
+fn validate_prestige(tables: &StartposTables, issues: &mut Vec<StartposIssue>) {
+    let Ok(factions) = tables.table("start_pos_factions") else { return };
+    for (position, row) in factions.rows().enumerate() {
+        for column in PRESTIGE_COLUMNS.iter().filter(|column| row.int(column).is_ok_and(|prestige| prestige != 0)) {
+            issues.push(StartposIssue {
+                severity: Severity::Warning,
+                table: "start_pos_factions".to_owned(),
+                row: row_name(&row, &["ID".to_owned()], position),
+                column: Some(column.to_string()),
+                message: "starting prestige isn't supported yet: the faction starts without it.".to_owned(),
             });
         }
     }

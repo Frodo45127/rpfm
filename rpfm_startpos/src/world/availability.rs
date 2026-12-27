@@ -11,7 +11,7 @@
 //! Building chains a faction can have (`building_chain_availabilities`). The game drops the starting buildings of a
 //! settlement whose chain its owner can't have.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use rpfm_lib::error::Result;
 
@@ -19,6 +19,51 @@ use crate::tables::StartposTables;
 use crate::world::FactionEntry;
 
 #[cfg(test)] #[path = "availability_test.rs"] mod availability_test;
+
+/// The buildings each faction can have.
+#[derive(Debug, Clone, Default)]
+pub struct BuildingAvailability {
+
+    /// Chains available to each faction, by its key. Factions without an entry can have every building.
+    chains: HashMap<String, HashSet<String>>,
+
+    /// Chain of each building level.
+    chain_of: HashMap<String, String>,
+}
+
+impl BuildingAvailability {
+
+    /// Reads the buildings the factions of a campaign can have.
+    ///
+    /// # Arguments
+    ///
+    /// * `tables` - Tables with `building_levels`, and the ones [`available_chains`] uses.
+    /// * `campaign` - Campaign key.
+    /// * `factions` - The campaign's factions.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if a table or column is missing.
+    pub fn new(tables: &StartposTables, campaign: &str, factions: &[FactionEntry]) -> Result<Self> {
+        let mut availability = Self::default();
+        for faction in factions {
+            if let Some(chains) = available_chains(tables, campaign, faction)? {
+                availability.chains.insert(faction.key().to_owned(), chains);
+            }
+        }
+        if !availability.chains.is_empty() {
+            for row in tables.table("building_levels")?.rows() {
+                availability.chain_of.insert(row.str("level_name")?.into_owned(), row.str("chain")?.into_owned());
+            }
+        }
+        Ok(availability)
+    }
+
+    /// Returns if a faction can have a building level.
+    pub fn allows(&self, faction: &str, building: &str) -> bool {
+        self.chains.get(faction).is_none_or(|chains| self.chain_of.get(building).is_some_and(|chain| chains.contains(chain)))
+    }
+}
 
 /// Returns the building chains available to a faction.
 ///

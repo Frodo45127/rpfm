@@ -35,6 +35,7 @@ use crate::tables::{Row, StartposTables};
 use crate::vision::Vision;
 use crate::world::agents::{agent_abilities, agent_attributes, experience_rank, skill_set, starting_skills, ABILITIES, ATTRIBUTES};
 use crate::world::bodyguards::{bodyguard, Bodyguard};
+use crate::world::calendar::GameDate;
 use crate::world::characters::{birth_year, loyalty, loyalty_range, placement, political_party, Placement};
 use crate::world::government::{faction_leader, political_parties, PoliticalParty};
 use crate::world::{CampaignIndex, CharacterEntry, FactionEntry, NAME_COLUMNS};
@@ -129,8 +130,8 @@ pub struct CharacterWriter<'a, 'b> {
     /// Family member id of each table character, living or dead, by `start_pos_characters` id.
     entry_family_ids: HashMap<String, u32>,
 
-    /// The campaign's start year.
-    start_year: u32,
+    /// The campaign's start date.
+    start_date: GameDate,
 }
 
 /// An art set a character can use (`campaign_character_art_sets`).
@@ -263,7 +264,7 @@ impl<'a, 'b> CharacterWriter<'a, 'b> {
         Ok(Self {
             family_ids,
             entry_family_ids,
-            start_year: super::armies::start_year(inputs)?,
+            start_date: super::armies::start_date(inputs)?,
             inputs,
             forces,
             posts,
@@ -355,8 +356,7 @@ impl<'a, 'b> CharacterWriter<'a, 'b> {
         let (path, faction) = (subject.path, subject.faction);
         let row = info.row;
 
-        let mut birth = child(layout, path, "DATE")?;
-        birth.group()?.set_u32("^+1", info.birth_year)?;
+        let birth = GameDate { year: info.birth_year, ..self.start_date }.write(layout, &child_path(path, "DATE"))?;
 
         // Family tree members never list their traits, though Thrones' tables give some.
         let trait_path = format!("{path}/TRAITS/TRAIT");
@@ -413,13 +413,12 @@ impl<'a, 'b> CharacterWriter<'a, 'b> {
         let mut record = layout.builder(path)?;
         let group = record.group()?;
         if let Some((year, code)) = subject.death {
-            let mut death = child(layout, path, "DATE@2")?;
-            death.group()?.set_u32("^+1", year)?;
-            group.set_record("DATE@2", Some(death.build()?))?.set_i32("DATE@2+1", code)?;
+            let death = GameDate::of_year(year).write(layout, &child_path(path, "DATE@2"))?;
+            group.set_record("DATE@2", Some(death))?.set_i32("DATE@2+1", code)?;
         }
         group.set_record("TRAITS", Some(traits_record.build()?))?
             .set_record("CHARACTER_NAME", Some(self.write_name(path, subject.entry)?))?
-            .set_record("DATE", Some(birth.build()?))?
+            .set_record("DATE", Some(birth))?
             .set_str("DATE@2+2", faction.key())?
             .set_u32("DATE@2+3", subject.character_id)?
             .set_record("AGENT_ABILITIES", Some(abilities.build()?))?
@@ -546,13 +545,13 @@ impl<'a, 'b> CharacterWriter<'a, 'b> {
     /// Returns the agent type, gender, birth year and table row of a character.
     fn info<'r>(&'r self, character: &PlannedCharacter) -> Result<CharacterInfo<'r>> {
         let Some(entry) = character.entry() else {
-            return Ok(CharacterInfo { agent: COLONEL_AGENT.to_owned(), is_male: true, birth_year: self.start_year.saturating_sub(COLONEL_AGE), row: None });
+            return Ok(CharacterInfo { agent: COLONEL_AGENT.to_owned(), is_male: true, birth_year: self.start_date.year.saturating_sub(COLONEL_AGE), row: None });
         };
         let row = self.rows.get(entry.id());
         Ok(CharacterInfo {
             agent: entry.agent().to_owned(),
             is_male: row.map(|row| row.bool("is_male")).transpose()?.unwrap_or(true),
-            birth_year: u32::try_from(birth_year(i64::from(self.start_year), entry)).unwrap_or_default(),
+            birth_year: u32::try_from(birth_year(i64::from(self.start_date.year), entry)).unwrap_or_default(),
             row,
         })
     }

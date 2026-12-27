@@ -17,6 +17,7 @@ use rpfm_lib::files::esf::{NodeType, RecordNode};
 
 use super::armies::ArmyWriter;
 use super::characters::CharacterWriter;
+use super::effect_bundles::{faction_effect_bundles, write_effect_bundles};
 use super::government::{write_character_posts, PostPlan};
 use super::provinces::write_mercenary_pool;
 use super::sight::{write_shroud, SightPlan};
@@ -32,7 +33,7 @@ use crate::world::FactionEntry;
 use crate::world::factions::{faction_flags, faction_summary, FactionFlag};
 
 /// Path of a faction.
-const FACTION_PATH: &str = "CAMPAIGN_STARTPOS/CAMPAIGN_ENV/CAMPAIGN_MODEL/WORLD/FACTION_ARRAY/FACTION";
+pub(super) const FACTION_PATH: &str = "CAMPAIGN_STARTPOS/CAMPAIGN_ENV/CAMPAIGN_MODEL/WORLD/FACTION_ARRAY/FACTION";
 
 /// Fields a faction's key can be in: after its id (Attila), or after its effect bundles (Thrones).
 pub(crate) const FACTION_KEY_FIELDS: [&str; 2] = ["^+2", "CAMPAIGN_EFFECT_BUNDLES+1"];
@@ -47,7 +48,17 @@ const EMPTY_MEMORY_HONOUR: i64 = 129;
 /// for playable factions during the build (source unknown); zeros are compatible.
 const EVENT_COUNTERS: usize = 151;
 
-/// Culture whose factions have `FACTION_ACTION_LOG_BLOCK+12` unset (meaning unknown).
+/// Income a faction has from trade: field of its `ECONOMICS_DATA` and position in it.
+const TRADE_INCOME: (&str, usize) = ("^+2", 2);
+
+/// Income a faction has from the tributes of its vassals.
+const TRIBUTE_INCOME: (&str, usize) = ("^+3", 3);
+
+/// Tribute a faction pays to its master.
+const TRIBUTE_EXPENSE: (&str, usize) = ("^+6", 7);
+
+/// Culture whose factions have `FACTION_ACTION_LOG_BLOCK+12` unset: if the faction can capture settlements. The game
+/// looks for an occupation option that takes one, which in its campaigns only nomads lack.
 const NOMADIC_CULTURE: &str = "att_cult_nomadic";
 
 /// Diplomatic memory of most factions (`FACTION_FLAG_AND_COLOURS@2+21`): only its fourth value is set.
@@ -183,7 +194,10 @@ pub fn write_faction(inputs: &WorldInputs, plan: &WorldPlan, context: &FactionCo
         .set_bool("CAMPAIGN_PLAYER_SETUP_INGAME_MODIFIABLES+3", faction.playable())?;
 
     let mut economics = child(layout, FACTION_PATH, "FACTION_ECONOMICS")?;
-    economics.group()?.set_i32("history+1", i32::try_from(row.int("treasury")?).unwrap_or(i32::MAX))?;
+    economics.group()?
+        .set_i32("history+1", i32::try_from(row.int("treasury")?).unwrap_or(i32::MAX))?
+        .set_record("history", Some(write_incomes(inputs, plan, context.diplomacy, key)?))?;
+    let effect_bundles = faction_effect_bundles(inputs.tables, faction)?;
 
     let posts = write_character_posts(inputs, context.posts, key, |id| context.characters.runtime_id(id))?;
     let mut government = child(layout, FACTION_PATH, "GOVERNMENT")?;
@@ -192,7 +206,9 @@ pub fn write_faction(inputs: &WorldInputs, plan: &WorldPlan, context: &FactionCo
         .set_record("CHARACTER_POSTS", Some(posts))?;
 
     let mut religion = child(layout, FACTION_PATH, "FACTION_RELIGION_MANAGER")?;
-    religion.group()?.set_str("^+1", &row.str("state_religion")?)?;
+    religion.group()?
+        .set_str("^+1", &row.str("state_religion")?)?
+        .set_bool("^+2", row.bool("can_ever_convert_religion")?)?;
 
     let localisation = write_localisation(layout, FACTION_PATH, &format!("{SCREEN_NAME_PREFIX}{key}"))?;
 
@@ -233,6 +249,7 @@ pub fn write_faction(inputs: &WorldInputs, plan: &WorldPlan, context: &FactionCo
         .set_u32("MORGUE+3", summary.capital().as_deref().and_then(|capital| plan.region_id(capital)).unwrap_or_default())?
         .set_u32("MORGUE+4", summary.capital().as_deref().and_then(|capital| plan.region_id(capital)).unwrap_or_default())?
         .set_bool("PRESTIGE+1", summary.without_characters())?
+        .set_str("PRESTIGE+4", &row.str("ai_manager")?)?
         .set_str("PRESTIGE+6", &row.str("cdir_military_generator_config")?)?
         .set_record("FACTION_FLAG_AND_COLOURS", Some(write_flag(inputs, FACTION_PATH, &flag)?))?
         .set_record("FACTION_FLAG_AND_COLOURS@2", Some(write_flag(inputs, FACTION_PATH, &republican_flag)?))?
@@ -254,8 +271,37 @@ pub fn write_faction(inputs: &WorldInputs, plan: &WorldPlan, context: &FactionCo
         .set_u32s("FACTION_FLAG_AND_COLOURS@2+19", vec![0; EVENT_COUNTERS])?
         .set_u32(&format!("FACTION_ACTION_LOG_BLOCK+{}", 11 + log_shift), context.characters.progenitor_family_id(faction))?
         .set_bool(&format!("FACTION_ACTION_LOG_BLOCK+{}", 12 + log_shift), *faction.culture() != NOMADIC_CULTURE)?;
+    if !effect_bundles.is_empty() {
+        record.group()?.set_record("CAMPAIGN_EFFECT_BUNDLES", Some(write_effect_bundles(layout, FACTION_PATH, &effect_bundles)?))?;
+    }
 
     record.build()
+}
+
+/// Writes the incomes and expenses of a faction (`history`): its trade, and the tributes vassals pay to their masters.
+/// The other values are the layout's.
+fn write_incomes(inputs: &WorldInputs, plan: &WorldPlan, diplomacy: &Diplomacy, faction: &str) -> Result<RecordNode> {
+    let path = format!("{FACTION_PATH}/FACTION_ECONOMICS/history");
+    let data_path = child_path(&path, "ECONOMICS_DATA");
+    let mut data = inputs.layout.builder(&data_path)?;
+
+    let (mut paid, mut received) = (0, 0);
+    for other in plan.factions() {
+        let (to_master, from_vassal) = diplomacy.relationship(faction, other.key()).vassal_values();
+        paid += to_master;
+        received += from_vassal;
+    }
+    for ((field, position), value) in [(TRADE_INCOME, diplomacy.trade_income(faction)), (TRIBUTE_INCOME, received), (TRIBUTE_EXPENSE, paid)] {
+        let Some(NodeType::I32Array(mut values)) = inputs.layout.record(&data_path).and_then(|record| record.leaf_default(field)).cloned() else { continue };
+        if let Some(entry) = values.value_mut().get_mut(position) {
+            *entry = value;
+            data.group()?.set(field, NodeType::I32Array(values))?;
+        }
+    }
+
+    let mut history = inputs.layout.builder(&path)?;
+    history.push_group()?.set_record("ECONOMICS_DATA", Some(data.build()?))?;
+    history.build()
 }
 
 /// Returns what a faction sees: its regions, its settlements and its forces' commanders.

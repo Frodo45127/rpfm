@@ -131,6 +131,30 @@ fn test_startpos_generates_from_a_pack() {
 
 #[test]
 #[ignore = "needs the game data, see startpos_test.rs"]
+fn test_effect_bundles_reach_the_startpos() {
+    let games = SupportedGames::default();
+    let game = games.game(KEY_ATTILA).unwrap();
+    let schema = Schema::load(&test_data_path("schema.ron"), None).unwrap();
+    let packs = ["data.pack", "local.pack", "main_attila.pack"].map(test_data_path);
+    let files = TestFiles::new(Pack::read_and_merge(&packs, game, true, false, false).unwrap());
+    let mut tables = load_tables(&files, &schema).unwrap();
+
+    // The first faction and bundle of a startpos the game built with this row.
+    tables.add_rows("start_pos_faction_effect_bundles", &["start_pos_faction", "effect_bundle", "duration"], &[
+        vec![text("2120156260"), text("att_bundle_eos_tanukhids_AI_bonus"), DecodedData::I32(5)],
+    ]).unwrap();
+    let sources = StartposSources::from_tables(game, tables, &files, TEST_CAMPAIGN).unwrap();
+    let layout = StartposLayout::from_esf(test_startpos()).unwrap();
+
+    let startpos = generate_startpos(&sources, &layout).unwrap();
+    let extracted = extract_tables(&startpos, &layout, &sources.tables, &load_region_map(&files, &sources.tables, TEST_CAMPAIGN).unwrap()).unwrap();
+
+    assert_matches(&compare_tables(&sources.tables, &extracted, &schema).unwrap());
+    assert_eq!(extracted.table("start_pos_faction_effect_bundles").unwrap().rows().as_slice(), [["2120156260", "att_bundle_eos_tanukhids_AI_bonus", "5"].map(str::to_owned).to_vec()]);
+}
+
+#[test]
+#[ignore = "needs the game data, see startpos_test.rs"]
 fn test_startpos_tables_extract_from_a_pack() {
     let games = SupportedGames::default();
     let game = games.game(KEY_ATTILA).unwrap();
@@ -186,19 +210,18 @@ fn test_new_campaigns_match_the_game_startposes() {
     let game = games.game(KEY_ATTILA).unwrap();
     let schema = Schema::load(&test_data_path("schema.ron"), None).unwrap();
     let kit = test_data_path("game").join("assembly_kit").join("raw_data");
-    let mut files = TestFiles::from_game(game, &test_data_path("game"), &kit, &schema);
-    let tables = load_tables(&files, &schema).unwrap();
+    let tables = load_tables(&TestFiles::from_game(game, &test_data_path("game"), &kit, &schema), &schema).unwrap();
 
     // Each campaign takes its values from the layouts of the other campaigns only, as a new campaign would. Records
     // and slots only it has come from all of them, but slots start out of records, so its values don't leak.
     let decode = |campaign: &str| ESF::decode(&mut BufReader::new(File::open(game_startpos_path(campaign))?), &None);
     let shapes = StartposLayout::from_esfs(CAMPAIGNS.iter().map(|(campaign, _)| decode(campaign))).unwrap();
-    let mut failures = vec![];
-    for (campaign, min_ratio) in CAMPAIGNS {
+    let check = |campaign: &str, min_ratio: f64| {
         let others = CAMPAIGNS.iter().filter(|(other, _)| *other != campaign).map(|(other, _)| decode(other));
         let layout = StartposLayout::from_esfs(others).unwrap().with_fallback(&shapes);
         let theirs = ESF::decode(&mut BufReader::new(File::open(game_startpos_path(campaign)).unwrap()), &None).unwrap();
 
+        let mut files = TestFiles::from_game(game, &test_data_path("game"), &kit, &schema);
         files.set_campaign(&kit, campaign, script_values(&theirs).unwrap());
         let sources = StartposSources::from_tables(game, tables.clone(), &files, campaign).unwrap();
         let ours = generate_startpos_with_plan(&sources, &layout, |index| plan_from_startpos(index, &theirs, &tables)).unwrap();
@@ -209,11 +232,14 @@ fn test_new_campaigns_match_the_game_startposes() {
         let (matches, total) = report.totals();
         let ratio = matches as f64 / total as f64;
         println!("{campaign}: {matches}/{total} ({ratio:.4}) fields match. Worst:\n{}", report.worst(40));
-        if ratio < min_ratio {
-            failures.push(format!("{campaign}: {ratio:.4} < {min_ratio}"));
+        assert!(ratio >= min_ratio, "{campaign}: {ratio:.4} < {min_ratio}");
+    };
+    std::thread::scope(|scope| {
+        for (campaign, min_ratio) in CAMPAIGNS {
+            let check = &check;
+            scope.spawn(move || check(campaign, min_ratio));
         }
-    }
-    assert!(failures.is_empty(), "{failures:#?}");
+    });
 }
 
 /// Returns a file of another game's startpos test data folder, given by an environment variable.

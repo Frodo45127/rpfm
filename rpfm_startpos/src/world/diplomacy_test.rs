@@ -35,8 +35,8 @@ fn test_rows_give_both_sides_their_stance() {
     let vassal = diplomacy.relationship("fact_b", "fact_a");
     let master = diplomacy.relationship("fact_a", "fact_b");
 
-    assert_eq!((vassal.stance().as_str(), vassal.trade(), vassal.vassal_values()), ("vassal", true, (VASSAL_VALUE, 0)));
-    assert_eq!((master.stance().as_str(), master.trade(), master.vassal_values()), ("master", true, (0, VASSAL_VALUE)));
+    assert_eq!((vassal.stance().as_str(), vassal.trade(), vassal.vassal_values()), ("vassal", true, (20, 0)));
+    assert_eq!((master.stance().as_str(), master.trade(), master.vassal_values()), ("master", true, (0, 20)));
     assert!(vassal.known() && master.known());
 }
 
@@ -51,6 +51,7 @@ fn test_agreements_without_a_route_dont_trade() {
 
     assert!(diplomacy.relationship("fact_a", "fact_b").trade());
     assert!(!diplomacy.relationship("fact_b", "fact_a").trade());
+    assert_eq!(diplomacy.relationship("fact_b", "fact_a").vassal_values(), (0, 0), "a vassal without trade pays nothing");
 }
 
 #[test]

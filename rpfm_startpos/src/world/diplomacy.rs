@@ -35,9 +35,12 @@ pub const NEUTRAL_STANCE: &str = "neutral";
 /// Stance of factions at war.
 const WAR_STANCE: &str = "war";
 
-/// Value a vassal pair stores on both sides (`#7` on the vassal's, `#8` on the master's). The game stores 20 for the
-/// Sassanid vassals and 40 for the Eastern Roman ones; the source isn't known.
-const VASSAL_VALUE: i32 = 20;
+/// Income of a faction from each trade route it owns, as every campaign has it. It grows with the GDP of the regions
+/// the route joins, which start at 0 in the games' campaigns.
+const TRADE_ROUTE_INCOME: i32 = 100;
+
+/// Part of its income a vassal pays its master: one of this many. At the start it only has the one from trade.
+const TRIBUTE_DIVISOR: i32 = 5;
 
 //---------------------------------------------------------------------------//
 //                              Types
@@ -64,7 +67,7 @@ pub struct Relationship {
     #[getset(get_copy = "pub")]
     military_access: bool,
 
-    /// Value of vassal pairs: on the vassal's side and on the master's side.
+    /// Tribute of vassal pairs: on the vassal's side and on the master's side.
     #[getset(get_copy = "pub")]
     vassal_values: (i32, i32),
 
@@ -133,7 +136,6 @@ impl Diplomacy {
                 "client_state" => ("client_state", "protector"),
                 other => (other, other),
             };
-            let vassal = stance == "vassal";
             for (faction, other, stance) in [(first, second, first_stance), (second, first, second_stance)] {
                 let relationship = diplomacy.entry(faction, other);
                 relationship.stance = stance.to_owned();
@@ -142,10 +144,12 @@ impl Diplomacy {
                 relationship.military_access = *military_access && !of_vassal;
                 relationship.known = true;
             }
-            if vassal {
-                diplomacy.entry(first, second).vassal_values = (VASSAL_VALUE, 0);
-                diplomacy.entry(second, first).vassal_values = (0, VASSAL_VALUE);
-            }
+        }
+
+        for (vassal, master, ..) in rows.iter().filter(|row| row.2 == "vassal") {
+            let tribute = diplomacy.trade_income(vassal) / TRIBUTE_DIVISOR;
+            diplomacy.entry(vassal, master).vassal_values = (tribute, 0);
+            diplomacy.entry(master, vassal).vassal_values = (0, tribute);
         }
 
         // Vassals join their master's wars. Wars here are the ones from rows, so they don't chain.
@@ -211,6 +215,12 @@ impl Diplomacy {
     /// Returns the relationship of a faction with another one: neutral if nothing sets it.
     pub fn relationship(&self, faction: &str, other: &str) -> Relationship {
         self.relationships.get(&(faction.to_owned(), other.to_owned())).cloned().unwrap_or_default()
+    }
+
+    /// Returns the income of a faction from its trade routes, one per faction it trades with.
+    pub fn trade_income(&self, faction: &str) -> i32 {
+        let routes = self.relationships.iter().filter(|((owner, _), relationship)| owner == faction && relationship.trade).count();
+        i32::try_from(routes).unwrap_or_default() * TRADE_ROUTE_INCOME
     }
 
     /// Returns the relationship of a faction with another one, creating a neutral one if needed.

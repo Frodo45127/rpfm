@@ -74,8 +74,8 @@ const POPULATION_CLASS_VALUE: u32 = 7;
 /// Coordinate the startpos uses for slots without position (the port slot of settlements without port).
 const NO_POSITION: u32 = 65535;
 
-/// Added to a building's level to get the lowest value of the two floats of its `BUILDING_BASE`.
-const BUILDING_BASE_VALUE_OFFSET: i64 = 3;
+/// Added to a building's level to get its health.
+const BUILDING_HEALTH_OFFSET: i64 = 3;
 
 //---------------------------------------------------------------------------//
 //                              Types
@@ -127,14 +127,17 @@ struct RegionRows<'a> {
     /// `start_pos_settlements.settlement_id`, by row id.
     settlement_keys: HashMap<String, String>,
 
+    /// `start_pos_settlements.wealth`, by row id.
+    settlement_wealth: HashMap<String, i32>,
+
     /// Government types of the campaign's factions, by faction key.
     governments: HashMap<String, String>,
 
     /// Slot templates, by region key and slot type.
     templates: HashMap<(String, String), String>,
 
-    /// `create_time` and `level` of the building levels, by key.
-    building_levels: HashMap<String, (i64, i64)>,
+    /// `health_override` and `level` of the building levels, by key.
+    building_levels: HashMap<String, (f32, i64)>,
 
     /// Religion keys, in `religions` order.
     religions: Vec<String>,
@@ -211,6 +214,11 @@ impl<'a> RegionRows<'a> {
 
         let settlement_keys = settlement_keys(inputs)?;
 
+        let mut settlement_wealth = HashMap::new();
+        for row in tables.table("start_pos_settlements")?.rows() {
+            settlement_wealth.insert(row.str("id")?.into_owned(), i32::try_from(row.int("wealth")?).unwrap_or_default());
+        }
+
         let mut governments = HashMap::new();
         for row in tables.table("start_pos_factions")?.rows() {
             if row.str("campaign")? == *campaign {
@@ -227,7 +235,7 @@ impl<'a> RegionRows<'a> {
 
         let mut building_levels = HashMap::new();
         for row in tables.table("building_levels")?.rows() {
-            building_levels.insert(row.str("level_name")?.into_owned(), (row.int("create_time")?, row.int("level")?));
+            building_levels.insert(row.str("level_name")?.into_owned(), (row.f32("health_override")?, row.int("level")?));
         }
 
         let religions = tables.table("religions")?.rows()
@@ -244,7 +252,7 @@ impl<'a> RegionRows<'a> {
             unit_resources.entry(row.str("key")?.into_owned()).or_default().push(row.str("resource")?.into_owned());
         }
 
-        Ok(Self { regions, settlement_keys, governments, templates, building_levels, religions, religion_shares, unit_resources, estates: EstateRules::new(tables)?, building_gdp: building_gdp(tables)? })
+        Ok(Self { regions, settlement_keys, settlement_wealth, governments, templates, building_levels, religions, religion_shares, unit_resources, estates: EstateRules::new(tables)?, building_gdp: building_gdp(tables)? })
     }
 }
 
@@ -256,7 +264,8 @@ impl RegionWriter<'_, '_> {
         let key = region.key();
         let row = *self.rows.regions.get(region.id())
             .ok_or_else(|| RLibError::StartposInvalidValue("start_pos_regions".to_owned(), "id".to_owned(), region.id().to_owned()))?;
-        let wealth = u32::try_from(row.int("town_wealth")?).unwrap_or_default();
+        let number = |column: &str| -> Result<u32> { Ok(u32::try_from(row.int(column)?).unwrap_or_default()) };
+        let wealth = number("town_wealth")?;
         let owner = region.owner().as_deref().and_then(|owner| self.plan.faction_id(owner)).unwrap_or(REBEL_FACTION_ID);
         let map_layout = settlement_layout(self.inputs, region)?;
 
@@ -270,10 +279,11 @@ impl RegionWriter<'_, '_> {
         record.group()?
             .set_u32("^+1", self.plan.region_id(key).unwrap_or_default())?
             .set_str("^+2", key)?
-            .set_record("POPULATION", Some(self.write_population(region)?))?
+            .set_record("POPULATION", Some(self.write_population(region, number("population")?, number("base_max_population")?)?))?
             .set_record("REGION_SLOT_MANAGER", Some(slots))?
             .set_record("SETTLEMENT", Some(settlement))?
-            .set_u32("SETTLEMENT+2", if GDP_GAMES.contains(&self.inputs.game) { u32::try_from(self.region_gdp).unwrap_or_default() } else { 0 })?
+            .set_u32("SETTLEMENT+1", number("base_gdp")?)?
+            .set_u32("SETTLEMENT+2", if GDP_GAMES.contains(&self.inputs.game) { u32::try_from(self.region_gdp).unwrap_or_default() } else { number("base_gdp")? })?
             .set_u32("SETTLEMENT+3", wealth)?
             .set_u32("SETTLEMENT+4", wealth)?
             .set_u32("SETTLEMENT+5", wealth)?
@@ -281,6 +291,8 @@ impl RegionWriter<'_, '_> {
             .set_str("LINE_OF_SIGHT+1", &row.str("rebel_faction")?)?
             .set_str("LINE_OF_SIGHT+3", &row.str("alternative_rebel_faction")?)?
             .set_str("LINE_OF_SIGHT+4", &row.str("cultural_originator")?)?
+            .set_bool("LINE_OF_SIGHT+5", row.bool("settler_rebellions_enabled")?)?
+            .set_u32("LINE_OF_SIGHT+9", number("capture_prestige")?)?
             .set_strings("LINE_OF_SIGHT+7", self.rows.unit_resources.get(region.id()).cloned().unwrap_or_default())?
             .set_record("CAMPAIGN_LOCALISATION", Some(localisation))?
             .set_record("REGION_REBEL_MANAGER", Some(self.write_rebel_manager(region)?))?
@@ -289,8 +301,8 @@ impl RegionWriter<'_, '_> {
         record.build()
     }
 
-    /// Writes the population of a region: its religion shares (see [`religion_shares`]), in `religions` order.
-    fn write_population(&self, region: &RegionEntry) -> Result<RecordNode> {
+    /// Writes the population of a region: how many it has and can have, and its religion shares (see [`religion_shares`]), in `religions` order.
+    fn write_population(&self, region: &RegionEntry, count: u32, maximum: u32) -> Result<RecordNode> {
         let percentages = self.rows.religions.iter()
             .map(|religion| self.rows.religion_shares.get(&(region.id().to_owned(), religion.to_owned())).copied().unwrap_or_default())
             .collect::<Vec<_>>();
@@ -316,10 +328,14 @@ impl RegionWriter<'_, '_> {
         let mut factors = self.inputs.layout.builder(&path)?;
         factors.group()?
             .set_record("POPULATION CLASSES", Some(classes.build()?))?
+            .set_u32("POPULATION CLASSES+1", count)?
+            .set_u32("POPULATION CLASSES+3", maximum)?
             .set_record("RELIGION_BREAKDOWN", Some(breakdown.build()?))?;
 
         let mut population = child(self.inputs.layout, REGION_PATH, "POPULATION")?;
-        population.group()?.set_record("REGION_FACTORS", Some(factors.build()?))?;
+        population.group()?
+            .set_record("REGION_FACTORS", Some(factors.build()?))?
+            .set_u32("REGION_FACTORS+2", maximum)?;
         population.build()
     }
 
@@ -403,7 +419,8 @@ impl RegionWriter<'_, '_> {
             .set_record("REGION_BUILDING_MANAGER", Some(manager.build()?))?
             .set_str("REGION_BUILDING_MANAGER+1", &format!("{}:{index}", region.key()))?
             .set_str("REGION_BUILDING_MANAGER+2", &template)?
-            .set_str("REGION_BUILDING_MANAGER+3", content.slot_type)?;
+            .set_str("REGION_BUILDING_MANAGER+3", content.slot_type)?
+            .set_i32("REGION_BUILDING_MANAGER+11", self.settlement_wealth(region))?;
         record.build()
     }
 
@@ -411,7 +428,7 @@ impl RegionWriter<'_, '_> {
     fn write_estates(&mut self, region: &RegionEntry, building: &str) -> Result<RecordNode> {
         let path = format!("{SLOT_PATH}/REGION_BUILDING_MANAGER");
         let mut estates = child(self.inputs.layout, &path, "ESTATES")?;
-        let owner_faction = self.building_owner(region);
+        let owner_faction = self.building_owner(region, building);
         for estate in self.rows.estates.estates_of(building) {
             let number = self.region_estates.entry((region.key().to_owned(), estate.to_owned())).or_default();
             *number += 1;
@@ -432,37 +449,47 @@ impl RegionWriter<'_, '_> {
         estates.build()
     }
 
+    /// Returns the wealth of a region's settlement, which its slots share.
+    fn settlement_wealth(&self, region: &RegionEntry) -> i32 {
+        self.inputs.index.settlement_of(region.key())
+            .and_then(|settlement| self.rows.settlement_wealth.get(settlement.id()))
+            .copied()
+            .unwrap_or_default()
+    }
+
     /// Returns the runtime id of the first planned character whose table row matches.
     fn character_id(&self, matches: impl Fn(&CharacterEntry) -> bool) -> Option<u32> {
         self.forces.characters().iter().find(|character| character.entry().is_some_and(&matches)).map(|character| character.id())
     }
 
-    /// Returns the faction that owns a region's buildings: its owner, or the first faction of the world for regions
-    /// without one.
-    fn building_owner(&self, region: &RegionEntry) -> String {
+    /// Returns the faction that owns a building of a region: the region's owner, or without one the first faction of the
+    /// world that can have the building.
+    fn building_owner(&self, region: &RegionEntry, building: &str) -> String {
+        let factions = self.plan.factions();
         region.owner().as_deref()
-            .or_else(|| self.plan.factions().first().map(|faction| faction.key().as_str()))
+            .or_else(|| factions.iter().find(|faction| self.inputs.index.building_availability().allows(faction.key(), building)).map(|faction| faction.key().as_str()))
+            .or_else(|| factions.first().map(|faction| faction.key().as_str()))
             .unwrap_or_default()
             .to_owned()
     }
 
     /// Writes a building of a region slot (`BUILDING_BASE`).
     ///
-    /// Buildings of unowned regions belong to the first faction of the world. The two floats of the record (meaning
-    /// unknown) are the level's `create_time`, raised to its `level` plus 3, plus 1 in the primary slot.
+    /// Buildings of unowned regions belong to the first faction of the world that can have them. Their health and top health are the
+    /// level's `health_override`, or without one its `level` plus 3, plus 1 in the primary slot.
     fn write_building(&mut self, region: &RegionEntry, building: &str, in_primary_slot: bool) -> Result<RecordNode> {
-        let owner = self.building_owner(region);
+        let owner = self.building_owner(region, building);
         let government = self.rows.governments.get(&owner).map(String::as_str).unwrap_or_default();
-        let (create_time, level) = self.rows.building_levels.get(building).copied()
+        let (health_override, level) = self.rows.building_levels.get(building).copied()
             .ok_or_else(|| RLibError::StartposInvalidValue("building_levels".to_owned(), "level_name".to_owned(), building.to_owned()))?;
-        let value = create_time.max(level + BUILDING_BASE_VALUE_OFFSET + i64::from(in_primary_slot)) as f32;
+        let health = if health_override != 0.0 { health_override } else { (level + BUILDING_HEALTH_OFFSET + i64::from(in_primary_slot)) as f32 };
 
         let mut record = child(self.inputs.layout, &format!("{SLOT_PATH}/REGION_BUILDING_MANAGER"), "BUILDING_BASE")?;
         record.group()?
             .set_u32("^+1", next_id(&mut self.next_building))?
             .set_str("^+2", building)?
-            .set_f32("^+3", value)?
-            .set_f32("^+4", value)?
+            .set_f32("^+3", health)?
+            .set_f32("^+4", health)?
             .set_str("^+5", &owner)?
             .set_str("^+6", government)?;
         record.build()
@@ -499,6 +526,7 @@ impl RegionWriter<'_, '_> {
             .set_record("GARRISON_RESIDENCE", Some(residence.build()?))?
             .set_u32("GARRISON_RESIDENCE+1", self.plan.region_id(key).unwrap_or_default())?
             .set_record("CAMPAIGN_LOCALISATION", Some(localisation))?
+            .set_i32("CAMPAIGN_LOCALISATION+1", self.settlement_wealth(region))?
             .set_str("CAMPAIGN_LOCALISATION+2", &settlement_key)?
             .set_record("SETTLEMENT_EXPANSION_MANAGER", Some(expansion.build()?))?;
         record.build()

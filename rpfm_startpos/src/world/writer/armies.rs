@@ -13,15 +13,17 @@
 use std::collections::HashMap;
 
 use rpfm_lib::error::Result;
+use rpfm_lib::games::supported_games::KEY_ROME_2;
 use rpfm_lib::files::esf::RecordNode;
 
 use super::characters::CharacterWriter;
 use super::forces::{ForcePlan, PlannedForce, PlannedUnit};
 use super::regions::{settlement_keys, settlement_name_key};
 use super::{child, horde_details, next_id, start_pos_faction_row, write_localisation, WorldInputs, HORDE_BUILDING_COLUMNS};
-use crate::world::calendar::Calendar;
+use crate::layout::child_path;
+use crate::world::calendar::{Calendar, GameDate};
 use crate::world::FactionEntry;
-use crate::world::factions::faction_summary;
+use crate::world::factions::{faction_row, faction_summary};
 use crate::world::legacy::{legacies, legacy_skill_set, ForceKind, Legacy, LegacyForce};
 use crate::world::unit_bonuses::StatBonusRules;
 
@@ -55,8 +57,8 @@ const HORDE_PRIMARY_SLOT: &str = "horde_primary";
 /// Slot type of a horde's other building slots.
 const HORDE_SECONDARY_SLOT: &str = "horde_secondary";
 
-/// Value of the two floats of a horde building (`BUILDING_BASE^+3` and `^+4`, meaning unknown).
-const HORDE_BUILDING_VALUE: f32 = 1.0;
+/// Health of the horde buildings whose level has no `health_override`.
+const HORDE_BUILDING_HEALTH: f32 = 1.0;
 
 /// Action point multiplier of the units of generals' forces. Garrison units keep their base action points.
 const GENERAL_ACTION_POINTS_MULTIPLIER: f32 = 1.1;
@@ -80,8 +82,8 @@ pub struct ArmyWriter<'a, 'b> {
     /// Men and action points of every unit, by `main_units` key.
     stats: HashMap<String, UnitStats>,
 
-    /// The campaign's start year.
-    start_year: u32,
+    /// The campaign's start date.
+    start_date: GameDate,
 
     /// Horde details of the horde armies, by force id.
     hordes: HashMap<u32, HordePlan>,
@@ -109,8 +111,8 @@ struct HordePlan {
     /// Id of the first building slot (the others follow it).
     first_slot_id: u32,
 
-    /// Building of each slot, with its id: the row's buildings in column order, packed into the first slots.
-    buildings: Vec<Option<(String, u32)>>,
+    /// Building of each slot, with its id and health: the row's buildings in column order, packed into the first slots.
+    buildings: Vec<Option<(String, u32, f32)>>,
 
     /// Development points (`start_pos_horde_details.starting_dev_points` plus one).
     development: u32,
@@ -163,7 +165,7 @@ impl<'a, 'b> ArmyWriter<'a, 'b> {
             characters,
             stats: unit_stats(inputs)?,
             stat_bonuses: StatBonusRules::new(inputs.tables)?,
-            start_year: start_year(inputs)?,
+            start_date: start_date(inputs)?,
             inputs,
             forces,
             residences,
@@ -196,7 +198,7 @@ impl<'a, 'b> ArmyWriter<'a, 'b> {
     }
 
     /// Writes the legacy names and emblems a faction has used (`MILITARY_FORCE_LEGACY_NAMES_AND_EMBLEMS`): the drawn
-    /// names and the emblems of its armies and navies, and whether it uses override names. The rest of the record is
+    /// names and the emblems of its armies and navies, and whether it names them like legions. The rest of the record is
     /// the game's RNG state.
     ///
     /// # Errors
@@ -204,16 +206,21 @@ impl<'a, 'b> ArmyWriter<'a, 'b> {
     /// Returns an error if a table, column or layout is missing.
     pub fn write_used_legacies(&self, faction: &FactionEntry) -> Result<RecordNode> {
         let mut used = [vec![], vec![], vec![], vec![]];
-        let mut overrides = false;
+        let mut overridden = false;
         for (force, legacy) in self.forces.forces_of(faction.key()).zip(self.legacies(faction)?) {
             let navy = usize::from(force.kind() == ForceKind::Navy);
             match force.kind() {
                 ForceKind::Army | ForceKind::Navy if legacy.override_name().is_empty() => used[navy].push(legacy.name().to_owned()),
-                ForceKind::Army | ForceKind::Navy => overrides = true,
+                ForceKind::Army | ForceKind::Navy => overridden = true,
                 ForceKind::GarrisonArmy | ForceKind::GarrisonNavy => continue,
             }
-            used[2 + navy].push(legacy.emblem().to_owned());
+            if !legacy.emblem().is_empty() {
+                used[2 + navy].push(legacy.emblem().to_owned());
+            }
         }
+
+        // Rome 2 has no such column, and sets the flag for the factions with override names.
+        let legion_names = if self.inputs.game == KEY_ROME_2 { overridden } else { faction_row(self.inputs.tables, faction.key())?.bool("uses_legion_names")? };
 
         let [army_names, navy_names, army_emblems, navy_emblems] = used;
         let mut record = child(self.inputs.layout, FACTION_PATH, "MILITARY_FORCE_LEGACY_NAMES_AND_EMBLEMS")?;
@@ -222,7 +229,7 @@ impl<'a, 'b> ArmyWriter<'a, 'b> {
             .set_strings("^+6", navy_names)?
             .set_strings("^+9", army_emblems)?
             .set_strings("^+12", navy_emblems)?
-            .set_bool("^+13", overrides)?;
+            .set_bool("^+13", legion_names)?;
         record.build()
     }
 
@@ -268,13 +275,13 @@ impl<'a, 'b> ArmyWriter<'a, 'b> {
         let mut slots = child(layout, &format!("{HORDE_PATH}/MILITARY_FORCE_SLOT_MANAGER"), "SLOT_BLOCK")?;
         for (index, building) in horde.buildings.iter().enumerate() {
             let primary = index == 0;
-            let base = building.as_ref().map(|(key, id)| {
+            let base = building.as_ref().map(|(key, id, health)| {
                 let mut base = child(layout, &format!("{HORDE_SLOT_PATH}/MILITARY_FORCE_BUILDING_MANAGER"), "BUILDING_BASE")?;
                 base.group()?
                     .set_u32("^+1", *id)?
                     .set_str("^+2", key)?
-                    .set_f32("^+3", HORDE_BUILDING_VALUE)?
-                    .set_f32("^+4", HORDE_BUILDING_VALUE)?
+                    .set_f32("^+3", *health)?
+                    .set_f32("^+4", *health)?
                     .set_str("^+5", force.faction().key())?
                     .set_str("^+6", &horde.government)?;
                 base.build()
@@ -343,10 +350,9 @@ impl<'a, 'b> ArmyWriter<'a, 'b> {
 
         let mut record = layout.builder(HISTORY_PATH)?;
         let Some(region) = region else {
-            let mut date = child(layout, HISTORY_PATH, "DATE")?;
-            date.group()?.set_u32("^+1", 0)?;
+            let date = GameDate::default().write(layout, &child_path(HISTORY_PATH, "DATE"))?;
             record.group()?
-                .set_record("DATE", Some(date.build()?))?
+                .set_record("DATE", Some(date))?
                 .set_record("CHARACTER_NAME", Some(self.characters.write_name(HISTORY_PATH, None)?))?
                 .set_record("CAMPAIGN_LOCALISATION", Some(write_localisation(layout, HISTORY_PATH, "")?))?
                 .set_str("CAMPAIGN_LOCALISATION+1", "")?;
@@ -354,10 +360,9 @@ impl<'a, 'b> ArmyWriter<'a, 'b> {
         };
 
         let settlement_key = index.settlement_of(region.key()).and_then(|settlement| self.settlement_keys.get(settlement.id())).cloned().unwrap_or_default();
-        let mut date = child(layout, HISTORY_PATH, "DATE")?;
-        date.group()?.set_u32("^+1", self.start_year)?;
+        let date = GameDate::of_year(self.start_date.year).write(layout, &child_path(HISTORY_PATH, "DATE"))?;
         record.group()?
-            .set_record("DATE", Some(date.build()?))?
+            .set_record("DATE", Some(date))?
             .set_record("CHARACTER_NAME", Some(self.characters.write_name(HISTORY_PATH, commander.entry())?))?
             .set_record("CAMPAIGN_LOCALISATION", Some(write_localisation(layout, HISTORY_PATH, &settlement_name_key(&settlement_key, region))?))?
             .set_str("CAMPAIGN_LOCALISATION+1", self.provinces.get(region.key()).map(String::as_str).unwrap_or_default())?;
@@ -377,10 +382,9 @@ impl<'a, 'b> ArmyWriter<'a, 'b> {
         let mut key = child(layout, UNIT_PATH, "UNIT_RECORD_KEY")?;
         key.group()?.set_str("^+1", unit.unit())?;
 
-        let mut date = child(layout, &format!("{UNIT_PATH}/UNIT_HISTORY"), "DATE")?;
-        date.group()?.set_u32("^+1", self.start_year)?;
+        let date = self.start_date.write(layout, &format!("{UNIT_PATH}/UNIT_HISTORY/DATE"))?;
         let mut history = child(layout, UNIT_PATH, "UNIT_HISTORY")?;
-        history.group()?.set_record("DATE", Some(date.build()?))?;
+        history.group()?.set_record("DATE", Some(date))?;
 
         let mut commander_details = child(layout, UNIT_PATH, "COMMANDER_DETAILS")?;
         commander_details.group()?.set_str("^+1", force.faction().key())?;
@@ -458,6 +462,11 @@ fn horde_plans(inputs: &WorldInputs, forces: &ForcePlan, late_recruitment: u32) 
         .map(|row| Ok((row.str("general")?.into_owned(), row)))
         .collect::<Result<HashMap<_, _>>>()?;
 
+    let mut health = HashMap::new();
+    for row in inputs.tables.table("building_levels")?.rows() {
+        health.insert(row.str("level_name")?, row.f32("health_override")?.max(HORDE_BUILDING_HEALTH));
+    }
+
     let mut horde_factions = HashMap::new();
     let (mut next_recruitment, mut late_recruitment, mut next_slot, mut next_building) = (1, late_recruitment, 1, 1);
     let mut plans = HashMap::new();
@@ -475,7 +484,8 @@ fn horde_plans(inputs: &WorldInputs, forces: &ForcePlan, late_recruitment: u32) 
         let mut buildings = vec![];
         for column in HORDE_BUILDING_COLUMNS {
             if let Some(building) = row.map(|row| row.str(column)).transpose()?.filter(|building| !building.is_empty()) {
-                buildings.push(Some((building.into_owned(), next_id(&mut next_building))));
+                let health = health.get(&building).copied().unwrap_or(HORDE_BUILDING_HEALTH);
+                buildings.push(Some((building.into_owned(), next_id(&mut next_building), health)));
             }
         }
         buildings.resize(HORDE_BUILDING_COLUMNS.len(), None);
@@ -515,7 +525,7 @@ fn unit_stats(inputs: &WorldInputs) -> Result<HashMap<String, UnitStats>> {
     Ok(stats)
 }
 
-/// Returns the campaign's start year.
-pub(crate) fn start_year(inputs: &WorldInputs) -> Result<u32> {
-    Ok(Calendar::new(inputs.tables, inputs.index.campaign())?.start_year())
+/// Returns the campaign's start date.
+pub(crate) fn start_date(inputs: &WorldInputs) -> Result<GameDate> {
+    Ok(Calendar::new(inputs.tables, inputs.index.campaign())?.start_date())
 }

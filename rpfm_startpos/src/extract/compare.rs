@@ -48,6 +48,7 @@ const SPOUSE_RELATIONSHIP: &str = "spouse";
 const TABLE_SPECS: &[TableSpec] = &[
     TableSpec { name: "start_pos_calendars", keys: &["campaign"], refs: &[], renumbered: &[] },
     TableSpec { name: "start_pos_factions", keys: &["faction"], refs: &[], renumbered: &[] },
+    TableSpec { name: "start_pos_faction_effect_bundles", keys: &["start_pos_faction", "effect_bundle"], refs: &[("start_pos_faction", Reference::Faction)], renumbered: &[] },
     TableSpec { name: "start_pos_technologies", keys: &["faction", "technology"], refs: &[("faction", Reference::Faction)], renumbered: &[] },
     TableSpec { name: "start_pos_victory_conditions", keys: &["start_pos_faction", "region", "victory_type"], refs: &[("start_pos_faction", Reference::Faction)], renumbered: &[] },
     TableSpec { name: "start_pos_diplomacy", keys: &["faction1", "faction2"], refs: &[("faction1", Reference::Faction), ("faction2", Reference::Faction)], renumbered: &["key"] },

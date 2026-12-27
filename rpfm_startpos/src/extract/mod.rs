@@ -81,7 +81,7 @@ const SCRIPT_VARIABLES_PATH: &str = "CAMPAIGN_STARTPOS/CAMPAIGN_ENV/CAMPAIGN_MOD
 const FACTION_PATH: &str = "CAMPAIGN_STARTPOS/CAMPAIGN_ENV/CAMPAIGN_MODEL/WORLD/FACTION_ARRAY/FACTION";
 
 /// Game tables the extraction reads, besides the startpos, without the `_tables` suffix.
-pub const EXTRACTION_TABLES: [&str; 2] = ["character_trait_levels", "seasons"];
+pub const EXTRACTION_TABLES: [&str; 1] = ["character_trait_levels"];
 
 /// Localisation key prefix of the faction descriptions, followed by the faction's `start_pos_factions` id.
 const DESCRIPTION_KEY_PREFIX: &str = "start_pos_factions_description_";
@@ -233,8 +233,9 @@ pub fn extract_tables(startpos: &ESF, layout: &StartposLayout, tables: &Startpos
     let mut ids = Ids::default();
     let mut extracted = ExtractedTables { campaign: source.campaign.to_owned(), tables: BTreeMap::new(), victory_objectives: missions::extract(&source)? };
 
-    extracted.insert("start_pos_calendars", factions::calendar(&source, tables)?);
+    extracted.insert("start_pos_calendars", factions::calendar(&source));
     extracted.insert("start_pos_factions", factions::factions(&source)?);
+    extracted.insert("start_pos_faction_effect_bundles", factions::effect_bundles(&source)?);
     extracted.insert("start_pos_technologies", factions::technologies(&source)?);
     extracted.insert("start_pos_victory_conditions", factions::victory_conditions(&source));
     extracted.insert("start_pos_diplomacy", factions::diplomacy(&source, map, &mut ids)?);

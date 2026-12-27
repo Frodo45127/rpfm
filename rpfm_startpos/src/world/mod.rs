@@ -41,7 +41,7 @@ use std::collections::{HashMap, HashSet};
 use rpfm_lib::error::{RLibError, Result};
 
 use super::tables::{Row, StartposTables};
-use self::availability::available_chains;
+use self::availability::BuildingAvailability;
 
 pub mod agents;
 pub mod availability;
@@ -96,6 +96,9 @@ pub struct CampaignIndex {
 
     /// Characters of the campaign's factions, in `start_pos_characters` order.
     characters: Vec<CharacterEntry>,
+
+    /// Buildings the factions can have.
+    building_availability: BuildingAvailability,
 
     /// Positions in `factions`, by faction key.
     #[getset(skip)]
@@ -320,25 +323,14 @@ impl CampaignIndex {
             .collect::<Result<HashSet<_>>>()?;
 
         // The game drops the starting buildings whose chain the settlement's owner can't have.
-        let mut available = HashMap::new();
-        for faction in &factions {
-            if let Some(chains) = available_chains(tables, campaign, faction)? {
-                available.insert(faction.key.to_owned(), chains);
-            }
-        }
-        let mut chain_of = HashMap::new();
-        if !available.is_empty() {
-            for row in tables.table("building_levels")?.rows() {
-                chain_of.insert(row.str("level_name")?.into_owned(), row.str("chain")?.into_owned());
-            }
-        }
+        let availability = BuildingAvailability::new(tables, campaign, &factions)?;
         let owner_of = regions.iter().map(|region| (region.key.as_str(), region.owner.as_deref())).collect::<HashMap<_, _>>();
 
         let mut settlements = vec![];
         for row in tables.table("start_pos_settlements")?.rows() {
             let Some(region) = region_of_id.get(row.str("region")?.as_ref()) else { continue };
-            let chains = owner_of.get(region.as_str()).copied().flatten().and_then(|owner| available.get(owner));
-            let allowed = |building: &str| chains.is_none_or(|chains| chain_of.get(building).is_some_and(|chain| chains.contains(chain)));
+            let owner = owner_of.get(region.as_str()).copied().flatten();
+            let allowed = |building: &str| owner.is_none_or(|owner| availability.allows(owner, building));
 
             let mut buildings = vec![];
             for column in ["building1", "building2", "building3", "building4", "building5"] {
@@ -403,6 +395,7 @@ impl CampaignIndex {
             regions,
             settlements,
             characters,
+            building_availability: availability,
         })
     }
 
