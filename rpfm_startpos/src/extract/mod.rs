@@ -19,11 +19,16 @@
 //! - Columns the build ignores (descriptions, multiplayer counts...) keep the table's default value.
 //! - A province's fertility, public order and development are sums over its regions: the sum goes to one region.
 //! - Horde buildings fill the first building columns, and garrison and bodyguard units aren't rows.
-//! - Faction and region ids are kept (the startpos has them in localisation keys). Other row ids are numbered from 1.
+//! - Faction and region ids are kept, and so are the ones of the generals with a `legacy_override` (the startpos has
+//!   them in localisation keys). Other row ids are numbered from 1.
+//! - `portrait_id` is the art set of the character, also for the ones the game drew at random.
+//! - Factions that know each other without another reason get a neutral diplomacy row. Past events only leave that:
+//!   their rows aren't extracted.
 //! - Lists the game stores in hash order (units, traits, technologies...) come out in startpos order.
 //!
 //! Besides the tables, the extraction gets back the victory objectives (`victory_objectives.txt`), which the build
-//! also reads. The settlements listed by loot and raze objectives aren't kept.
+//! also reads. The settlements listed by loot and raze objectives aren't kept: [`ExtractedTables::lost_settlements`]
+//! tells which objectives had them.
 //!
 //! # Submodules
 //!
@@ -31,7 +36,7 @@
 
 use getset::Getters;
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use rpfm_lib::error::{RLibError, Result};
 use rpfm_lib::files::db::DB;
@@ -41,7 +46,8 @@ use rpfm_lib::schema::Schema;
 
 use super::cai::CAI_WORLD_PATH;
 use super::layout::{child_path, GroupView, StartposLayout};
-use super::missions::{write_victory_objectives, VictoryObjectives};
+use super::missions::{write_victory_objectives, CampaignType, MissionObjective, VictoryObjectives};
+use super::region_map::RegionMap;
 use super::tables::StartposTables;
 use super::world::writer::factions::FACTION_KEY_FIELDS;
 use super::world::writer::WORLD_PATH;
@@ -164,6 +170,9 @@ struct FactionSource<'a> {
 #[derive(Debug, Default)]
 struct Ids {
     last: u64,
+
+    /// Ids the startpos keeps, which new ones skip.
+    kept: HashSet<String>,
 }
 
 //---------------------------------------------------------------------------//
@@ -177,6 +186,7 @@ struct Ids {
 /// * `startpos` - The startpos.
 /// * `layout` - Record layouts of the game (the ones the startpos is written with).
 /// * `tables` - Game tables with the [`EXTRACTION_TABLES`].
+/// * `map` - Region of each cell of the campaign map, to find the factions with neighbouring regions.
 ///
 /// # Returns
 ///
@@ -185,7 +195,7 @@ struct Ids {
 /// # Errors
 ///
 /// Returns an error if the startpos doesn't fit the layouts, or a table is missing.
-pub fn extract_tables(startpos: &ESF, layout: &StartposLayout, tables: &StartposTables) -> Result<ExtractedTables> {
+pub fn extract_tables(startpos: &ESF, layout: &StartposLayout, tables: &StartposTables, map: &RegionMap) -> Result<ExtractedTables> {
     let source = Source::read(startpos, layout)?;
     let mut ids = Ids::default();
     let mut extracted = ExtractedTables { campaign: source.campaign.to_owned(), tables: BTreeMap::new(), victory_objectives: missions::extract(&source)? };
@@ -194,7 +204,7 @@ pub fn extract_tables(startpos: &ESF, layout: &StartposLayout, tables: &Startpos
     extracted.insert("start_pos_factions", factions::factions(&source)?);
     extracted.insert("start_pos_technologies", factions::technologies(&source)?);
     extracted.insert("start_pos_victory_conditions", factions::victory_conditions(&source));
-    extracted.insert("start_pos_diplomacy", factions::diplomacy(&source, &mut ids)?);
+    extracted.insert("start_pos_diplomacy", factions::diplomacy(&source, map, &mut ids)?);
 
     let regions = regions::extract(&source, &mut ids)?;
     let characters = characters::extract(&source, tables, &regions, &mut ids)?;
@@ -214,6 +224,15 @@ impl ExtractedTables {
     /// Returns the tables, by name (without the `_tables` suffix).
     pub fn tables(&self) -> impl Iterator<Item = (&str, &TableRows)> {
         self.tables.iter().map(|(name, rows)| (name.as_str(), rows))
+    }
+
+    /// Returns the objectives that may list settlements the startpos doesn't keep (the loot and raze ones), as the
+    /// faction, the kind of campaign and the mission's key.
+    pub fn lost_settlements(&self) -> impl Iterator<Item = (&str, CampaignType, &str)> {
+        self.victory_objectives.iter().flat_map(|objectives| objectives.missions().iter()
+            .filter(|mission| mission.objectives().iter().any(|objective| matches!(objective,
+                MissionObjective::LootOrSackNDifferentSettlementsIncluding { .. } | MissionObjective::RazeOrSackNDifferentSettlementsIncluding { .. })))
+            .map(|mission| (objectives.faction().as_str(), objectives.campaign_type(), mission.key().as_str())))
     }
 
     /// Returns the victory objectives as a `victory_objectives.txt` script.
@@ -395,8 +414,18 @@ impl Ids {
 
     /// Returns a new id.
     fn next(&mut self) -> String {
-        self.last += 1;
-        self.last.to_string()
+        loop {
+            self.last += 1;
+            let id = self.last.to_string();
+            if !self.kept.contains(&id) {
+                return id;
+            }
+        }
+    }
+
+    /// Keeps ids from being given to other rows.
+    fn reserve<'a>(&mut self, ids: impl IntoIterator<Item = &'a String>) {
+        self.kept.extend(ids.into_iter().cloned());
     }
 }
 

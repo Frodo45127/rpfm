@@ -101,12 +101,8 @@ fn test_provinces_and_seas_real_data() {
         .map(|sea| sea.ports().iter().map(|(faction, regions)| (faction.to_owned(), regions.iter().cloned().collect())).collect::<BTreeSet<_>>())
         .collect::<Vec<_>>();
 
-    // Without capital or major settlement, the game takes the first region in its hash-ordered region array, which
-    // these functions replace with table order: one rebel province (Sarmatia Asiatica) differs.
-    let without_main = |managers: &BTreeSet<(String, Option<String>, BTreeSet<String>, String)>| managers.iter().map(|(province, faction, regions, _)| (province.to_owned(), faction.to_owned(), regions.to_owned())).collect::<BTreeSet<_>>();
     assert_eq!(startpos_managers.len(), 94);
-    assert_eq!(without_main(&startpos_managers), without_main(&generated));
-    assert_eq!(startpos_managers.difference(&generated).count(), 1);
+    assert_eq!(startpos_managers, generated);
     assert_eq!(startpos_seas.len(), 25);
     assert_eq!(startpos_seas, generated_seas);
 }

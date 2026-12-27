@@ -31,7 +31,7 @@ use crate::tables::StartposTables;
 const NAME_KEY_PREFIX: &str = "military_force_legacy_names_localised_name_";
 
 /// Localisation key prefix of the `start_pos_characters.legacy_override` texts.
-const OVERRIDE_KEY_PREFIX: &str = "start_pos_characters_legacy_override_";
+pub(crate) const OVERRIDE_KEY_PREFIX: &str = "start_pos_characters_legacy_override_";
 
 /// Name of garrison armies.
 const GARRISON_ARMY_NAME: &str = "random_localisation_strings_string_military_force_legacy_name_garrison_army";

@@ -143,7 +143,7 @@ fn test_startpos_tables_extract_from_a_pack() {
     let files = TestFiles::new(pack);
     let tables = load_tables(&files, &schema).unwrap();
     let startpos = load_startpos(&files, TEST_CAMPAIGN).unwrap();
-    let extracted = extract_tables(&startpos, &StartposLayout::from_esf(test_startpos()).unwrap(), &tables).unwrap();
+    let extracted = extract_tables(&startpos, &StartposLayout::from_esf(test_startpos()).unwrap(), &tables, &load_region_map(&files, &tables, TEST_CAMPAIGN).unwrap()).unwrap();
 
     assert_matches(&compare_tables(&tables, &extracted, &schema).unwrap());
 }

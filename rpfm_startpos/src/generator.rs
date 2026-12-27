@@ -44,6 +44,7 @@ use super::trade::TradeNetwork;
 use super::validation::referenced_tables;
 use super::world::{CampaignIndex, NAME_COLUMNS};
 use super::world::calendar::Calendar;
+use super::world::legacy::OVERRIDE_KEY_PREFIX;
 use super::world::writer::{WorldInputs, WorldPlan};
 use super::writer::{write_startpos, StartposInputs};
 
@@ -70,14 +71,17 @@ pub const STARTPOS_TABLES: &[&str] = &[
     "technology_node_sets", "technology_nodes", "technology_unit_upgrades", "ui_unit_groupings", "units_to_groupings_military_permissions",
 ];
 
-/// Localisation key prefix of the `start_pos_characters.legacy_override` texts.
-const LEGACY_OVERRIDE_PREFIX: &str = "start_pos_characters_legacy_override_";
-
 /// Folder with the files of each campaign (scripts, startpos).
 pub const CAMPAIGNS_FOLDER: &str = "campaigns";
 
 /// Name of the startpos file in a campaign's folder.
 pub const STARTPOS_FILE: &str = "startpos.esf";
+
+/// Folder with the files of each campaign map.
+const CAMPAIGN_MAPS_FOLDER: &str = "campaign_maps";
+
+/// Name of the file with the cells of a campaign map, in the map's folder.
+const MAP_DATA_FILE: &str = "map_data.esf";
 
 /// Path of the victory objectives of the campaigns, within a pack.
 pub const VICTORY_OBJECTIVES_PATH: &str = "db/victory_objectives.txt";
@@ -275,12 +279,8 @@ impl StartposSources {
     ///
     /// Returns an error if a file is missing or can't be decoded.
     pub fn from_tables(game: &GameInfo, tables: StartposTables, files: &impl StartposFiles, campaign: &str) -> Result<Self> {
-        let map = tables.table("campaigns")?.rows()
-            .find_map(|row| (row.str("campaign_name").ok()? == campaign).then(|| row.str("map_name").ok()).flatten())
-            .ok_or_else(|| RLibError::StartposInvalidValue("campaigns".to_owned(), "campaign_name".to_owned(), campaign.to_owned()))?
-            .into_owned();
-
-        let map_file = |name: &str| files.bytes(&format!("campaign_maps/{map}/{name}"));
+        let map = campaign_map(&tables, campaign)?;
+        let map_file = |name: &str| files.bytes(&format!("{CAMPAIGN_MAPS_FOLDER}/{map}/{name}"));
         let esf = |name: &str| -> Result<ESF> { ESF::decode(&mut Cursor::new(map_file(name)?), &None) };
         let victory_text = files.bytes(VICTORY_OBJECTIVES_PATH)?;
         let lookup_image = format!("{}{LOOKUP_IMAGE_SUFFIX}", map.strip_suffix(MAP_KEY_SUFFIX).unwrap_or(&map));
@@ -296,12 +296,12 @@ impl StartposSources {
             season_name: files.text(&format!("{SEASON_NAME_PREFIX}{season}")).unwrap_or_default(),
             texts: header_texts(&tables, files)?,
             region_palette,
-            map_data: esf("map_data.esf")?,
+            map_data: esf(MAP_DATA_FILE)?,
             hlp_data: esf("hlp_data.esf")?,
             dynamic_resources: esf("dynamic_resources.esf")?,
             trade_routes: TradeRoutes::decode(&mut Cursor::new(map_file("trade_routes.ptd")?), &None)?,
             victory_objectives: parse_victory_objectives(&String::from_utf8_lossy(&victory_text))?,
-            legacy_overrides: files.text_keys(LEGACY_OVERRIDE_PREFIX),
+            legacy_overrides: files.text_keys(OVERRIDE_KEY_PREFIX),
             script_variables: files.script_values(campaign),
             map,
             tables,
@@ -344,6 +344,12 @@ pub fn load_tables(files: &impl StartposFiles, schema: &Schema) -> Result<Startp
         add_merged(&mut tables, table, &fragments)?;
     }
 
+    add_optional_columns(&mut tables);
+    Ok(tables)
+}
+
+/// Gives the [`OPTIONAL_COLUMNS`] the tables lack their default value.
+pub(crate) fn add_optional_columns(tables: &mut StartposTables) {
     for (table, column, value) in OPTIONAL_COLUMNS {
         let value = match value {
             OptionalValue::Text => DecodedData::StringU8(String::new()),
@@ -352,7 +358,6 @@ pub fn load_tables(files: &impl StartposFiles, schema: &Schema) -> Result<Startp
         };
         tables.add_missing_column(table, column, value);
     }
-    Ok(tables)
 }
 
 /// Loads the startpos of a campaign (`campaigns/<campaign>/startpos.esf`), from the pack if it has it, otherwise from
@@ -369,6 +374,33 @@ pub fn load_tables(files: &impl StartposFiles, schema: &Schema) -> Result<Startp
 pub fn load_startpos(files: &impl StartposFiles, campaign: &str) -> Result<ESF> {
     let bytes = files.bytes(&format!("{CAMPAIGNS_FOLDER}/{campaign}/{STARTPOS_FILE}"))?;
     ESF::decode(&mut Cursor::new(bytes), &None)
+}
+
+/// Loads the region of each cell of a campaign's map, from the map's `map_data.esf`.
+///
+/// # Arguments
+///
+/// * `files` - The game's and the pack's files.
+/// * `tables` - Tables with `campaigns`.
+/// * `campaign` - Campaign key.
+///
+/// # Errors
+///
+/// Returns an error if the campaign isn't in the tables, or its map is missing or can't be decoded.
+pub fn load_region_map(files: &impl StartposFiles, tables: &StartposTables, campaign: &str) -> Result<RegionMap> {
+    let map = campaign_map(tables, campaign)?;
+    let bytes = files.bytes(&format!("{CAMPAIGN_MAPS_FOLDER}/{map}/{MAP_DATA_FILE}"))?;
+    RegionMap::from_map_data(&ESF::decode(&mut Cursor::new(bytes), &None)?)
+}
+
+/// Returns the key of a campaign's map.
+fn campaign_map(tables: &StartposTables, campaign: &str) -> Result<String> {
+    for row in tables.table("campaigns")?.rows() {
+        if row.str("campaign_name")? == campaign {
+            return Ok(row.str("map_name")?.into_owned());
+        }
+    }
+    Err(RLibError::StartposInvalidValue("campaigns".to_owned(), "campaign_name".to_owned(), campaign.to_owned()))
 }
 
 /// Generates the startpos of a campaign.

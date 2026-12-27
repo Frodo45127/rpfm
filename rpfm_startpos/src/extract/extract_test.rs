@@ -13,7 +13,9 @@ use rpfm_lib::schema::{Definition, Field, FieldType};
 
 use super::*;
 use super::compare::{compare_tables, TableComparison};
-use crate::startpos_test::{test_data_esf, test_data_path, test_data_tables, test_startpos, TEST_CAMPAIGN};
+use crate::startpos_test::{test_data_esf, test_data_path, test_data_tables, test_region_map, test_startpos, TEST_CAMPAIGN};
+use crate::tables::Table;
+use crate::world::legacy::legacy_test::overrides_from_pack;
 use crate::writer::writer_test::write_test_startpos;
 
 /// Share of the original values each extracted table must get back. Raised as the extraction covers more. The lowest
@@ -27,7 +29,7 @@ const GENERATED_MATCH_RATIOS: [(&str, f64); 1] = [("start_pos_characters", 0.997
 /// Extracts the tables of a startpos and compares them with the test data's tables.
 fn extract_and_compare(startpos: &ESF, layout: &StartposLayout) -> Vec<TableComparison> {
     let schema = Schema::load(&test_data_path("schema.ron"), None).unwrap();
-    let extracted = extract_tables(startpos, layout, test_data_tables()).unwrap();
+    let extracted = extract_tables(startpos, layout, test_data_tables(), test_region_map()).unwrap();
     assert_eq!(extracted.campaign(), TEST_CAMPAIGN);
     compare_tables(test_data_tables(), &extracted, &schema).unwrap()
 }
@@ -80,6 +82,31 @@ fn test_tables_extracted_from_the_game_startpos_match_its_tables() {
 }
 
 #[test]
+fn test_new_ids_skip_the_kept_ones() {
+    let mut ids = Ids::default();
+    ids.reserve(&["2".to_owned(), "3".to_owned()]);
+
+    assert_eq!([ids.next(), ids.next(), ids.next()], ["1", "4", "5"]);
+}
+
+#[test]
+#[ignore = "needs the game data, see startpos_test.rs"]
+fn test_generals_naming_their_force_keep_their_id() {
+    let layout = StartposLayout::from_esf(test_startpos()).unwrap();
+    let extracted = extract_tables(test_startpos(), &layout, test_data_tables(), test_region_map()).unwrap();
+    let names = |table: &Table| table.rows().map(|row| (row.str("ID").unwrap().into_owned(), row.str("Name").unwrap().into_owned())).collect::<HashMap<_, _>>();
+    let original = names(test_data_tables().table("start_pos_characters").unwrap());
+    let schema = Schema::load(&test_data_path("schema.ron"), None).unwrap();
+    let extracted_tables = extracted.to_tables(&schema).unwrap();
+    let extracted_names = names(extracted_tables.table("start_pos_characters").unwrap());
+
+    let overrides = overrides_from_pack();
+    assert!(!overrides.is_empty());
+    let commanding = overrides.iter().filter(|id| extracted_names.get(*id).is_some_and(|name| *name == original[*id])).count();
+    assert_eq!(commanding, overrides.len());
+}
+
+#[test]
 #[ignore = "needs the game data, see startpos_test.rs"]
 fn test_tables_extracted_from_a_generated_startpos_match_its_tables() {
     let (startpos, layout) = write_test_startpos();
@@ -95,7 +122,7 @@ fn test_tables_are_extracted_from_every_game_startpos() {
         let startpos = test_data_esf(&format!("game/data/campaigns/{campaign}/startpos.esf"));
         let layout = StartposLayout::from_esf(&startpos).unwrap();
 
-        let extracted = extract_tables(&startpos, &layout, test_data_tables()).unwrap();
+        let extracted = extract_tables(&startpos, &layout, test_data_tables(), test_region_map()).unwrap();
 
         assert_eq!(*extracted.campaign(), campaign);
         for table in ["start_pos_factions", "start_pos_regions", "start_pos_settlements", "start_pos_characters"] {
@@ -109,7 +136,7 @@ fn test_tables_are_extracted_from_every_game_startpos() {
 fn test_tables_of_a_generated_startpos_match_the_ones_of_the_game_startpos() {
     let schema = Schema::load(&test_data_path("schema.ron"), None).unwrap();
     let game_layout = StartposLayout::from_esf(test_startpos()).unwrap();
-    let mut game_tables = extract_tables(test_startpos(), &game_layout, test_data_tables()).unwrap().to_tables(&schema).unwrap();
+    let mut game_tables = extract_tables(test_startpos(), &game_layout, test_data_tables(), test_region_map()).unwrap().to_tables(&schema).unwrap();
 
     // The province of each region, to compare the values the build sums by province.
     let junctions = test_data_tables().table("region_to_province_junctions").unwrap();
@@ -117,7 +144,7 @@ fn test_tables_of_a_generated_startpos_match_the_ones_of_the_game_startpos() {
     game_tables.add_rows("region_to_province_junctions", &["region", "province"], &rows).unwrap();
 
     let (startpos, layout) = write_test_startpos();
-    let generated = extract_tables(&startpos, &layout, test_data_tables()).unwrap();
+    let generated = extract_tables(&startpos, &layout, test_data_tables(), test_region_map()).unwrap();
     let comparisons = compare_tables(&game_tables, &generated, &schema).unwrap();
 
     let report = comparisons.iter().map(ToString::to_string).collect::<String>();

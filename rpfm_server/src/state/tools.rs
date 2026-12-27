@@ -25,7 +25,7 @@ use rpfm_extensions::gltf::{gltf_from_rigid, save_gltf_to_disk};
 use rpfm_extensions::optimizer::{OptimizableContainer, OptimizerOptions};
 use rpfm_extensions::startpos::extract::{extract_tables, ExtractedTables};
 use rpfm_extensions::startpos::extract::compare::compare_tables;
-use rpfm_extensions::startpos::generator::{generate_startpos, load_startpos, load_tables, GameLayouts, StartposSources, SUPPORTED_GAMES as GENERATOR_GAMES};
+use rpfm_extensions::startpos::generator::{generate_startpos, load_region_map, load_startpos, load_tables, GameLayouts, StartposSources, SUPPORTED_GAMES as GENERATOR_GAMES};
 use rpfm_extensions::startpos::layout::StartposLayout;
 use rpfm_extensions::startpos::split::CampaignRows;
 use rpfm_extensions::startpos::tables::StartposTables;
@@ -730,7 +730,8 @@ impl SessionState {
         let tables = load_tables(&files, loaded_schema(&self.schema)?)?;
         let layout = self.startpos_layout(&tables, campaign, settings)?;
         let startpos = load_startpos(&files, campaign)?;
-        Ok((extract_tables(&startpos, &layout, &tables)?, tables))
+        let map = load_region_map(&files, &tables, campaign)?;
+        Ok((extract_tables(&startpos, &layout, &tables, &map)?, tables))
     }
 
     /// Checks that the startpos generator supports the game and has its files loaded.

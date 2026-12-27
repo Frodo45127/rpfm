@@ -17,7 +17,9 @@ use rpfm_lib::error::Result;
 
 use super::{FactionSource, Ids, Source, TableRows, FACTION_PATH};
 use crate::layout::child_path;
+use crate::region_map::RegionMap;
 use crate::tables::StartposTables;
+use crate::world::writer::REBEL_FACTION_ID;
 
 /// Localisation key prefix of the difficulties in the faction infos.
 const DIFFICULTY_KEY_PREFIX: &str = "random_localisation_strings_string_";
@@ -147,10 +149,19 @@ pub(super) fn victory_conditions(source: &Source) -> TableRows {
 /// Extracts `start_pos_diplomacy`: one row per pair of factions whose relationship isn't the default one, from the
 /// side of the faction that comes first. Wars of vassals against their master's enemies are left out, as the build
 /// adds them.
-pub(super) fn diplomacy(source: &Source, ids: &mut Ids) -> Result<TableRows> {
+pub(super) fn diplomacy(source: &Source, map: &RegionMap, ids: &mut Ids) -> Result<TableRows> {
     let manager_path = child_path(FACTION_PATH, "OLD_DIPLOMACY_MANAGER");
     let array_path = child_path(&manager_path, "DIPLOMACY_RELATIONSHIPS_ARRAY");
     let positions = source.factions.iter().enumerate().map(|(position, faction)| (faction.id, position)).collect::<HashMap<_, _>>();
+
+    // Factions with neighbouring regions know each other without a row.
+    let owners = source.regions.iter()
+        .filter_map(|region| Some((region.str("^+2")?, region.u32("SETTLEMENT+9").filter(|owner| *owner != REBEL_FACTION_ID)?)))
+        .collect::<HashMap<_, _>>();
+    let neighbours = map.neighbour_pairs().into_iter()
+        .filter_map(|(region, other)| Some((*owners.get(region)?, *owners.get(other)?)))
+        .flat_map(|(owner, other)| [(owner, other), (other, owner)])
+        .collect::<HashSet<_>>();
 
     // Rows as (first faction, second faction, stance, military access, trade, non-aggression).
     let mut relationships = vec![];
@@ -166,7 +177,8 @@ pub(super) fn diplomacy(source: &Source, ids: &mut Ids) -> Result<TableRows> {
             let trade = relationship.bool("^+2").unwrap_or_default();
             let non_aggression = relationship.bool("HOSTAGES+3").unwrap_or_default();
             let military_access = relationship.i32("HOSTAGES+4").unwrap_or_default() != 0;
-            if stance == NEUTRAL_STANCE && !trade && !non_aggression && !military_access {
+            let known = relationship.bool("HOSTAGES+2").unwrap_or_default() && !neighbours.contains(&(faction.id, other.id));
+            if stance == NEUTRAL_STANCE && !trade && !non_aggression && !military_access && !known {
                 continue;
             }
 

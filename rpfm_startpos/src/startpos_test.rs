@@ -32,9 +32,10 @@ use rpfm_lib::integrations::assembly_kit::table_data::RawTable;
 use rpfm_lib::schema::Schema;
 
 use super::extract::EXTRACTION_TABLES;
-use super::generator::{decoded_db, ScriptValue, StartposFiles, STARTPOS_TABLES, VICTORY_OBJECTIVES_PATH};
+use super::generator::{add_optional_columns, decoded_db, ScriptValue, StartposFiles, STARTPOS_TABLES, VICTORY_OBJECTIVES_PATH};
 use super::esf_nav::{as_record, as_u32, child_record};
 use super::layout::{child_path, StartposLayout};
+use super::region_map::RegionMap;
 use super::tables::StartposTables;
 
 /// Environment variable with the folder of the game data used by the ignored tests.
@@ -143,6 +144,12 @@ pub(crate) fn test_startpos() -> &'static ESF {
     STARTPOS.get_or_init(|| test_data_esf("startpos.esf"))
 }
 
+/// Returns the region of each cell of the test data's campaign map, read once for every test.
+pub(crate) fn test_region_map() -> &'static RegionMap {
+    static MAP: OnceLock<RegionMap> = OnceLock::new();
+    MAP.get_or_init(|| RegionMap::from_map_data(&test_data_esf("map_data.esf")).unwrap())
+}
+
 /// Returns the tables of the test data packs (`data.pack`, then `main_attila.pack`), decoded once for every test.
 pub(crate) fn test_data_tables() -> &'static StartposTables {
     static TABLES: OnceLock<StartposTables> = OnceLock::new();
@@ -169,6 +176,14 @@ pub(crate) fn test_data_tables() -> &'static StartposTables {
                 }
             }
         }
+
+        // The tables without rows aren't in the packs.
+        for table in STARTPOS_TABLES {
+            if tables.table(table).is_err() {
+                tables.add_rows::<&str>(table, &[], &[]).unwrap();
+            }
+        }
+        add_optional_columns(&mut tables);
         tables
     })
 }

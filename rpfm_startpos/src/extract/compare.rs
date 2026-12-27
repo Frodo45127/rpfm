@@ -27,6 +27,7 @@ use rpfm_lib::schema::Schema;
 
 use super::ExtractedTables;
 use crate::tables::{Row, StartposTables, Table};
+use crate::world::diplomacy::NEUTRAL_STANCE;
 use crate::world::writer::HORDE_BUILDING_COLUMNS;
 
 #[cfg(test)] #[path = "compare_test.rs"] mod compare_test;
@@ -55,7 +56,7 @@ const TABLE_SPECS: &[TableSpec] = &[
     TableSpec { name: "start_pos_region_religions", keys: &["region", "religion"], refs: &[("region", Reference::Region)], renumbered: &[] },
     TableSpec { name: "start_pos_region_slot_templates", keys: &["region", "slot_type"], refs: &[("region", Reference::RegionKey)], renumbered: &["id"] },
     TableSpec { name: "start_pos_regions_to_unit_resources", keys: &["key", "resource"], refs: &[("key", Reference::Region)], renumbered: &[] },
-    TableSpec { name: "start_pos_characters", keys: &["ID"], refs: &[("ID", Reference::Character), ("faction", Reference::Faction)], renumbered: &[] },
+    TableSpec { name: "start_pos_characters", keys: &["ID"], refs: &[("ID", Reference::Character), ("faction", Reference::Faction)], renumbered: &["portrait_id"] },
     TableSpec { name: "start_pos_character_traits", keys: &["character_id", "trait_level"], refs: &[("character_id", Reference::Character)], renumbered: &["id"] },
     TableSpec { name: "start_pos_character_to_settlements", keys: &["character", "settlement"], refs: &[("character", Reference::Character), ("settlement", Reference::Settlement)], renumbered: &[] },
     TableSpec { name: "start_pos_family_relationships", keys: &["character", "related_to", "relationship"], refs: &[("character", Reference::Character), ("related_to", Reference::Character)], renumbered: &[] },
@@ -87,7 +88,7 @@ struct TableSpec {
     /// Columns with ids of other tables' rows, replaced by keys before comparing.
     refs: &'static [(&'static str, Reference)],
 
-    /// Row id columns the extraction numbers anew, left out of the comparison.
+    /// Columns left out of the comparison: the row ids the extraction numbers anew, and what the game draws at random.
     renumbered: &'static [&'static str],
 }
 
@@ -224,10 +225,18 @@ pub fn compare_tables(original: &StartposTables, extracted: &ExtractedTables, sc
                 }
             }
         }
-        comparison.extra_rows = theirs.keys().filter(|key| !ours.contains_key(*key)).cloned().collect();
+        comparison.extra_rows = theirs.iter().filter(|(key, row)| !ours.contains_key(*key) && !only_makes_known(spec, row)).map(|(key, _)| key.to_owned()).collect();
         comparisons.push(comparison);
     }
     Ok(comparisons)
+}
+
+/// Returns if a row is a neutral diplomacy one without agreements: the extraction adds them for the factions that know
+/// each other because of a past event.
+fn only_makes_known(spec: &TableSpec, row: &HashMap<String, String>) -> bool {
+    let is = |column: &str, value: &str| row.get(column).is_none_or(|other| other == value);
+    spec.name == "start_pos_diplomacy" && is("stance", NEUTRAL_STANCE)
+        && ["grants_military_access", "grants_trade_agreement", "non_aggression_pact"].iter().all(|column| is(column, "false"))
 }
 
 impl TableComparison {

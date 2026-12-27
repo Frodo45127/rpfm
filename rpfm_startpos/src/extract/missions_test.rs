@@ -14,7 +14,7 @@ use super::*;
 use crate::extract::extract_tables;
 use crate::layout::StartposLayout;
 use crate::missions::parse_victory_objectives;
-use crate::startpos_test::{test_data_path, test_data_tables, test_startpos};
+use crate::startpos_test::{test_data_path, test_data_tables, test_region_map, test_startpos};
 use crate::writer::writer_test::write_test_startpos;
 
 /// Returns the victory objectives of the test data, without the settlements of loot and raze objectives (the game
@@ -36,7 +36,7 @@ fn kept_objectives() -> Vec<VictoryObjectives> {
 
 /// Extracts the victory objectives of a startpos.
 fn extracted_objectives(startpos: &ESF, layout: &StartposLayout) -> Vec<VictoryObjectives> {
-    extract_tables(startpos, layout, test_data_tables()).unwrap().victory_objectives().to_vec()
+    extract_tables(startpos, layout, test_data_tables(), test_region_map()).unwrap().victory_objectives().to_vec()
 }
 
 #[test]

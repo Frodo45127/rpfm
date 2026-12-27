@@ -11,7 +11,7 @@
 //! Extraction of the character tables: characters (living and dead), traits, settlement links, family relationships,
 //! the units of their forces and their horde details.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use rpfm_lib::error::Result;
 use rpfm_lib::files::esf::{NodeType, RecordNode};
@@ -22,6 +22,7 @@ use crate::coords::HexCell;
 use crate::esf_nav::{as_record, as_str, as_u32};
 use crate::layout::{child_path, GroupView};
 use crate::tables::StartposTables;
+use crate::world::legacy::OVERRIDE_KEY_PREFIX;
 use crate::world::writer::characters::family::DEATH_TYPE_CODES;
 use crate::world::NAME_COLUMNS;
 use crate::world::writer::characters::{COLONEL_AGENT, NAME_KEY_PREFIX};
@@ -40,6 +41,9 @@ const MEMBER_PATH: &str = "CAMPAIGN_STARTPOS/CAMPAIGN_ENV/CAMPAIGN_MODEL/WORLD/F
 
 /// Name of the family member records.
 const FAMILY_MEMBER: &str = "FAMILY_MEMBER";
+
+/// Name of the record with a character's art set.
+const ART_SET_INFO: &str = "CHARACTER_DETAILS_ART_SET_INFO";
 
 /// Ministerial position of faction leaders.
 const FACTION_LEADER: &str = "faction_leader";
@@ -74,6 +78,7 @@ struct Details<'a> {
     names: Vec<String>,
     birth_year: u32,
     death: Option<(u32, i32)>,
+    art_set: String,
     traits: Vec<(String, i32)>,
 }
 
@@ -116,6 +121,10 @@ pub(super) fn extract(source: &Source, tables: &StartposTables, regions: &Region
     }
     let members = family_members(source);
 
+    // The characters forces are named after keep their ids: the names are localisation keys with them.
+    let named = override_ids(source)?;
+    ids.reserve(named.values());
+
     let mut characters = vec![];
     for faction in &source.factions {
         for (_, group) in source.layout.read_items(&child_path(FACTION_PATH, "CHARACTER_ARRAY"), &faction.group, "CHARACTER_ARRAY", "CHARACTER")? {
@@ -128,7 +137,8 @@ pub(super) fn extract(source: &Source, tables: &StartposTables, regions: &Region
             // Wives moved to their husband's faction come from their own.
             let origin = details.group.str("GENERAL_BODYGUARD_DETAILS+8").and_then(|key| source.faction_by_key(key)).unwrap_or(faction);
             let family_id = details.group.u32("GENERAL_BODYGUARD_DETAILS+1").unwrap_or_default();
-            characters.push(Character { id: ids.next(), faction: origin, details, family_id, group: Some(group) });
+            let id = group.u32("LOCOMOTABLE+1").and_then(|id| named.get(&id)).cloned().unwrap_or_else(|| ids.next());
+            characters.push(Character { id, faction: origin, details, family_id, group: Some(group) });
         }
     }
     let mut family_ids = members.keys().copied().collect::<Vec<_>>();
@@ -144,7 +154,7 @@ pub(super) fn extract(source: &Source, tables: &StartposTables, regions: &Region
         characters: TableRows::new(&[
             "ID", "faction", "Name", "Surname", "clan_name", "other_name", "Age", "Type", "startx", "starty", "ministerial_position",
             "immortal", "override_general_unit", "is_male", "loyalty", "ambition", "political_party", "death_type", "turns_died_before_start",
-            "progenitor",
+            "progenitor", "portrait_id",
         ]),
         traits: TableRows::new(&["id", "character_id", "trait_level"]),
         settlements: TableRows::new(&["character", "settlement"]),
@@ -183,6 +193,26 @@ pub(super) fn extract(source: &Source, tables: &StartposTables, regions: &Region
         ("start_pos_naval_units", output.naval_units),
         ("start_pos_horde_details", output.hordes),
     ])
+}
+
+/// Returns the `start_pos_characters` ids the startpos keeps, by the runtime id of the character: the ones of the
+/// generals whose force is named by their `legacy_override`.
+fn override_ids(source: &Source) -> Result<HashMap<u32, String>> {
+    let legacy_path = child_path(FORCE_PATH, "MILITARY_FORCE_LEGACY");
+    let mut override_ids = HashMap::new();
+    let mut used = HashSet::new();
+    for faction in &source.factions {
+        for (_, force) in source.layout.read_items(&child_path(FACTION_PATH, "ARMY_ARRAY"), &faction.group, "ARMY_ARRAY", "MILITARY_FORCE")? {
+            let (Some(general), Some(legacy)) = (force.u32("^+2"), force.record("MILITARY_FORCE_LEGACY")) else { continue };
+            let legacy = source.layout.read_single(&legacy_path, legacy)?;
+            if let Some(id) = legacy.str("CAMPAIGN_LOCALISATION+1").and_then(|name| name.strip_prefix(OVERRIDE_KEY_PREFIX)) {
+                if used.insert(id.to_owned()) {
+                    override_ids.insert(general, id.to_owned());
+                }
+            }
+        }
+    }
+    Ok(override_ids)
 }
 
 /// Adds the row of a character, and its settlement link if it starts in one.
@@ -232,6 +262,7 @@ fn push_character(placements: &Placements, output: &mut CharacterTables, charact
         death_type.unwrap_or_default().to_owned(),
         died_before,
         member.is_some_and(|member| member.progenitor).to_string(),
+        character.details.art_set.to_owned(),
     ]);
     output.characters.push(row);
     Ok(())
@@ -392,7 +423,12 @@ fn read_details<'a>(source: &Source<'a>, path: &str, record: &'a RecordNode) -> 
         }
     }
 
-    Ok(Details { names: names(source, path, &group)?, group, birth_year, death, traits })
+    let art_set = match group.record(ART_SET_INFO) {
+        Some(record) => layout.read_single(&child_path(path, ART_SET_INFO), record)?.str("^+5").unwrap_or_default().to_owned(),
+        None => String::new(),
+    };
+
+    Ok(Details { names: names(source, path, &group)?, group, birth_year, death, art_set, traits })
 }
 
 /// Reads the names of a character, in [`NAME_COLUMNS`] order: each name block holds its kind, the column's position.
