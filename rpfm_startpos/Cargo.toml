@@ -14,8 +14,9 @@ rust-version.workspace = true
 
 [dependencies]
 
-# Internal dependencies. Only the formats the startpos needs, so programs can use the crate without the rest.
-rpfm_lib = { workspace = true, features = ["format_trade_routes"] }
+# Internal dependencies. Only the formats the startpos needs, so programs can use the crate without the rest: the
+# workspace's dependency can't be used for that, as it has the default features.
+rpfm_lib = { path = "../rpfm_lib", version = "5.3.4", default-features = false, features = ["format_trade_routes"] }
 
 # Basic get/set support.
 getset.workspace = true
@@ -28,7 +29,7 @@ serde_derive.workspace = true
 [dev-dependencies]
 
 # The Assembly Kit's tables, which the tests against game data read.
-rpfm_lib = { workspace = true, features = ["integration_assembly_kit"] }
+rpfm_lib = { path = "../rpfm_lib", version = "5.3.4", default-features = false, features = ["integration_assembly_kit"] }
 
 # Regex support.
 regex.workspace = true

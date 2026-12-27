@@ -257,11 +257,13 @@ impl StartposLayout {
     /// - Slots its records lack, after the slot they follow in the other layout. They're optional and start out of
     ///   built records, so records only have them when a generator sets them.
     ///
-    /// Everything this layout has keeps its own layout and defaults.
+    /// - The records that are lists there, but always had the same children here.
+    ///
+    /// Everything else this layout has keeps its own layout and defaults.
     pub fn with_fallback(mut self, fallback: &StartposLayout) -> Self {
         for (path, record) in &fallback.records {
             match self.records.get_mut(path) {
-                Some(own) if own.slots.is_empty() => *own = record.clone(),
+                Some(own) if own.slots.is_empty() || (record.free_form && !own.free_form) => *own = record.clone(),
                 Some(own) => add_missing_slots(&mut own.slots, &record.slots),
                 None => {
                     self.records.insert(path.to_owned(), record.clone());

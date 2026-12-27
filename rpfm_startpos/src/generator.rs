@@ -67,7 +67,7 @@ pub const STARTPOS_TABLES: &[&str] = &[
     "start_pos_calendars", "start_pos_character_estates", "start_pos_character_skills", "start_pos_character_to_settlements", "start_pos_character_traits", "start_pos_characters",
     "start_pos_diplomacy", "start_pos_family_relationships", "start_pos_factions", "start_pos_horde_details", "start_pos_land_units",
     "start_pos_naval_units", "start_pos_past_events", "start_pos_region_religions", "start_pos_region_slot_templates",
-    "start_pos_regions", "start_pos_settlements", "start_pos_technologies", "start_pos_victory_conditions",
+    "start_pos_regions", "start_pos_regions_to_unit_resources", "start_pos_settlements", "start_pos_technologies", "start_pos_victory_conditions",
     "technology_node_sets", "technology_nodes", "technology_unit_upgrades", "ui_unit_groupings", "units_to_groupings_military_permissions",
 ];
 
@@ -515,6 +515,15 @@ impl GameLayouts {
         Ok(Self { merged, campaigns })
     }
 
+    /// Completes the layout of a startpos that isn't the game's, like a mod's, with what only the game's ones have.
+    ///
+    /// # Arguments
+    ///
+    /// * `layout` - Layout of the startpos.
+    pub fn complete(&self, layout: StartposLayout) -> StartposLayout {
+        layout.with_fallback(&self.merged)
+    }
+
     /// Returns the layout to write a campaign's startpos with: the campaign's own if the game has its startpos,
     /// otherwise the one of a game campaign on the same map, otherwise the merged one. The campaign's or map's layout
     /// takes the records it lacks from the merged one.
@@ -533,7 +542,7 @@ impl GameLayouts {
         let primary = self.campaigns.get(campaign)
             .or_else(|| self.campaigns.iter().find(|(other, _)| map.is_some() && maps.get(other.as_str()) == map).map(|(_, layout)| layout));
         match primary {
-            Some(layout) => layout.clone().with_fallback(&self.merged),
+            Some(layout) => self.complete(layout.clone()),
             None => self.merged.clone(),
         }
     }

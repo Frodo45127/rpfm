@@ -12,8 +12,8 @@
 //!
 //! Each owned settlement gets a garrison army if any land unit comes out and a garrison navy if any ship does, each led by a
 //! generated `colonel`. Their units come from the armed citizenry of the settlement's buildings. Verified on
-//! Attila's main campaign: 173 of 175 settlements match. The other two (Ascaucalis and Eildon) differ by one unit
-//! for reasons not found in the tables.
+//! Attila's main campaign as shipped, where 174 of 175 settlements match (Eildon lacks one unit, for reasons not found in the
+//! tables), and on The Dawnless Days, where all 143 do.
 
 use getset::Getters;
 
@@ -61,6 +61,9 @@ struct UnitRules {
     /// Units allowed for each military group.
     permissions: HashMap<String, HashSet<String>>,
 
+    /// Technologies that upgrade a unit to another, and the unit, by the upgraded one.
+    upgrades: HashMap<String, Vec<(String, String)>>,
+
     /// Units that are ships.
     naval: HashSet<String>,
 
@@ -78,14 +81,16 @@ struct UnitRules {
 /// Builds the garrisons of every settlement owned by a faction (rebel-owned settlements get none).
 ///
 /// Every `building_level_armed_citizenry_junctions` row, in the table's key order, gives one unit per building of its
-/// level in the settlement: the group's own unit if the owner's military group allows it, otherwise the first allowed
-/// member of the group. Groups that aren't units, groups without allowed members and units that can't move are
-/// skipped. The game creates a garrison's units grouped by key in an order not reproduced yet.
+/// level in the settlement: the group's own unit if the owner may have it, otherwise the first member of the group it
+/// may have. Groups that aren't units give every member the owner may have. Units that can't move are skipped. A
+/// faction may have the units its military group allows, but the ones a technology upgrades another of its units to
+/// have to wait for the technology. The game creates a garrison's units grouped by key in an order not reproduced yet.
 ///
 /// # Arguments
 ///
 /// * `tables` - Tables with `building_level_armed_citizenry_junctions`, `armed_citizenry_units_to_unit_groups_junctions`,
-///   `units_to_groupings_military_permissions`, `main_units`, `land_units` and `battlefield_engines`.
+///   `units_to_groupings_military_permissions`, `main_units`, `land_units`, `battlefield_engines`,
+///   `technology_unit_upgrades` and `start_pos_technologies`.
 /// * `index` - The campaign's startpos rows.
 ///
 /// # Returns
@@ -99,9 +104,17 @@ pub fn garrisons(tables: &StartposTables, index: &CampaignIndex) -> Result<Vec<G
     let rules = UnitRules::new(tables)?;
     let mut garrisons = vec![];
 
+    let mut technologies = HashMap::<_, HashSet<_>>::new();
+    for row in tables.table("start_pos_technologies")?.rows() {
+        technologies.entry(row.str("faction")?.into_owned()).or_default().insert(row.str("technology")?.into_owned());
+    }
+    let allowed_units = index.factions().iter()
+        .map(|faction| (faction.key().as_str(), rules.allowed_units(faction.military_group(), technologies.get(faction.id()))))
+        .collect::<HashMap<_, _>>();
+
     for settlement in index.settlements() {
         let Some(faction) = index.region(settlement.region()).and_then(|region| region.owner().as_deref()).and_then(|key| index.faction(key)) else { continue };
-        let allowed = rules.permissions.get(faction.military_group());
+        let Some(allowed) = allowed_units.get(faction.key().as_str()) else { continue };
         let mut garrison = Garrison {
             region: settlement.region().to_owned(),
             faction: faction.key().to_owned(),
@@ -111,7 +124,7 @@ pub fn garrisons(tables: &StartposTables, index: &CampaignIndex) -> Result<Vec<G
         let buildings = settlement.all_buildings().collect::<Vec<_>>();
         for (level, group) in &rules.building_groups {
             for _ in buildings.iter().filter(|building| **building == level) {
-                if let Some(unit) = rules.unit_for_group(group, allowed) {
+                for unit in rules.units_for_group(group, allowed) {
                     if rules.naval.contains(unit) {
                         garrison.navy.push(unit.to_owned());
                     } else {
@@ -150,6 +163,11 @@ impl UnitRules {
             permissions.entry(row.str("military_group")?.into_owned()).or_default().insert(row.str("unit")?.into_owned());
         }
 
+        let mut upgrades = HashMap::<_, Vec<_>>::new();
+        for row in tables.table("technology_unit_upgrades")?.rows() {
+            upgrades.entry(row.str("target_unit")?.into_owned()).or_default().push((row.str("technology")?.into_owned(), row.str("unit")?.into_owned()));
+        }
+
         let mut fixed_engines = HashSet::new();
         for row in tables.table("battlefield_engines")?.rows() {
             if !row.bool("can_move")? {
@@ -177,22 +195,33 @@ impl UnitRules {
             units.insert(unit);
         }
 
-        Ok(Self { building_groups, group_members, permissions, naval, units, static_units })
+        Ok(Self { building_groups, group_members, permissions, upgrades, naval, units, static_units })
     }
 
-    /// Returns the unit an armed citizenry group gives to a faction with the given allowed units, if any.
-    fn unit_for_group<'a>(&'a self, group: &'a str, allowed: Option<&HashSet<String>>) -> Option<&'a str> {
-        if !self.units.contains(group) {
-            return None;
-        }
+    /// Returns the units a faction may have in its garrisons: the ones its military group allows, without the upgrades
+    /// of others of them it hasn't researched.
+    fn allowed_units(&self, military_group: &str, technologies: Option<&HashSet<String>>) -> HashSet<&str> {
+        let Some(permitted) = self.permissions.get(military_group) else { return HashSet::new() };
+        let is_researched = |technology: &String| technologies.is_some_and(|technologies| technologies.contains(technology));
+        permitted.iter()
+            .filter(|unit| self.upgrades.get(*unit).is_none_or(|upgrades| {
+                upgrades.iter().any(|(technology, _)| is_researched(technology)) || upgrades.iter().all(|(_, source)| !permitted.contains(source))
+            }))
+            .map(String::as_str)
+            .collect()
+    }
 
-        let is_allowed = |unit: &str| allowed.is_some_and(|allowed| allowed.contains(unit));
-        let unit = if is_allowed(group) {
-            group
+    /// Returns the units an armed citizenry group gives to a faction with the given allowed units.
+    fn units_for_group<'a>(&'a self, group: &'a str, allowed: &HashSet<&str>) -> Vec<&'a str> {
+        let mut members = self.group_members.get(group).into_iter().flatten().map(String::as_str).filter(|unit| allowed.contains(unit));
+        let mut units = if !self.units.contains(group) {
+            members.collect::<Vec<_>>()
+        } else if allowed.contains(group) {
+            vec![group]
         } else {
-            self.group_members.get(group)?.iter().map(String::as_str).find(|unit| is_allowed(unit))?
+            members.next().into_iter().collect()
         };
-
-        (!self.static_units.contains(unit)).then_some(unit)
+        units.retain(|unit| !self.static_units.contains(*unit));
+        units
     }
 }

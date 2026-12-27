@@ -142,6 +142,9 @@ struct RegionRows<'a> {
     /// Religion percentages, by region row id and religion key.
     religion_shares: HashMap<(String, String), f32>,
 
+    /// Unit resources of each region, by region row id.
+    unit_resources: HashMap<String, Vec<String>>,
+
     /// Estates the buildings give, and the owners the table gives them.
     estates: EstateRules,
 
@@ -236,7 +239,12 @@ impl<'a> RegionRows<'a> {
             religion_shares.insert((row.str("region")?.into_owned(), row.str("religion")?.into_owned()), row.f32("percentage")?);
         }
 
-        Ok(Self { regions, settlement_keys, governments, templates, building_levels, religions, religion_shares, estates: EstateRules::new(tables)?, building_gdp: building_gdp(tables)? })
+        let mut unit_resources = HashMap::<_, Vec<_>>::new();
+        for row in tables.table("start_pos_regions_to_unit_resources")?.rows() {
+            unit_resources.entry(row.str("key")?.into_owned()).or_default().push(row.str("resource")?.into_owned());
+        }
+
+        Ok(Self { regions, settlement_keys, governments, templates, building_levels, religions, religion_shares, unit_resources, estates: EstateRules::new(tables)?, building_gdp: building_gdp(tables)? })
     }
 }
 
@@ -274,6 +282,7 @@ impl RegionWriter<'_, '_> {
             .set_str("LINE_OF_SIGHT+1", &row.str("rebel_faction")?)?
             .set_str("LINE_OF_SIGHT+3", &row.str("alternative_rebel_faction")?)?
             .set_str("LINE_OF_SIGHT+4", &row.str("cultural_originator")?)?
+            .set_strings("LINE_OF_SIGHT+7", self.rows.unit_resources.get(region.id()).cloned().unwrap_or_default())?
             .set_record("CAMPAIGN_LOCALISATION", Some(localisation.build()?))?
             .set_record("REGION_REBEL_MANAGER", Some(self.write_rebel_manager(region)?))?
             .set_bool("REGION_REBEL_MANAGER+1", region.owner().is_none())?

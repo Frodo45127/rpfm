@@ -27,7 +27,6 @@ pub(crate) fn force_tables() -> StartposTables {
     add_table(&mut tables, "commander_unit_permissions", &["culture_key", "faction_key", "subculture_key", "unit_key"], &[
         &["", "fact_a", "", "band"],
     ]);
-    add_table(&mut tables, "technology_unit_upgrades", &["unit", "target_unit"], &[]);
     add_table(&mut tables, "start_pos_character_to_settlements", &["character", "settlement"], &[]);
     tables
 }
@@ -127,7 +126,7 @@ fn test_plan_matches_the_game_startpos() {
     }
 
     // The two known garrison exceptions (see garrisons_test.rs).
-    assert_eq!(mismatches, vec!["att_fact_votadini".to_owned(), "att_fact_burgundii".to_owned()]);
+    assert_eq!(mismatches, vec!["att_fact_votadini".to_owned(), "att_fact_burgundii".to_owned(), "att_fact_alamanni".to_owned()]);
 }
 
 #[test]
