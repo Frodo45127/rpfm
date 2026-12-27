@@ -1,0 +1,37 @@
+[package]
+name = "rpfm_startpos"
+description = "Generation of Total War campaign startposes without the game, and extraction of the tables they're built from."
+license = "MIT"
+repository = "https://github.com/Frodo45127/rpfm"
+categories = ["games"]
+keywords = ["totalwar", "modding"]
+readme = "README.md"
+
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+
+# Internal dependencies. Only the formats the startpos needs, so programs can use the crate without the rest.
+rpfm_lib = { workspace = true, features = ["format_trade_routes"] }
+
+# Basic get/set support.
+getset.workspace = true
+
+# Serialization support.
+ron.workspace = true
+serde.workspace = true
+serde_derive.workspace = true
+
+[dev-dependencies]
+
+# The Assembly Kit's tables, which the tests against game data read.
+rpfm_lib = { workspace = true, features = ["integration_assembly_kit"] }
+
+# Regex support.
+regex.workspace = true
+
+# Temporary directories for the layout cache's tests.
+tempfile.workspace = true

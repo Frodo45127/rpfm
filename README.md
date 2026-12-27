@@ -36,6 +36,7 @@ RPFM is split into several crates so the same code can power the desktop app, a 
 | Crate                                    | Purpose                                                                       |
 |------------------------------------------|-------------------------------------------------------------------------------|
 | [`rpfm_lib`](./rpfm_lib)                 | Core file-format library: packs, schemas, DB, Loc, RigidModel, audio, video… |
+| [`rpfm_startpos`](./rpfm_startpos)       | Campaign startposes: generation without the game, and extraction of their tables. |
 | [`rpfm_extensions`](./rpfm_extensions)   | Higher-level workflows: dependencies, diagnostics, search, optimizer, translator, glTF export. |
 | [`rpfm_ipc`](./rpfm_ipc)                 | Command/response protocol shared between UI and server.                       |
 | [`rpfm_telemetry`](./rpfm_telemetry)     | Logging, crash reporting and opt-out action telemetry.                        |

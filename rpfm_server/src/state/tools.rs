@@ -29,6 +29,7 @@ use rpfm_extensions::startpos::generator::{generate_startpos, load_startpos, loa
 use rpfm_extensions::startpos::layout::StartposLayout;
 use rpfm_extensions::startpos::split::CampaignRows;
 use rpfm_extensions::startpos::tables::StartposTables;
+use rpfm_extensions::startpos::PackAndGame;
 use rpfm_extensions::startpos::validation::{validate, Severity};
 use rpfm_extensions::translator::PackTranslation;
 
@@ -575,7 +576,7 @@ impl SessionState {
     /// Checks the tables a campaign's startpos is built from.
     pub fn validate_startpos(&self, request: &ValidateStartpos) -> Result<StartposValidation> {
         let schema = loaded_schema(&self.schema)?;
-        let tables = load_tables(&self.dependencies, pack(&self.packs, &request.pack)?, schema)?;
+        let tables = load_tables(&PackAndGame::new(pack(&self.packs, &request.pack)?, &self.dependencies), schema)?;
         let issues = validate(&tables, schema, &request.campaign).into_iter()
             .map(|issue| StartposIssue {
                 level: match issue.severity {
@@ -603,7 +604,8 @@ impl SessionState {
         self.check_startpos_generator_support()?;
         let schema = loaded_schema(&self.schema)?;
         let pack_to_build = pack(&self.packs, &request.pack)?;
-        let tables = load_tables(&self.dependencies, pack_to_build, schema)?;
+        let files = PackAndGame::new(pack_to_build, &self.dependencies);
+        let tables = load_tables(&files, schema)?;
         let errors = validate(&tables, schema, &request.campaign).into_iter()
             .filter(|issue| issue.severity == Severity::Error)
             .map(|issue| issue.to_string())
@@ -613,7 +615,7 @@ impl SessionState {
         }
 
         let layout = self.startpos_layout(&tables, &request.campaign, settings)?;
-        let sources = StartposSources::from_tables(&self.game, tables, &self.dependencies, pack_to_build, &request.campaign)?;
+        let sources = StartposSources::from_tables(&self.game, tables, &files, &request.campaign)?;
         let startpos = generate_startpos(&sources, &layout)?;
 
         let path = format!("campaigns/{}/startpos.esf", request.campaign);
@@ -659,7 +661,7 @@ impl SessionState {
     /// Fails if the schema isn't loaded, a table can't be decoded, or no faction of the tables is in the campaign.
     pub fn keep_startpos_campaign(&mut self, request: &KeepStartposCampaign) -> Result<FilesChanged> {
         let schema = loaded_schema(&self.schema)?;
-        let tables = load_tables(&self.dependencies, pack(&self.packs, &request.pack)?, schema)?;
+        let tables = load_tables(&PackAndGame::new(pack(&self.packs, &request.pack)?, &self.dependencies), schema)?;
         let has_factions = tables.table("start_pos_factions").is_ok_and(|factions| factions.rows().any(|row| row.str("campaign").is_ok_and(|campaign| campaign == request.campaign)));
         if !has_factions {
             return Err(ApiError::InvalidParams(format!("No faction of the startpos tables is in the campaign {}.", request.campaign)).into());
@@ -724,10 +726,10 @@ impl SessionState {
     /// Extracts the tables of a campaign's startpos, returning them with the tables the startpos is built from.
     fn startpos_extraction(&self, pack_key: &str, campaign: &str, settings: &Settings) -> Result<(ExtractedTables, StartposTables)> {
         self.check_startpos_generator_support()?;
-        let pack = pack(&self.packs, pack_key)?;
-        let tables = load_tables(&self.dependencies, pack, loaded_schema(&self.schema)?)?;
+        let files = PackAndGame::new(pack(&self.packs, pack_key)?, &self.dependencies);
+        let tables = load_tables(&files, loaded_schema(&self.schema)?)?;
         let layout = self.startpos_layout(&tables, campaign, settings)?;
-        let startpos = load_startpos(&self.dependencies, pack, campaign)?;
+        let startpos = load_startpos(&files, campaign)?;
         Ok((extract_tables(&startpos, &layout, &tables)?, tables))
     }
 

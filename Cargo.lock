@@ -4769,6 +4769,7 @@ dependencies = [
  "regex",
  "ron",
  "rpfm_lib",
+ "rpfm_startpos",
  "serde",
  "serde_derive",
  "serde_json",
@@ -4876,6 +4877,19 @@ dependencies = [
  "uuid",
  "winres",
  "zip 8.6.0",
+]
+
+[[package]]
+name = "rpfm_startpos"
+version = "5.3.4"
+dependencies = [
+ "getset",
+ "regex",
+ "ron",
+ "rpfm_lib",
+ "serde",
+ "serde_derive",
+ "tempfile",
 ]
 
 [[package]]

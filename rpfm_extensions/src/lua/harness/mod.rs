@@ -33,6 +33,8 @@ use std::sync::Arc;
 use rpfm_lib::error::{RLibError, Result};
 use rpfm_lib::files::{Container, FileType, pack::Pack, RFileDecoded};
 
+pub use rpfm_startpos::generator::ScriptValue as LuaSavedValue;
+
 use crate::dependencies::Dependencies;
 
 use super::{vanilla_scripts, LuaApi, LuaType};
@@ -116,14 +118,6 @@ pub struct LuaSave {
 
     /// Errors raised by the scripts while booting and saving.
     errors: Vec<String>,
-}
-
-/// A value saved by the scripts. The game saves numbers as integers, and doesn't save other types.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub enum LuaSavedValue {
-    Bool(bool),
-    Integer(i32),
-    String(String),
 }
 
 /// Result of a test.

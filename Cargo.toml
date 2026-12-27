@@ -4,6 +4,7 @@ resolver = "2"
 members = [
     # Libs
     "rpfm_lib",
+    "rpfm_startpos",
     "rpfm_extensions",
     "rpfm_ipc",
     "rpfm_telemetry",
@@ -56,6 +57,7 @@ codegen-units = 16
 [workspace.dependencies]
 # Internal workspace dependencies.
 rpfm_lib = { path = "rpfm_lib", version = "5.3.4" }
+rpfm_startpos = { path = "rpfm_startpos", version = "5.3.4" }
 rpfm_extensions = { path = "rpfm_extensions", version = "5.3.4" }
 rpfm_ui_common = { path = "rpfm_ui_common" }
 rpfm_ipc = { path = "rpfm_ipc" }

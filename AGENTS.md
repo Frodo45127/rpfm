@@ -11,6 +11,7 @@ Workspace layout:
 ### Libraries
 
 - `rpfm_lib` — Core file-format library: packs, schemas, DB, Loc, RigidModel, audio, video, etc.
+- `rpfm_startpos` — Campaign startposes: generation without the game, and extraction of the tables they're built from.
 - `rpfm_extensions` — Higher-level workflows: dependencies, diagnostics, search, optimizer, translator, glTF export.
 - `rpfm_ipc` — Command/response protocol shared between UI and server.
 - `rpfm_telemetry` — Logging, crash reporting and opt-out action telemetry (Sentry-backed).
@@ -76,7 +77,7 @@ Per `CONTRIBUTING.md`: **explain what your code does** and **no black magic code
 
 ## Documentation
 
-- **MUST** include doc comments for public functions, structs, enums, methods, and modules in library crates (`rpfm_lib`, `rpfm_extensions`, `rpfm_ipc`, `rpfm_telemetry`, `rpfm_ui_common`).
+- **MUST** include doc comments for public functions, structs, enums, methods, and modules in library crates (`rpfm_lib`, `rpfm_startpos`, `rpfm_extensions`, `rpfm_ipc`, `rpfm_telemetry`, `rpfm_ui_common`).
 - **MUST** document function parameters, return values, and errors when non-trivial.
 - Match the existing doc-comment style in the crate you're editing.
 - **MUST NOT** write over-detailed function descriptions. The canonical shape is: one short line summarising intent, then `# Arguments` and `# Returns` (and `# Errors` when applicable), each with a one-line description per item. Don't explain internal logic, don't justify implementation choices in prose, and don't enumerate call sites by name (those belong in the PR description and rot as the codebase evolves). See `rpfm_extensions/src/optimizer/mod.rs::optimize` for a model.

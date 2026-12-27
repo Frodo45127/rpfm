@@ -16,6 +16,7 @@ rust-version.workspace = true
 
 # Internal dependencies.
 rpfm_lib = { workspace = true, features = ["integration_assembly_kit", "integration_github", "support_error_bitcode"] }
+rpfm_startpos.workspace = true
 
 # Logging support.
 log.workspace = true
