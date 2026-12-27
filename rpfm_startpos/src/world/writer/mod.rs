@@ -234,6 +234,23 @@ impl<'a> WorldPlan<'a> {
     }
 }
 
+/// Writes a localisation key (`CAMPAIGN_LOCALISATION`). The game reads a literal text after an empty key and only
+/// then, so an empty key without it breaks the reading of everything after it.
+///
+/// # Errors
+///
+/// Returns an error if the layout lacks the record.
+pub(crate) fn write_localisation(layout: &StartposLayout, parent: &str, key: &str) -> Result<RecordNode> {
+    let mut record = child(layout, parent, "CAMPAIGN_LOCALISATION")?;
+    let group = record.group()?.set_str("^+1", key)?;
+    if key.is_empty() {
+        group.set_str("^+2", "")?;
+    } else {
+        group.unset("^+2")?;
+    }
+    record.build()
+}
+
 /// Starts building a child record from its parent's path and its key.
 pub(crate) fn child<'a>(layout: &'a StartposLayout, parent: &str, key: &str) -> Result<RecordBuilder<'a>> {
     layout.builder(&child_path(parent, key))

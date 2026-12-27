@@ -23,6 +23,7 @@ use rpfm_lib::games::supported_games::KEY_ROME_2;
 use super::{bool_node, f32_node, u32_node};
 use crate::layout::{child_path, StartposLayout};
 use crate::missions::{MissionObjective, VictoryMission, VictoryObjectives};
+use crate::world::writer::write_localisation;
 
 #[cfg(test)] #[path = "victory_test.rs"] pub(crate) mod victory_test;
 
@@ -95,11 +96,7 @@ pub fn write_victory_mission_options(layout: &StartposLayout, game: &str, object
 /// Writes a victory mission (`CAMPAIGN_MISSION_DEFINITION`): its key, issuer, texts and objectives. The payload of
 /// victory missions (winning the game) is the layout's.
 fn write_mission(layout: &StartposLayout, game: &str, mission: &VictoryMission) -> Result<RecordNode> {
-    let localisation = |key: String| -> Result<RecordNode> {
-        let mut record = layout.builder(&child_path(DEFINITION_PATH, "CAMPAIGN_LOCALISATION"))?;
-        record.group()?.set_str("^+1", &key)?;
-        record.build()
-    };
+    let localisation = |key: String| write_localisation(layout, DEFINITION_PATH, &key);
 
     let mut objectives = layout.builder(&child_path(OBJECTIVES_AND_PAYLOAD_PATH, "OBJECTIVES"))?;
     for objective in mission.objectives() {
@@ -219,11 +216,10 @@ fn write_objective_values(layout: &StartposLayout, path: &str, objective: &Missi
             group.set_u32("^+1", *total)?.set_strings("^+2", provinces.clone())?;
         },
         MissionObjective::ResearchNTechsOfTypeX { total, categories, text } => {
-            let mut localisation = layout.builder(&child_path(path, "CAMPAIGN_LOCALISATION"))?;
-            localisation.group()?.set_str("^+1", text.as_deref().unwrap_or_default())?;
+            let localisation = write_localisation(layout, path, text.as_deref().unwrap_or_default())?;
             group.set_u32("^+1", *total)?
                 .set_strings("^+2", categories.clone())?
-                .set_record("CAMPAIGN_LOCALISATION", Some(localisation.build()?))?;
+                .set_record("CAMPAIGN_LOCALISATION", Some(localisation))?;
         },
         MissionObjective::OwnNUnits { total, naval, units } => {
             group.set_u32("^+1", *total)?.set_bool("^+2", *naval)?.set_strings("^+5", units.clone())?;
@@ -251,9 +247,8 @@ fn write_objective_values(layout: &StartposLayout, path: &str, objective: &Missi
             }
         },
         MissionObjective::Scripted { script_key, text } => {
-            let mut localisation = layout.builder(&child_path(path, "CAMPAIGN_LOCALISATION"))?;
-            localisation.group()?.set_str("^+1", text.as_deref().unwrap_or_default())?;
-            group.set_record("CAMPAIGN_LOCALISATION", Some(localisation.build()?))?.set_str("CAMPAIGN_LOCALISATION+1", script_key)?;
+            let localisation = write_localisation(layout, path, text.as_deref().unwrap_or_default())?;
+            group.set_record("CAMPAIGN_LOCALISATION", Some(localisation))?.set_str("CAMPAIGN_LOCALISATION+1", script_key)?;
         },
         MissionObjective::ControlNPortsIncluding { total, regions } => {
             group.set_u32("^+1", *total)?.set_strings("^+2", regions.clone())?;

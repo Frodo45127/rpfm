@@ -23,6 +23,7 @@ use std::collections::HashSet;
 use rpfm_lib::error::Result;
 
 use super::{CampaignIndex, FactionEntry};
+use super::agents::best_skill_set;
 use crate::tables::StartposTables;
 
 #[cfg(test)] #[path = "legacy_test.rs"] pub(crate) mod legacy_test;
@@ -148,10 +149,26 @@ pub fn legacies(tables: &StartposTables, index: &CampaignIndex, faction: &Factio
 
 /// Returns the skill set of a faction's armies or navies (`MILITARY_FORCE_LEGACY/CAMPAIGN_SKILLS` #1).
 ///
-/// The key replaces `sub_cult_` in the subculture key with `army_legacy_` or `navy_legacy_`
-/// (`att_sub_cult_roman_west` gives `att_army_legacy_roman_west`).
-pub fn legacy_skill_set(faction: &FactionEntry, navy: bool) -> String {
-    faction.subculture().replace("sub_cult_", if navy { "navy_legacy_" } else { "army_legacy_" })
+/// It's the `character_skill_node_sets` row for armies or navies of the faction, else of its subculture, else of every
+/// faction.
+///
+/// # Arguments
+///
+/// * `tables` - Tables with `character_skill_node_sets`.
+/// * `index` - The campaign's startpos rows.
+/// * `faction` - The faction.
+/// * `navy` - `true` for the navies' set, `false` for the armies' one.
+///
+/// # Returns
+///
+/// The skill set key, or `None` if there isn't one.
+///
+/// # Errors
+///
+/// Returns an error if a table or column is missing.
+pub fn legacy_skill_set(tables: &StartposTables, index: &CampaignIndex, faction: &FactionEntry, navy: bool) -> Result<Option<String>> {
+    let column = if navy { "for_navy" } else { "for_army" };
+    best_skill_set(tables, index, faction, |row| Ok(row.str("agent_key")?.is_empty() && row.bool(column)?))
 }
 
 /// Returns the name localisation keys available to a faction's armies or navies.

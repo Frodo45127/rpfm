@@ -13,7 +13,7 @@ use std::fs::File;
 use std::io::BufReader;
 
 use rpfm_lib::files::Container;
-use rpfm_lib::files::esf::{NodeType, RecordNode, RecordNodeFlags};
+use rpfm_lib::files::esf::NodeType;
 use rpfm_lib::files::pack::Pack;
 use rpfm_lib::files::table::DecodedData;
 use rpfm_lib::games::supported_games::{SupportedGames, KEY_ROME_2, KEY_THRONES_OF_BRITANNIA};
@@ -123,7 +123,6 @@ fn test_startpos_generates_from_a_pack() {
     let startpos = generate_startpos(&sources, &StartposLayout::from_esf(test_startpos()).unwrap()).unwrap();
 
     assert_eq!(startpos.signature(), test_startpos().signature());
-    assert_no_empty_items(as_record(startpos.root_node()).unwrap(), "");
     // The localisation covers every campaign's characters; the campaign's ones match its Assembly Kit data.
     let index = CampaignIndex::new(&sources.tables, TEST_CAMPAIGN).unwrap();
     let campaign_overrides = index.characters().iter().map(|character| character.id().to_owned()).filter(|id| sources.legacy_overrides.contains(id)).collect::<BTreeSet<_>>();
@@ -204,7 +203,7 @@ fn test_new_campaigns_match_the_game_startposes() {
         let sources = StartposSources::from_tables(game, tables.clone(), &files, campaign).unwrap();
         let ours = generate_startpos_with_plan(&sources, &layout, |index| plan_from_startpos(index, &theirs, &tables)).unwrap();
 
-        assert_no_empty_items(as_record(ours.root_node()).unwrap(), "");
+        check_readable(&theirs).unwrap();
         assert_eq!(script_values(&ours).unwrap(), script_values(&theirs).unwrap());
         let report = compare_startposes(&StartposLayout::from_esf(&theirs).unwrap(), &ours, &theirs, false);
         let (matches, total) = report.totals();
@@ -215,14 +214,6 @@ fn test_new_campaigns_match_the_game_startposes() {
         }
     }
     assert!(failures.is_empty(), "{failures:#?}");
-}
-
-/// Checks no array has an item without children, at which the game stops loading a startpos.
-fn assert_no_empty_items(record: &RecordNode, path: &str) {
-    let path = format!("{path}/{}", record.name());
-    let array = record.record_flags().contains(RecordNodeFlags::HAS_NESTED_BLOCKS);
-    assert!(!array || record.children().iter().all(|group| !group.is_empty()), "{path} has an empty item");
-    record.children().iter().flatten().filter_map(as_record).for_each(|child| assert_no_empty_items(child, &path));
 }
 
 /// Returns a file of another game's startpos test data folder, given by an environment variable.

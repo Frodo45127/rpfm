@@ -20,7 +20,7 @@ use super::characters::CharacterWriter;
 use super::government::{write_character_posts, PostPlan};
 use super::provinces::write_mercenary_pool;
 use super::sight::{write_shroud, SightPlan};
-use super::{child, next_id, start_pos_faction_row, WorldInputs, WorldPlan, WORLD_PATH};
+use super::{child, next_id, start_pos_faction_row, write_localisation, WorldInputs, WorldPlan, WORLD_PATH};
 use crate::cai::technologies::faction_technologies;
 use crate::layout::{child_path, StartposLayout};
 use crate::vision::Vision;
@@ -194,8 +194,7 @@ pub fn write_faction(inputs: &WorldInputs, plan: &WorldPlan, context: &FactionCo
     let mut religion = child(layout, FACTION_PATH, "FACTION_RELIGION_MANAGER")?;
     religion.group()?.set_str("^+1", &row.str("state_religion")?)?;
 
-    let mut localisation = child(layout, FACTION_PATH, "CAMPAIGN_LOCALISATION")?;
-    localisation.group()?.set_str("^+1", &format!("{SCREEN_NAME_PREFIX}{key}"))?.unset("^+2")?;
+    let localisation = write_localisation(layout, FACTION_PATH, &format!("{SCREEN_NAME_PREFIX}{key}"))?;
 
     let [flag, republican_flag] = faction_flags(inputs.tables, key)?;
     let honour = row.int("honour")?;
@@ -242,7 +241,7 @@ pub fn write_faction(inputs: &WorldInputs, plan: &WorldPlan, context: &FactionCo
         .set_bool("FACTION_FLAG_AND_COLOURS@2+5", summary.has_war_or_vassal())?
         .set_u32("FACTION_FLAG_AND_COLOURS@2+14", u32::try_from(summary.region_count()).unwrap_or(u32::MAX))?
         .set_bytes("FACTION_FLAG_AND_COLOURS@2+21", memory)?
-        .set_record("CAMPAIGN_LOCALISATION", Some(localisation.build()?))?
+        .set_record("CAMPAIGN_LOCALISATION", Some(localisation))?
         .set_strings("FACTION_ACTION_LOG_BLOCK+2", summary.subjects().to_vec())?
         .set_record("FACTION_MERCENARY_POOL", Some(write_faction_mercenary_pool(inputs, plan, faction)?))?
         .set_record("LEVY_MERCENARY_MANAGER", Some(write_levy_pools(inputs, context.levy_pools, faction)?))?

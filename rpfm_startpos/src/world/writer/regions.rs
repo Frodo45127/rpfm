@@ -19,7 +19,7 @@ use rpfm_lib::games::supported_games::KEY_THRONES_OF_BRITANNIA;
 use super::factions::write_flag;
 use super::forces::{ForcePlan, PlannedForce};
 use super::sight::{write_line_of_sight, SightPlan};
-use super::{child, horde_details, next_id, HORDE_BUILDING_COLUMNS, WorldInputs, WorldPlan, REBEL_FACTION_ID, WORLD_PATH};
+use super::{child, horde_details, next_id, write_localisation, HORDE_BUILDING_COLUMNS, WorldInputs, WorldPlan, REBEL_FACTION_ID, WORLD_PATH};
 use crate::coords::{EdgePiece, HexCell};
 use crate::settlements::{SettlementLayout, SlotLayout};
 use crate::tables::{Row, StartposTables};
@@ -260,8 +260,7 @@ impl RegionWriter<'_, '_> {
         let owner = region.owner().as_deref().and_then(|owner| self.plan.faction_id(owner)).unwrap_or(REBEL_FACTION_ID);
         let map_layout = settlement_layout(self.inputs, region)?;
 
-        let mut localisation = child(layout, REGION_PATH, "CAMPAIGN_LOCALISATION")?;
-        localisation.group()?.set_str("^+1", &format!("{REGION_NAME_PREFIX}{key}"))?;
+        let localisation = write_localisation(layout, REGION_PATH, &format!("{REGION_NAME_PREFIX}{key}"))?;
 
         self.region_gdp = 0;
         let slots = self.write_slot_manager(region, map_layout)?;
@@ -283,7 +282,7 @@ impl RegionWriter<'_, '_> {
             .set_str("LINE_OF_SIGHT+3", &row.str("alternative_rebel_faction")?)?
             .set_str("LINE_OF_SIGHT+4", &row.str("cultural_originator")?)?
             .set_strings("LINE_OF_SIGHT+7", self.rows.unit_resources.get(region.id()).cloned().unwrap_or_default())?
-            .set_record("CAMPAIGN_LOCALISATION", Some(localisation.build()?))?
+            .set_record("CAMPAIGN_LOCALISATION", Some(localisation))?
             .set_record("REGION_REBEL_MANAGER", Some(self.write_rebel_manager(region)?))?
             .set_bool("REGION_REBEL_MANAGER+1", region.owner().is_none())?
             .set_record("LINE_OF_SIGHT", Some(write_line_of_sight(layout, REGION_PATH, self.sight.grid(), self.sight.region(key))?))?;
@@ -479,8 +478,7 @@ impl RegionWriter<'_, '_> {
             .cloned()
             .unwrap_or_default();
 
-        let mut localisation = child(layout, SETTLEMENT_PATH, "CAMPAIGN_LOCALISATION")?;
-        localisation.group()?.set_str("^+1", &settlement_name_key(&settlement_key, region))?;
+        let localisation = write_localisation(layout, SETTLEMENT_PATH, &settlement_name_key(&settlement_key, region))?;
 
         let zone = write_cells(self.inputs, &format!("{SETTLEMENT_PATH}/GARRISON_RESIDENCE/ZOE_BLOCK"), &garrison_zone(map_layout))?;
         let mut residence = child(layout, SETTLEMENT_PATH, "GARRISON_RESIDENCE")?;
@@ -500,7 +498,7 @@ impl RegionWriter<'_, '_> {
         record.group()?
             .set_record("GARRISON_RESIDENCE", Some(residence.build()?))?
             .set_u32("GARRISON_RESIDENCE+1", self.plan.region_id(key).unwrap_or_default())?
-            .set_record("CAMPAIGN_LOCALISATION", Some(localisation.build()?))?
+            .set_record("CAMPAIGN_LOCALISATION", Some(localisation))?
             .set_str("CAMPAIGN_LOCALISATION+2", &settlement_key)?
             .set_record("SETTLEMENT_EXPANSION_MANAGER", Some(expansion.build()?))?;
         record.build()

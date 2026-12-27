@@ -82,7 +82,7 @@ pub struct FactionLinks {
     /// Components of the regions of its victory conditions.
     victory_regions: Vec<u32>,
 
-    /// Its horde's mobiles, the first leading (empty for factions with regions).
+    /// Its horde's mobiles, the first leading (empty for factions that aren't hordes).
     horde: Vec<u32>,
 }
 
@@ -194,10 +194,12 @@ pub fn faction_links(tables: &StartposTables, index: &CampaignIndex, world: &Wor
         let leader = leader_id.and_then(|leader| faction.characters().iter().position(|character| character.id() == leader)).map(|position| characters[position].character()).unwrap_or_default();
         let (provinces, seas) = parts(faction.id());
         let (personality, starting_personality) = personalities.get(faction.key()).cloned().unwrap_or_default();
+        // Only horde armies have building slots: a faction without regions isn't always a horde.
+        let is_horde = characters.iter().any(|character| !character.horde_slots().is_empty());
         links.push(FactionLinks {
             world_id: faction.id(),
             groups: if regions.is_empty() { vec![] } else { vec![0] },
-            horde: if regions.is_empty() { mobiles.to_vec() } else { vec![] },
+            horde: if regions.is_empty() && is_horde { mobiles.to_vec() } else { vec![] },
             regions,
             characters: characters.iter().map(|character| character.character()).collect(),
             mobiles,

@@ -28,7 +28,7 @@ use rpfm_lib::files::esf::{Coordinates2DNode, NodeType, RecordNode};
 use super::forces::{ForcePlan, PlannedCharacter};
 use super::government::PostPlan;
 use super::sight::{write_line_of_sight, SightPlan};
-use super::{child, WorldInputs, WorldPlan};
+use super::{child, write_localisation, WorldInputs, WorldPlan};
 use crate::layout::{child_path, StartposLayout};
 use crate::coords::HexCell;
 use crate::tables::{Row, StartposTables};
@@ -336,7 +336,7 @@ impl<'a, 'b> CharacterWriter<'a, 'b> {
     /// Returns what the details of a character of the world are written from.
     fn subject<'r>(&'r self, position: usize, character: &'r PlannedCharacter, info: &CharacterInfo) -> DetailsSubject<'r> {
         let faction = character.faction();
-        let bodyguard = self.bodyguards.get(faction.key()).cloned().flatten().filter(|_| info.agent != COLONEL_AGENT && character.force().is_none());
+        let bodyguard = self.bodyguards.get(faction.key()).cloned().flatten().filter(|_| info.agent == GENERAL_AGENT && character.force().is_none());
         DetailsSubject {
             path: DETAILS_PATH,
             faction,
@@ -480,7 +480,7 @@ impl<'a, 'b> CharacterWriter<'a, 'b> {
     fn write_bodyguard(&self, details_path: &str, default: Option<&Bodyguard>) -> Result<RecordNode> {
         let path = format!("{details_path}/GENERAL_BODYGUARD_DETAILS");
         let mut record = self.inputs.layout.builder(&path)?;
-        // Characters without a bodyguard (in a force, or colonels) keep only an empty unit key.
+        // Characters without a bodyguard (in a force, or not generals) keep only an empty unit key.
         let Some(default) = default else {
             record.group()?.set_str("^+1", "")?
                 .unset("^+2")?.unset("^+3")?.unset("^+4")?.unset("^+5")?.unset("^+6")?
@@ -647,14 +647,9 @@ pub(crate) fn write_character_name(layout: &StartposLayout, parent: &str, charac
     let mut blocks = child(layout, &format!("{parent}/CHARACTER_NAME"), "NAMES_BLOCK")?;
     for kind in 0..NAME_COLUMNS.len() {
         let name = character.and_then(|character| character.names().get(kind)).map(String::as_str).unwrap_or_default();
-        let mut localisation = child(layout, &names_path, "CAMPAIGN_LOCALISATION")?;
-        if name.is_empty() {
-            localisation.group()?.set_str("^+1", "")?;
-        } else {
-            localisation.group()?.set_str("^+1", &format!("{NAME_KEY_PREFIX}{name}"))?.unset("^+2")?;
-        }
+        let key = if name.is_empty() { String::new() } else { format!("{NAME_KEY_PREFIX}{name}") };
         blocks.push_group()?
-            .set_record("CAMPAIGN_LOCALISATION", Some(localisation.build()?))?
+            .set_record("CAMPAIGN_LOCALISATION", Some(write_localisation(layout, &names_path, &key)?))?
             .set_i32("CAMPAIGN_LOCALISATION+1", if character.is_some() { i32::try_from(kind).unwrap_or_default() } else { 0 })?;
     }
 

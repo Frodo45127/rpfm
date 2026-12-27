@@ -20,7 +20,7 @@ use std::collections::HashMap;
 use rpfm_lib::error::Result;
 
 use super::{CampaignIndex, FactionEntry};
-use crate::tables::StartposTables;
+use crate::tables::{Row, StartposTables};
 
 #[cfg(test)] #[path = "agents_test.rs"] mod agents_test;
 
@@ -109,13 +109,23 @@ pub fn agent_attributes(tables: &StartposTables, agent: &str) -> Result<[i64; AT
 ///
 /// Returns an error if a table or column is missing.
 pub fn skill_set(tables: &StartposTables, index: &CampaignIndex, agent: &str, faction: &FactionEntry) -> Result<Option<String>> {
+    best_skill_set(tables, index, faction, |row| Ok(row.str("agent_key")? == agent))
+}
+
+/// Returns the wanted `character_skill_node_sets` row that fits a faction best: its own, else its subculture's, else
+/// every faction's.
+///
+/// # Errors
+///
+/// Returns an error if a table or column is missing.
+pub(crate) fn best_skill_set(tables: &StartposTables, index: &CampaignIndex, faction: &FactionEntry, wanted: impl Fn(&Row) -> Result<bool>) -> Result<Option<String>> {
 
     // Best match: 0 for the faction's own set, 1 for its subculture's, 2 for a set of every faction.
     let mut best: Option<(u8, String)> = None;
     for row in tables.table("character_skill_node_sets")?.rows() {
         let campaign = row.str("campaign_key")?;
         let (row_faction, row_subculture) = (row.str("faction_key")?, row.str("subculture")?);
-        if row.str("agent_key")? != agent || !(campaign.is_empty() || campaign == *index.campaign()) {
+        if !wanted(&row)? || !(campaign.is_empty() || campaign == *index.campaign()) {
             continue;
         }
         let rank = match (row_faction.is_empty(), row_subculture.is_empty()) {

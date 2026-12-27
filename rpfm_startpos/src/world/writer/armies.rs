@@ -18,7 +18,7 @@ use rpfm_lib::files::esf::RecordNode;
 use super::characters::CharacterWriter;
 use super::forces::{ForcePlan, PlannedForce, PlannedUnit};
 use super::regions::{settlement_keys, settlement_name_key};
-use super::{child, horde_details, next_id, start_pos_faction_row, WorldInputs, HORDE_BUILDING_COLUMNS};
+use super::{child, horde_details, next_id, start_pos_faction_row, write_localisation, WorldInputs, HORDE_BUILDING_COLUMNS};
 use crate::world::calendar::Calendar;
 use crate::world::FactionEntry;
 use crate::world::factions::faction_summary;
@@ -314,17 +314,14 @@ impl<'a, 'b> ArmyWriter<'a, 'b> {
     fn write_legacy(&self, force: &PlannedForce, legacy: &Legacy) -> Result<RecordNode> {
         let layout = self.inputs.layout;
         let mut skills = child(layout, LEGACY_PATH, "CAMPAIGN_SKILLS")?;
-        skills.group()?.set_str("^+2", &legacy_skill_set(force.faction(), is_navy(force)))?;
-
-        let mut name = child(layout, LEGACY_PATH, "CAMPAIGN_LOCALISATION")?;
-        name.group()?.set_str("^+1", legacy.name())?;
+        skills.group()?.set_str("^+2", &legacy_skill_set(self.inputs.tables, self.inputs.index, force.faction(), is_navy(force))?.unwrap_or_default())?;
 
         let mut record = layout.builder(LEGACY_PATH)?;
         record.group()?
             .set_record("MILITARY_FORCE_LEGACY_HISTORY", Some(self.write_history(force)?))?
             .set_u32("^+1", force.id())?
             .set_record("CAMPAIGN_SKILLS", Some(skills.build()?))?
-            .set_record("CAMPAIGN_LOCALISATION", Some(name.build()?))?
+            .set_record("CAMPAIGN_LOCALISATION", Some(write_localisation(layout, LEGACY_PATH, legacy.name())?))?
             .set_str("CAMPAIGN_LOCALISATION+1", legacy.override_name())?
             .set_u32("CAMPAIGN_LOCALISATION+2", force.kind() as u32)?
             .set_str("CAMPAIGN_LOCALISATION+3", legacy.emblem())?
@@ -345,27 +342,24 @@ impl<'a, 'b> ArmyWriter<'a, 'b> {
             .or_else(|| index.capital_of(force.faction().key()));
 
         let mut record = layout.builder(HISTORY_PATH)?;
-        let mut localisation = child(layout, HISTORY_PATH, "CAMPAIGN_LOCALISATION")?;
         let Some(region) = region else {
-            localisation.group()?.set_str("^+1", "")?;
             let mut date = child(layout, HISTORY_PATH, "DATE")?;
             date.group()?.set_u32("^+1", 0)?;
             record.group()?
                 .set_record("DATE", Some(date.build()?))?
                 .set_record("CHARACTER_NAME", Some(self.characters.write_name(HISTORY_PATH, None)?))?
-                .set_record("CAMPAIGN_LOCALISATION", Some(localisation.build()?))?
+                .set_record("CAMPAIGN_LOCALISATION", Some(write_localisation(layout, HISTORY_PATH, "")?))?
                 .set_str("CAMPAIGN_LOCALISATION+1", "")?;
             return record.build();
         };
 
         let settlement_key = index.settlement_of(region.key()).and_then(|settlement| self.settlement_keys.get(settlement.id())).cloned().unwrap_or_default();
-        localisation.group()?.set_str("^+1", &settlement_name_key(&settlement_key, region))?.unset("^+2")?;
         let mut date = child(layout, HISTORY_PATH, "DATE")?;
         date.group()?.set_u32("^+1", self.start_year)?;
         record.group()?
             .set_record("DATE", Some(date.build()?))?
             .set_record("CHARACTER_NAME", Some(self.characters.write_name(HISTORY_PATH, commander.entry())?))?
-            .set_record("CAMPAIGN_LOCALISATION", Some(localisation.build()?))?
+            .set_record("CAMPAIGN_LOCALISATION", Some(write_localisation(layout, HISTORY_PATH, &settlement_name_key(&settlement_key, region))?))?
             .set_str("CAMPAIGN_LOCALISATION+1", self.provinces.get(region.key()).map(String::as_str).unwrap_or_default())?;
         record.build()
     }

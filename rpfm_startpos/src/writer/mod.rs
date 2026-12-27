@@ -39,6 +39,7 @@ mod header;
 mod international_routes;
 mod map_data;
 mod preopen;
+pub mod readable;
 mod script_variables;
 mod trade;
 pub(crate) mod victory;

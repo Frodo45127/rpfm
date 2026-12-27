@@ -47,6 +47,7 @@ use super::world::calendar::Calendar;
 use super::world::legacy::OVERRIDE_KEY_PREFIX;
 use super::world::writer::{WorldInputs, WorldPlan};
 use super::writer::{write_startpos, StartposInputs};
+use super::writer::readable::check_readable;
 
 #[cfg(test)] #[path = "generator_test.rs"] mod generator_test;
 
@@ -106,7 +107,7 @@ const TGA_COLOUR_MAPPED: u8 = 1;
 
 /// Columns the build reads that some games' tables don't have (Rome 2's, mostly; Attila has no `xp`), with the value they read as: the
 /// empty or zero one, meaning the game doesn't have the feature (hordes, fertility, culture filters...).
-const OPTIONAL_COLUMNS: [(&str, &str, OptionalValue); 32] = [
+const OPTIONAL_COLUMNS: [(&str, &str, OptionalValue); 34] = [
     ("agent_culture_details", "season", OptionalValue::Text),
     ("agents", "religion", OptionalValue::Text),
     ("building_chain_availabilities", "campaign", OptionalValue::Text),
@@ -115,6 +116,8 @@ const OPTIONAL_COLUMNS: [(&str, &str, OptionalValue); 32] = [
     ("campaign_character_art_sets", "culture", OptionalValue::Text),
     ("campaign_character_art_sets", "subculture", OptionalValue::Text),
     ("character_skill_node_sets", "agent_key", OptionalValue::Text),
+    ("character_skill_node_sets", "for_army", OptionalValue::Boolean),
+    ("character_skill_node_sets", "for_navy", OptionalValue::Boolean),
     ("character_skill_node_sets", "subculture", OptionalValue::Text),
     ("character_skill_nodes", "points_on_creation", OptionalValue::Integer),
     ("character_skill_nodes", "subculture", OptionalValue::Text),
@@ -450,7 +453,11 @@ pub(crate) fn generate_startpos_with_plan(sources: &StartposSources, layout: &St
         region_palette: &sources.region_palette,
         script_variables: sources.script_variables.as_deref(),
     };
-    write_startpos(&inputs, &plan(&index))
+    let startpos = write_startpos(&inputs, &plan(&index))?;
+    if inputs.game == KEY_ATTILA {
+        check_readable(&startpos)?;
+    }
+    Ok(startpos)
 }
 
 /// Record layouts of a game: one per campaign the game has a startpos for, and one merged from all of them.

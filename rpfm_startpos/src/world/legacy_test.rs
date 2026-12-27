@@ -67,13 +67,18 @@ fn test_legacies_of_a_faction() {
 
 #[test]
 fn test_legacy_skill_set() {
-    let tables = legacy_tables();
+    let mut tables = legacy_tables();
+    add_table(&mut tables, "character_skill_node_sets", &["agent_key", "campaign_key", "faction_key", "for_army", "for_navy", "key", "subculture"], &[
+        &["general", "", "", "true", "true", "skills_general_a", "sub_a"],
+        &["", "other", "", "true", "false", "traditions_other_campaign", "sub_a"],
+        &["", "", "", "true", "false", "traditions_a", "sub_a"],
+        &["", "", "fact_b", "true", "false", "traditions_fact_b", "sub_a"],
+    ]);
     let index = fixture_index(&tables);
-    let mut faction = index.faction("fact_a").unwrap().clone();
-    faction.subculture = "att_sub_cult_roman_west".to_owned();
+    let set = |faction, navy| legacy_skill_set(&tables, &index, index.faction(faction).unwrap(), navy).unwrap();
 
-    assert_eq!(legacy_skill_set(&faction, false), "att_army_legacy_roman_west");
-    assert_eq!(legacy_skill_set(&faction, true), "att_navy_legacy_roman_west");
+    assert_eq!(set("fact_a", false).as_deref(), Some("traditions_a"));
+    assert_eq!(set("fact_a", true), None);
 }
 
 /// Reads the characters with a `legacy_override` text from the `start_pos_characters` XML the Assembly Kit stores
@@ -176,7 +181,7 @@ fn test_legacies_real_data() {
                 && field_str(record, 3) == legacy.override_name()
                 && field_u32(record, 4) == input.kind as u32
                 && field_u32(record, 6) == legacy.number()
-                && skills == legacy_skill_set(faction, navy)) {
+                && Some(skills) == legacy_skill_set(tables, &index, faction, navy).unwrap().as_deref()) {
                 mismatches.push((faction.key().to_owned(), name.to_owned()));
             }
         }
