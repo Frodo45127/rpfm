@@ -8,7 +8,7 @@
 // https://github.com/Frodo45127/rpfm/blob/master/LICENSE.
 //---------------------------------------------------------------------------//
 
-use rpfm_lib::files::esf::{U32Node, VecU32Node};
+use rpfm_lib::files::esf::{BoolNode, U32Node, VecU32Node};
 
 use super::*;
 use crate::startpos_test::test_startpos;
@@ -183,7 +183,9 @@ fn rebuild(layout: &StartposLayout, record: &RecordNode, path: &str) -> RecordNo
         }
 
         let slots = record_layout.match_children(group).unwrap_or_else(|| panic!("{path}: a group doesn't fit the layout"));
-        for (node, slot) in group.iter().zip(slots) {
+        let items = list_items(record.name(), group).into_iter().map(|(text, number)| (text.to_owned(), number)).collect::<Vec<_>>();
+        target.set_list(&items).unwrap();
+        for (slot, node) in slots {
             match (node, slot) {
                 (NodeType::Record(child), Slot::Record { key, .. }) => { target.set_record(key, Some(rebuild(layout, child, &child_path(path, key)))).unwrap(); },
                 (leaf, Slot::Leaf { name, .. }) => { target.set(name, leaf.clone()).unwrap(); },
@@ -193,6 +195,43 @@ fn rebuild(layout: &StartposLayout, record: &RecordNode, path: &str) -> RecordNo
     }
 
     builder.build().unwrap()
+}
+
+/// Returns a startpos with a character for each list of skills, whose details end with the same fields.
+fn characters_with_skills(lists: &[&[(&str, u32)]]) -> ESF {
+    let characters = lists.iter().map(|skills| {
+        let mut group = vec![record("GENERAL_BODYGUARD_DETAILS", RecordNodeFlags::empty(), vec![vec![]])];
+        group.extend((1..LIST_COUNT_OFFSET).map(|_| NodeType::Bool(BoolNode::default())));
+        group.push(NodeType::U32(compact_u32(skills.len() as u32)));
+        group.extend(skills.iter().flat_map(|(skill, level)| [NodeType::Ascii(skill.to_string()), NodeType::U32(compact_u32(*level))]));
+        group.extend([NodeType::U32(compact_u32(7)), NodeType::Ascii("category".to_owned())]);
+        vec![record("CHARACTER_DETAILS", RecordNodeFlags::empty(), vec![group])]
+    }).collect();
+    let mut esf = ESF::default();
+    esf.set_root_node(record("ROOT", RecordNodeFlags::HAS_NESTED_BLOCKS, characters));
+    esf
+}
+
+#[test]
+fn test_counted_lists_take_any_number_of_items() {
+    let one = StartposLayout::from_esf(&characters_with_skills(&[&[("a", 1)], &[("b", 1)]])).unwrap();
+    let startpos = characters_with_skills(&[&[], &[("a", 1), ("b", 2), ("c", 3)], &[("a", 1)]]);
+    let layout = StartposLayout::from_esf(&startpos).unwrap();
+
+    // The number of items a layout has seen changes neither its fields nor what it can read and write.
+    let path = "ROOT/CHARACTER_DETAILS";
+    assert_eq!(slot_names(&layout, path), slot_names(&one, path));
+    assert!(layout.record(path).unwrap().has_slot("GENERAL_BODYGUARD_DETAILS+13"));
+    let NodeType::Record(root) = startpos.root_node() else { unreachable!() };
+    for node in root.children().iter().flatten() {
+        let NodeType::Record(character) = node else { unreachable!() };
+        assert_eq!(one.read_single(path, character).unwrap().str("GENERAL_BODYGUARD_DETAILS+13"), Some("category"));
+        assert_eq!(rebuild(&one, character, path), **character);
+    }
+
+    let empty = one.default_record(path).unwrap();
+    assert!(list_items(empty.name(), &empty.children()[0]).is_empty());
+    assert_eq!(one.read_single(path, &empty).unwrap().u32(LIST_COUNT_FIELD), Some(0));
 }
 
 #[test]

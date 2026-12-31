@@ -34,7 +34,7 @@ use rpfm_lib::schema::Schema;
 use super::extract::EXTRACTION_TABLES;
 use super::generator::{add_optional_columns, decoded_db, ScriptValue, StartposFiles, STARTPOS_TABLES, VICTORY_OBJECTIVES_PATH};
 use super::esf_nav::{as_record, as_u32, child_record};
-use super::layout::{child_path, StartposLayout};
+use super::layout::{child_path, list_items, StartposLayout};
 use super::region_map::RegionMap;
 use super::tables::StartposTables;
 
@@ -366,9 +366,13 @@ pub(crate) fn compare(layout: &StartposLayout, ours: &RecordNode, theirs: &Recor
         }
 
         let fields = |group: &'_ [NodeType]| -> HashMap<String, NodeType> {
-            record_layout.match_children(group).map(|slots| slots.into_iter().zip(group).map(|(slot, node)| (slot.id().to_owned(), node.clone())).collect()).unwrap_or_default()
+            record_layout.match_children(group).map(|slots| slots.into_iter().map(|(slot, node)| (slot.id().to_owned(), node.clone())).collect()).unwrap_or_default()
         };
         let (our_fields, their_fields) = (fields(our_group), fields(their_group));
+        let (our_list, their_list) = (list_items(ours.name(), our_group), list_items(theirs.name(), their_group));
+        if !(our_list.is_empty() && their_list.is_empty()) {
+            report.count(format!("{path}:<list>"), our_list == their_list);
+        }
 
         for slot in record_layout.slots() {
             let id = slot.id().to_owned();

@@ -36,6 +36,9 @@
 //!
 //! # Lists
 //!
+//! The items of a counted list in the middle of a record (the skills of a character in Thrones of Britannia, see
+//! [`list_items`]) have no slots: they don't move the names of the fields after them, and a builder takes any number.
+//!
 //! Some records store variable-length lists in a single group (the family tree, the AI pathfinding and influence maps).
 //! Records with more than [`MAX_LAYOUT_SLOTS`] slots are free-form: their layout has no slots and generators push
 //! their children directly. Their child records still have layouts.
@@ -58,11 +61,11 @@ use std::fmt::Debug;
 use std::fs::File;
 use std::io::{BufReader, BufWriter, Write};
 use std::mem::{discriminant, Discriminant};
-use std::ops::RangeInclusive;
+use std::ops::{Range, RangeInclusive};
 use std::path::Path;
 
 use rpfm_lib::error::{RLibError, Result};
-use rpfm_lib::files::esf::{ESF, NodeType, RecordNode, RecordNodeFlags};
+use rpfm_lib::files::esf::{ESF, NodeType, RecordNode, RecordNodeFlags, U32Node};
 
 #[cfg(test)] #[path = "layout_test.rs"] mod layout_test;
 
@@ -87,6 +90,21 @@ const MAX_DEFAULT_ARRAY_LEN: usize = 64;
 /// Names of the arrays whose groups start with a type code, which get a layout per type (see [`variant_path`]).
 pub const VARIANT_ARRAYS: [&str; 3] = ["CAI_BDI_POOL_BELIEFS", "CAI_BDI_POOL_DESIRES", "CAI_BDI_POOL_INTENTIONS"];
 
+/// Version of the layout files. Files of another one are extracted again.
+const LAYOUT_VERSION: u32 = 2;
+
+/// Record with a counted list in the middle: the skills a character starts with. The game writes and reads as many as
+/// their count says (Thrones' `empire.retail.dll`, `0x10789cef` and `0x107785a2`).
+const LIST_RECORD: &str = "CHARACTER_DETAILS";
+
+/// Child record of the [`LIST_RECORD`] the list is found by, the leaves from it to the count, and the count's name.
+const LIST_ANCHOR: &str = "GENERAL_BODYGUARD_DETAILS";
+const LIST_COUNT_OFFSET: usize = 11;
+const LIST_COUNT_FIELD: &str = "GENERAL_BODYGUARD_DETAILS+11";
+
+/// Leaves of each item of the list: a skill and its level.
+const LIST_ITEM_LEAVES: usize = 2;
+
 /// Largest unsigned value with a compact ESF encoding (24 bits).
 pub(crate) const MAX_COMPACT_U32: u32 = 0xFF_FFFF;
 
@@ -100,6 +118,9 @@ pub(crate) const COMPACT_I32: RangeInclusive<i32> = -0x80_0000..=0x7F_FFFF;
 /// Layouts of every record path of a startpos.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct StartposLayout {
+
+    /// [`LAYOUT_VERSION`] it was extracted with.
+    version: u32,
 
     /// Layouts, by record path.
     records: BTreeMap<String, RecordLayout>,
@@ -182,6 +203,9 @@ pub struct GroupBuilder<'a> {
     path: String,
     record: &'a RecordLayout,
     values: Vec<Option<NodeType>>,
+
+    /// Leaves of the items of the record's counted list, if it has one.
+    list: Vec<NodeType>,
 }
 
 /// A group of an existing record, read through the layout of its path: its children by slot id (leaf name or child
@@ -276,7 +300,7 @@ impl StartposLayout {
     /// Builds the layouts from the stats of the records of some startposes.
     fn from_stats(stats: HashMap<String, PathStats>) -> Result<Self> {
         let records = stats.into_iter().map(|(path, stats)| (path, stats.into_layout())).collect();
-        let mut layout = Self { records };
+        let mut layout = Self { version: LAYOUT_VERSION, records };
         layout.drop_redundant_slot_defaults()?;
         Ok(layout)
     }
@@ -306,10 +330,14 @@ impl StartposLayout {
     ///
     /// # Errors
     ///
-    /// Returns an error if the file can't be read or isn't a valid layout.
+    /// Returns an error if the file can't be read, isn't a valid layout, or is of another version.
     pub fn load(path: &Path) -> Result<Self> {
         let file = BufReader::new(File::open(path)?);
-        ron::de::from_reader(file).map_err(|error| RLibError::StartposLayoutError(format!("invalid startpos layout: {error}")))
+        let layout: Self = ron::de::from_reader(file).map_err(|error| RLibError::StartposLayoutError(format!("invalid startpos layout: {error}")))?;
+        match layout.version == LAYOUT_VERSION {
+            true => Ok(layout),
+            false => Err(RLibError::StartposLayoutError(format!("the startpos layout is of version {}, not {LAYOUT_VERSION}", layout.version))),
+        }
     }
 
     /// Saves the layout to a file.
@@ -379,7 +407,7 @@ impl StartposLayout {
         let layout = self.record(path).ok_or_else(|| missing(path))?;
         record.children().iter().enumerate().map(|(index, group)| {
             let slots = layout.match_children(group).ok_or_else(|| missing(&format!("{path}[{index}]")))?;
-            Ok(GroupView { fields: slots.into_iter().map(Slot::id).zip(group).collect() })
+            Ok(GroupView { fields: slots.into_iter().map(|(slot, node)| (slot.id(), node)).collect() })
         }).collect()
     }
 
@@ -486,16 +514,17 @@ impl RecordLayout {
     ///
     /// # Returns
     ///
-    /// The slot of each child, in order, or `None` if some child doesn't fit the layout or the record is free-form.
-    pub fn match_children(&self, group: &[NodeType]) -> Option<Vec<&Slot>> {
+    /// Each child with its slot, in order, or `None` if some child doesn't fit the layout or the record is free-form.
+    /// The items of a counted list have no slot, so they're left out (see [`list_items`]).
+    pub fn match_children<'n>(&self, group: &'n [NodeType]) -> Option<Vec<(&Slot, &'n NodeType)>> {
         if self.free_form {
             return None;
         }
-        let tokens = group_tokens(group);
+        let tokens = slot_tokens(&self.name, group);
         let left = self.slots.iter().map(Slot::kind).collect::<Vec<_>>();
         let right = tokens.iter().map(token_kind).collect::<Vec<_>>();
         let pairs = align_kinds(&left, &right);
-        (pairs.len() == tokens.len()).then(|| pairs.into_iter().map(|(slot, _)| &self.slots[slot]).collect())
+        (pairs.len() == tokens.len()).then(|| pairs.into_iter().map(|(slot, token)| (&self.slots[slot], tokens[token].1)).collect())
     }
 
     /// Returns the position of a leaf slot.
@@ -561,7 +590,7 @@ impl<'a> RecordBuilder<'a> {
                 Slot::Record { key, default: None, .. } => Some(NodeType::Record(Box::new(self.layout.default_record(&child_path(&path, key))?))),
             });
         }
-        self.groups.push(GroupBuilder { path, record, values });
+        self.groups.push(GroupBuilder { path, record, values, list: vec![] });
         Ok(self.groups.last_mut().expect("a group was just pushed"))
     }
 
@@ -569,7 +598,7 @@ impl<'a> RecordBuilder<'a> {
     /// trade splines with their segments.
     pub fn push_children(&mut self, children: Vec<NodeType>) {
         let values = children.into_iter().map(Some).collect();
-        self.groups.push(GroupBuilder { path: self.path.to_owned(), record: self.record, values });
+        self.groups.push(GroupBuilder { path: self.path.to_owned(), record: self.record, values, list: vec![] });
     }
 
     /// Returns the first group, where normal (non array) records keep their children.
@@ -596,7 +625,7 @@ impl<'a> RecordBuilder<'a> {
         record.set_version(self.record.version);
         record.set_record_flags(RecordNodeFlags::from_bits_truncate(self.record.flags));
         let without_items = self.record.array && self.record.slots.is_empty();
-        let groups = self.groups.into_iter().map(|group| group.values.into_iter().flatten().collect::<Vec<_>>());
+        let groups = self.groups.into_iter().map(GroupBuilder::into_children);
         record.set_children(groups.filter(|group| !without_items || !group.is_empty()).collect());
         Ok(record)
     }
@@ -730,6 +759,38 @@ impl GroupBuilder<'_> {
         }
         self.values.push(Some(node));
         Ok(self)
+    }
+
+    /// Replaces the items of the record's counted list, and their count.
+    ///
+    /// # Arguments
+    ///
+    /// * `items` - Text and number of each item, in the game's order.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the layout's count isn't an unsigned leaf.
+    pub fn set_list(&mut self, items: &[(String, u32)]) -> Result<&mut Self> {
+        if self.record.name != LIST_RECORD || !self.record.has_slot(LIST_COUNT_FIELD) {
+            return Ok(self);
+        }
+        self.set_u32(LIST_COUNT_FIELD, u32::try_from(items.len()).unwrap_or_default())?;
+        self.list = items.iter().flat_map(|(text, number)| [NodeType::Ascii(text.to_owned()), NodeType::U32(compact_u32(*number))]).collect();
+        Ok(self)
+    }
+
+    /// Returns the children of the group, with the items of its list after their count.
+    fn into_children(self) -> Vec<NodeType> {
+        let count = self.record.slots.iter().position(|slot| slot.id() == LIST_COUNT_FIELD).unwrap_or_default();
+        let mut children = vec![];
+        let mut list = self.list;
+        for (position, value) in self.values.into_iter().enumerate() {
+            children.extend(value);
+            if position == count {
+                children.append(&mut list);
+            }
+        }
+        children
     }
 
     /// Replaces a string array leaf (ASCII or UTF-16).
@@ -1014,7 +1075,13 @@ impl PathStats {
                     // The most common value is the default; ties go to the smallest text form, to stay deterministic.
                     let (_, (_, mut default)) = values.into_iter().max_by(|(text_a, (count_a, _)), (text_b, (count_b, _))| count_a.cmp(count_b).then_with(|| text_b.cmp(text_a))).expect("leaves have at least one value");
                     trim_default(&mut default);
-                    slots.push(Slot::Leaf { name: format!("{anchor}+{offset}"), default, optional, absent_by_default });
+                    let name = format!("{anchor}+{offset}");
+
+                    // Built records start without items.
+                    if let (LIST_RECORD, LIST_COUNT_FIELD, NodeType::U32(count)) = (self.name.as_str(), name.as_str(), &mut default) {
+                        *count = compact_u32(0);
+                    }
+                    slots.push(Slot::Leaf { name, default, optional, absent_by_default });
                 },
             }
         }
@@ -1187,7 +1254,7 @@ fn collect_startpos(startpos: &ESF, stats: &mut HashMap<String, PathStats>) -> R
 
 /// Collects the stats of a record and everything under it. Groups of variant arrays also count for their type.
 fn collect(record: &RecordNode, path: &str, stats: &mut HashMap<String, PathStats>) {
-    let groups = record.children().iter().map(|group| group_tokens(group)).collect::<Vec<_>>();
+    let groups = record.children().iter().map(|group| slot_tokens(record.name(), group)).collect::<Vec<_>>();
     collect_groups(record, path, &groups, stats);
 
     if VARIANT_ARRAYS.contains(&record.name().as_str()) {
@@ -1230,6 +1297,49 @@ fn group_tokens(group: &[NodeType]) -> Vec<(Option<String>, &NodeType)> {
         },
         _ => (None, node),
     }).collect()
+}
+
+/// Returns an unsigned node with its compact encoding, if it has one.
+fn compact_u32(value: u32) -> U32Node {
+    let mut node = U32Node::default();
+    node.set_value(value).set_optimized(value <= MAX_COMPACT_U32);
+    node
+}
+
+/// Returns the tokens of the children of a group that have slots: all but the items of a counted list.
+fn slot_tokens<'a>(record: &str, group: &'a [NodeType]) -> Vec<(Option<String>, &'a NodeType)> {
+    let mut tokens = group_tokens(group);
+    if let Some(list) = list_range(record, group) {
+        tokens.drain(list);
+    }
+    tokens
+}
+
+/// Returns the items of the counted list of a group, in order: the text and number of each. Empty if it has none.
+///
+/// # Arguments
+///
+/// * `record` - Name of the group's record.
+/// * `group` - The children of the group.
+pub fn list_items<'a>(record: &str, group: &'a [NodeType]) -> Vec<(&'a str, u32)> {
+    let list = list_range(record, group).map(|range| &group[range]).unwrap_or_default();
+    list.as_chunks::<LIST_ITEM_LEAVES>().0.iter().filter_map(|item| match item {
+        [NodeType::Ascii(text), NodeType::U32(number)] => Some((text.as_str(), *number.value())),
+        _ => None,
+    }).collect()
+}
+
+/// Returns the position of the items of the counted list of a group, or `None` if the record has no such list.
+fn list_range(record: &str, group: &[NodeType]) -> Option<Range<usize>> {
+    if record != LIST_RECORD {
+        return None;
+    }
+    let anchor = group.iter().position(|node| matches!(node, NodeType::Record(child) if child.name() == LIST_ANCHOR))?;
+    let Some(NodeType::U32(count)) = group.get(anchor + LIST_COUNT_OFFSET) else { return None };
+    let start = anchor + LIST_COUNT_OFFSET + 1;
+    let range = start..start.checked_add(usize::try_from(*count.value()).ok()?.checked_mul(LIST_ITEM_LEAVES)?)?;
+    let fits = group.get(range.clone())?.as_chunks::<LIST_ITEM_LEAVES>().0.iter().all(|item| matches!(item, [NodeType::Ascii(_), NodeType::U32(_)]));
+    fits.then_some(range)
 }
 
 /// What a child or slot is, for alignment: a record by key, or a leaf by type.

@@ -20,7 +20,7 @@ use super::regions::Regions;
 use super::{FactionSource, Ids, Source, TableRows, FACTION_PATH};
 use crate::coords::HexCell;
 use crate::esf_nav::{as_record, as_str, as_u32};
-use crate::layout::{child_path, GroupView};
+use crate::layout::{child_path, GroupView, list_items};
 use crate::tables::StartposTables;
 use crate::world::government::FACTION_LEADER_POSITION;
 use crate::world::legacy::OVERRIDE_KEY_PREFIX;
@@ -50,14 +50,8 @@ const ART_SET_INFO: &str = "CHARACTER_DETAILS_ART_SET_INFO";
 const CHARACTER_POSTS: &str = "CHARACTER_POSTS";
 const CHARACTER_POST: &str = "CHARACTER_POST";
 
-/// Name of the record followed by a character's own values: its governed province and its skills, among others.
-const BODYGUARD_DETAILS: &str = "GENERAL_BODYGUARD_DETAILS";
-
 /// Field with the province a character governs, in the games that have governors.
 pub(crate) const GOVERNED_PROVINCE_FIELD: &str = "GENERAL_BODYGUARD_DETAILS+10";
-
-/// Position of the count of a character's listed skills, after the [`BODYGUARD_DETAILS`]. The key and level of each follow.
-const SKILL_COUNT_OFFSET: usize = 11;
 
 /// Field a character's details only have in the games with ambition, whose political party comes after it.
 pub(crate) const AMBITION_LAYOUT_FIELD: &str = "CAMPAIGN_EFFECT_BUNDLES+5";
@@ -473,17 +467,7 @@ fn read_details<'a>(source: &Source<'a>, path: &str, record: &'a RecordNode) -> 
     let ambition = if has_ambition { group.u32("CAMPAIGN_EFFECT_BUNDLES+3").unwrap_or_default() } else { 0 };
     let party = group.str(if has_ambition { "CAMPAIGN_EFFECT_BUNDLES+4" } else { "CAMPAIGN_EFFECT_BUNDLES+3" }).unwrap_or_default();
 
-    Ok(Details { names: names(source, path, &group)?, group, birth_year, death, art_set, traits, skills: listed_skills(record), ambition, party, experience })
-}
-
-/// Returns the skills (followers and backgrounds) a character's details list, with their levels. The games that don't
-/// list them have none.
-fn listed_skills(details: &RecordNode) -> Vec<(&str, u32)> {
-    let Some(group) = details.children().first() else { return vec![] };
-    let Some(bodyguard) = group.iter().position(|node| as_record(node).is_some_and(|record| record.name() == BODYGUARD_DETAILS)) else { return vec![] };
-    let mut nodes = group.iter().skip(bodyguard + SKILL_COUNT_OFFSET);
-    let count = nodes.next().and_then(as_u32).unwrap_or_default();
-    (0..count).map_while(|_| Some((nodes.next().and_then(as_str)?, nodes.next().and_then(as_u32)?))).collect()
+    Ok(Details { names: names(source, path, &group)?, group, birth_year, death, art_set, traits, skills: record.children().first().map(|group| list_items(record.name(), group)).unwrap_or_default(), ambition, party, experience })
 }
 
 /// Returns the ministerial position of each post of the factions' governments, by post id.

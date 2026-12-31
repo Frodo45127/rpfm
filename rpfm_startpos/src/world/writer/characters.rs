@@ -74,7 +74,7 @@ pub(crate) const NAME_KEY_PREFIX: &str = "names_name_";
 const ART_SET_SUFFIX: &str = "0";
 
 /// Field with the trait category of a character, in the games that have them (Thrones of Britannia).
-const TRAIT_CATEGORY_FIELD: &str = "GENERAL_BODYGUARD_DETAILS+20";
+const TRAIT_CATEGORY_FIELD: &str = "GENERAL_BODYGUARD_DETAILS+16";
 
 /// Field with the loyalty a character gets from each `loyalty_factors` one, and the position of the `heir` one.
 const LOYALTY_FACTORS_FIELD: &str = "CAMPAIGN_SKILLS+2";
@@ -82,9 +82,6 @@ const HEIR_LOYALTY_FACTOR: usize = 11;
 
 /// `loyalty_effects` row with the loyalty the holder of the heir post gets.
 const HEIR_LOYALTY_EFFECT: &str = "became_heir";
-
-/// Skills Thrones' layout has room for in a character's skill list (the most its startpos has).
-const MAX_LISTED_SKILLS: usize = 2;
 
 /// Campaign variable of the rounds a character holds an office before losing it hurts his loyalty. Taking a post sets
 /// `LINE_OF_SIGHT+18` to the turn plus it (Thrones' `empire.retail.dll`, FUN_1079bbf0): its value for post holders
@@ -489,14 +486,7 @@ impl<'a, 'b> CharacterWriter<'a, 'b> {
                 group.set_bytes(LOYALTY_FACTORS_FIELD, factors)?;
             }
             let skills = self.skills.get(entry.id().as_str()).map(Vec::as_slice).unwrap_or_default();
-            group.set_u32("GENERAL_BODYGUARD_DETAILS+11", u32::try_from(skills.len()).unwrap_or_default())?;
-            for slot in 0..MAX_LISTED_SKILLS {
-                let (key, level) = (format!("GENERAL_BODYGUARD_DETAILS+{}", 12 + 2 * slot), format!("GENERAL_BODYGUARD_DETAILS+{}", 13 + 2 * slot));
-                match skills.get(slot) {
-                    Some((skill, skill_level)) => { group.set_str(&key, skill)?.set_u32(&level, *skill_level)?; },
-                    None => { group.unset(&key)?.unset(&level)?; },
-                }
-            }
+            group.set_list(skills)?;
         }
 
         if let (Some(row), Some(entry)) = (row, subject.entry) {
