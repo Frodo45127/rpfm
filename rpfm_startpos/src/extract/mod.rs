@@ -60,6 +60,8 @@ mod factions;
 mod missions;
 mod regions;
 
+pub(crate) use self::characters::{AMBITION_LAYOUT_FIELD, GOVERNED_PROVINCE_FIELD};
+
 #[cfg(test)] pub(crate) mod extract_test;
 
 /// Path of the root record.
@@ -275,7 +277,7 @@ impl ExtractedTables {
     }
 
     /// Builds a DB file per table, with the newest definition of the schema. Columns the extraction doesn't fill keep
-    /// their default value, and columns the definition lacks are left out.
+    /// their default value, and columns the definition lacks are left out, as are the empty tables the game doesn't have.
     ///
     /// # Arguments
     ///
@@ -283,9 +285,10 @@ impl ExtractedTables {
     ///
     /// # Errors
     ///
-    /// Returns an error if the schema has no definition for a table, or a value doesn't fit its column's type.
+    /// Returns an error if the schema has no definition for a table with rows, or a value doesn't fit its column's type.
     pub fn to_dbs(&self, schema: &Schema) -> Result<Vec<DB>> {
-        self.tables.iter().map(|(name, rows)| {
+        let has_table = |name: &str| schema.definitions_by_table_name(&format!("{name}_tables")).is_some_and(|definitions| !definitions.is_empty());
+        self.tables.iter().filter(|(name, rows)| !rows.rows.is_empty() || has_table(name)).map(|(name, rows)| {
             let table_name = format!("{name}_tables");
             let definition = schema.definitions_by_table_name(&table_name)
                 .and_then(|definitions| definitions.iter().max_by_key(|definition| *definition.version()))

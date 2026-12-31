@@ -67,11 +67,21 @@ fn test_rows_become_dbs_with_defaults_for_the_other_columns() {
 }
 
 #[test]
-fn test_tables_without_definition_are_an_error() {
+fn test_tables_with_rows_and_without_definition_are_an_error() {
+    let mut rows = TableRows::new(&["key"]);
+    rows.push(vec!["a".to_owned()]);
+    let mut extracted = ExtractedTables { campaign: TEST_CAMPAIGN.to_owned(), ..Default::default() };
+    extracted.insert("start_pos_test", rows);
+
+    assert!(extracted.to_dbs(&Schema::default()).is_err());
+}
+
+#[test]
+fn test_empty_tables_without_definition_are_left_out() {
     let mut extracted = ExtractedTables { campaign: TEST_CAMPAIGN.to_owned(), ..Default::default() };
     extracted.insert("start_pos_test", TableRows::new(&["key"]));
 
-    assert!(extracted.to_dbs(&Schema::default()).is_err());
+    assert!(extracted.to_dbs(&Schema::default()).unwrap().is_empty());
 }
 
 #[test]

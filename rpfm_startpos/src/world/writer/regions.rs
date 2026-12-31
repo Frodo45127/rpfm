@@ -424,24 +424,27 @@ impl RegionWriter<'_, '_> {
         record.build()
     }
 
-    /// Writes the estates a slot's building gives (see [`EstateRules`]), numbered in writing order.
+    /// Writes the estates a slot's building gives (see [`EstateRules`]), numbered in writing order: a group per type, with
+    /// its estates.
     fn write_estates(&mut self, region: &RegionEntry, building: &str) -> Result<RecordNode> {
         let path = format!("{SLOT_PATH}/REGION_BUILDING_MANAGER");
         let mut estates = child(self.inputs.layout, &path, "ESTATES")?;
         let owner_faction = self.building_owner(region, building);
-        for estate in self.rows.estates.estates_of(building) {
-            let number = self.region_estates.entry((region.key().to_owned(), estate.to_owned())).or_default();
-            *number += 1;
-            let owner = match self.rows.estates.table_owner(region.key(), estate, *number) {
-                Some(id) => self.character_id(|entry| *entry.id() == id),
-                None => faction_leader(self.inputs.index, &owner_faction).and_then(|leader| self.character_id(|entry| entry.id() == leader.id())),
-            };
-
+        for estate_type in self.rows.estates.estates_of(building).chunk_by(|first, second| first == second) {
+            let estate = estate_type[0];
             let mut record = child(self.inputs.layout, &format!("{path}/ESTATES"), "ESTATE")?;
-            record.push_group()?
-                .set_u32("^+1", next_id(&mut self.next_estate))?
-                .set_u32("^+2", owner.unwrap_or_default())?
-                .set_str("^+3", estate)?;
+            for _ in estate_type {
+                let number = self.region_estates.entry((region.key().to_owned(), estate.to_owned())).or_default();
+                *number += 1;
+                let owner = match self.rows.estates.table_owner(region.key(), estate, *number) {
+                    Some(id) => self.character_id(|entry| *entry.id() == id),
+                    None => faction_leader(self.inputs.index, &owner_faction).and_then(|leader| self.character_id(|entry| entry.id() == leader.id())),
+                };
+                record.push_group()?
+                    .set_u32("^+1", next_id(&mut self.next_estate))?
+                    .set_u32("^+2", owner.unwrap_or_default())?
+                    .set_str("^+3", estate)?;
+            }
             estates.push_group()?
                 .set_str("^+1", estate)?
                 .set_record("ESTATE", Some(record.build()?))?;

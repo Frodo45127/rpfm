@@ -31,7 +31,7 @@ use rpfm_lib::files::esf::ESF;
 use rpfm_lib::files::table::DecodedData;
 use rpfm_lib::files::trade_routes::TradeRoutes;
 use rpfm_lib::games::GameInfo;
-use rpfm_lib::games::supported_games::KEY_ATTILA;
+use rpfm_lib::games::supported_games::{KEY_ATTILA, KEY_THRONES_OF_BRITANNIA};
 use rpfm_lib::schema::Schema;
 
 use super::extract::EXTRACTION_TABLES;
@@ -60,16 +60,16 @@ pub const STARTPOS_TABLES: &[&str] = &[
     "armed_citizenry_units_to_unit_groups_junctions", "battlefield_engines", "building_chain_availabilities",
     "building_chain_availability_sets", "building_chains", "building_effects_junction", "building_level_armed_citizenry_junctions",
     "building_levels", "campaign_character_art_sets", "campaign_character_art_sets_group_junctions", "campaign_variables", "campaigns",
-    "character_experience_skill_tiers", "character_skill_node_sets", "character_skill_nodes", "character_trait_levels", "commander_unit_permissions", "commodities",
+    "character_experience_skill_tiers", "character_skill_node_sets", "character_skill_nodes", "character_trait_levels", "character_traits", "commander_unit_permissions", "commodities",
     "cultures_subcultures", "effect_bonus_value_basic_junction", "effect_bonus_value_estate_junctions", "effect_bonus_value_unit_category_junction", "effect_bonus_value_unit_class_junction", "faction_political_parties_junctions", "faction_to_mercenary_set_junctions", "factions", "land_units",
-    "main_units", "mercenary_pool_to_groups_junctions", "mercenary_unit_groups", "military_force_legacy_emblems",
+    "loyalty_effects", "main_units", "mercenary_pool_to_groups_junctions", "mercenary_unit_groups", "military_force_legacy_emblems",
     "military_force_legacy_names", "ministerial_positions", "ministerial_positions_culture_details", "names", "naval_units",
     "political_parties", "province_to_mercenary_set_junctions", "region_to_province_junctions", "regions", "religions", "resources",
     "start_pos_calendars", "start_pos_character_estates", "start_pos_character_skills", "start_pos_character_to_settlements", "start_pos_character_traits", "start_pos_characters",
-    "start_pos_diplomacy", "start_pos_family_relationships", "start_pos_factions", "start_pos_horde_details", "start_pos_land_units",
+    "start_pos_diplomacy", "start_pos_family_relationships", "start_pos_factions", "start_pos_governors", "start_pos_horde_details", "start_pos_land_units",
     "start_pos_naval_units", "start_pos_past_events", "start_pos_region_religions", "start_pos_region_slot_templates",
     "start_pos_regions", "start_pos_regions_to_unit_resources", "start_pos_settlements", "start_pos_technologies", "start_pos_victory_conditions",
-    "technology_node_sets", "technology_nodes", "technology_unit_upgrades", "ui_unit_groupings", "units_to_groupings_military_permissions",
+    "technology_node_sets", "technology_nodes", "technology_unit_upgrades", "trait_categories", "ui_unit_groupings", "units_to_groupings_military_permissions",
 ];
 
 /// Folder with the files of each campaign (scripts, startpos).
@@ -456,7 +456,7 @@ pub(crate) fn generate_startpos_with_plan(sources: &StartposSources, layout: &St
         script_variables: sources.script_variables.as_deref(),
     };
     let startpos = write_startpos(&inputs, &plan(&index))?;
-    if inputs.game == KEY_ATTILA {
+    if [KEY_ATTILA, KEY_THRONES_OF_BRITANNIA].contains(&inputs.game) {
         check_readable(&startpos)?;
     }
     Ok(startpos)

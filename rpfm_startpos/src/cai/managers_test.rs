@@ -46,6 +46,28 @@ fn sort_intentions(record: &mut RecordNode) {
 }
 
 #[test]
+fn test_wars_keep_the_fields_a_game_adds_to_its_diplomacy_managers() {
+    let manager = |fields: Vec<NodeType>| {
+        let mut record = RecordNode::default();
+        record.set_children(vec![fields]);
+        record
+    };
+    let empty = vec![i32_node(NO_WARS_VALUE), u32_node(0), u32_node(DIPLOMACY_ENTRY_PAIRS + 1), u32_node(0), bool_node(false), i32_node(0), bool_node(false)];
+    let mut written = manager(empty.to_vec());
+    add_wars(&mut written, &[7, 9], "MANAGER").unwrap();
+
+    let fields = &written.children()[0];
+    let entry = 1 + 2 * (DIPLOMACY_ENTRY_PAIRS as usize + 1);
+    assert_eq!(fields.len(), empty.len() + 2 * entry);
+    assert_eq!(fields[..3], [i32_node(0), u32_node(2), u32_node(DIPLOMACY_ENTRY_PAIRS + 1)]);
+    assert_eq!((&fields[3], &fields[3 + entry]), (&u32_node(7), &u32_node(9)));
+    assert_eq!(fields[3 + 2 * entry], u32_node(DIPLOMACY_WAR_STATE));
+    assert_eq!(fields[4 + 2 * entry..], empty[4..]);
+
+    assert!(add_wars(&mut manager(vec![bool_node(false)]), &[7], "MANAGER").is_err());
+}
+
+#[test]
 #[ignore = "needs the game data, see startpos_test.rs"]
 fn test_managers_match_the_game_startpos() {
     let inputs = test_inputs();

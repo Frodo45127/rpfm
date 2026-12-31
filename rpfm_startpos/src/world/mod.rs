@@ -32,6 +32,7 @@
 //! - [`pools`]: mercenary and levy pools.
 //! - [`provinces`]: per-faction province managers and sea regions.
 //! - [`rebels`]: the rebel setup of each region.
+//! - [`traits`]: the trait categories of the characters (Thrones of Britannia).
 //! - [`writer`]: the writer of the `WORLD` record, from the generators above and the record layouts.
 
 use getset::{CopyGetters, Getters};
@@ -57,6 +58,7 @@ pub mod legacy;
 pub mod pools;
 pub mod provinces;
 pub mod rebels;
+pub mod traits;
 pub mod unit_bonuses;
 pub mod writer;
 

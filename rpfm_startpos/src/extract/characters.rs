@@ -22,6 +22,7 @@ use crate::coords::HexCell;
 use crate::esf_nav::{as_record, as_str, as_u32};
 use crate::layout::{child_path, GroupView};
 use crate::tables::StartposTables;
+use crate::world::government::FACTION_LEADER_POSITION;
 use crate::world::legacy::OVERRIDE_KEY_PREFIX;
 use crate::world::writer::characters::family::DEATH_TYPE_CODES;
 use crate::world::NAME_COLUMNS;
@@ -45,8 +46,21 @@ const FAMILY_MEMBER: &str = "FAMILY_MEMBER";
 /// Name of the record with a character's art set.
 const ART_SET_INFO: &str = "CHARACTER_DETAILS_ART_SET_INFO";
 
-/// Ministerial position of faction leaders.
-const FACTION_LEADER: &str = "faction_leader";
+/// Name of the records with the posts of a government, and of each post.
+const CHARACTER_POSTS: &str = "CHARACTER_POSTS";
+const CHARACTER_POST: &str = "CHARACTER_POST";
+
+/// Name of the record followed by a character's own values: its governed province and its skills, among others.
+const BODYGUARD_DETAILS: &str = "GENERAL_BODYGUARD_DETAILS";
+
+/// Field with the province a character governs, in the games that have governors.
+pub(crate) const GOVERNED_PROVINCE_FIELD: &str = "GENERAL_BODYGUARD_DETAILS+10";
+
+/// Position of the count of a character's listed skills, after the [`BODYGUARD_DETAILS`]. The key and level of each follow.
+const SKILL_COUNT_OFFSET: usize = 11;
+
+/// Field a character's details only have in the games with ambition, whose political party comes after it.
+pub(crate) const AMBITION_LAYOUT_FIELD: &str = "CAMPAIGN_EFFECT_BUNDLES+5";
 
 /// Relationships of `start_pos_family_relationships`.
 const CHILD_RELATIONSHIP: &str = "child";
@@ -80,6 +94,10 @@ struct Details<'a> {
     death: Option<(u32, i32)>,
     art_set: String,
     traits: Vec<(String, i32)>,
+    skills: Vec<(&'a str, u32)>,
+    ambition: u32,
+    party: &'a str,
+    experience: u32,
 }
 
 /// A table character found in the startpos, with its new row id.
@@ -96,6 +114,9 @@ struct Placements<'a, 's> {
     source: &'s Source<'a>,
     regions: &'s Regions,
     army_cells: HashMap<u32, HexCell>,
+
+    /// Ministerial position of each government post, by post id.
+    posts: HashMap<u32, &'a str>,
 }
 
 /// The tables being extracted.
@@ -107,6 +128,8 @@ struct CharacterTables {
     land_units: TableRows,
     naval_units: TableRows,
     hordes: TableRows,
+    skills: TableRows,
+    governors: TableRows,
 }
 
 //---------------------------------------------------------------------------//
@@ -154,7 +177,7 @@ pub(super) fn extract(source: &Source, tables: &StartposTables, regions: &Region
         characters: TableRows::new(&[
             "ID", "faction", "Name", "Surname", "clan_name", "other_name", "Age", "Type", "startx", "starty", "ministerial_position",
             "immortal", "override_general_unit", "is_male", "loyalty", "ambition", "political_party", "death_type", "turns_died_before_start",
-            "progenitor", "portrait_id",
+            "progenitor", "portrait_id", "xp",
         ]),
         traits: TableRows::new(&["id", "character_id", "trait_level"]),
         settlements: TableRows::new(&["character", "settlement"]),
@@ -162,9 +185,11 @@ pub(super) fn extract(source: &Source, tables: &StartposTables, regions: &Region
         land_units: TableRows::new(&["id", "unit_type", "general", "soldiers"]),
         naval_units: TableRows::new(&["ID", "unit_type", "admiral"]),
         hordes: TableRows::new(&std::iter::once("general").chain(HORDE_BUILDING_COLUMNS).chain(["starting_dev_points"]).collect::<Vec<_>>()),
+        skills: TableRows::new(&["id", "level", "skill"]),
+        governors: TableRows::new(&["character", "province"]),
     };
 
-    let placements = Placements { source, regions, army_cells: first_army_cells(source, &characters)? };
+    let placements = Placements { source, regions, army_cells: first_army_cells(source, &characters)?, posts: government_posts(source)? };
     let by_runtime_id = characters.iter()
         .filter_map(|character| Some((character.group.as_ref()?.u32("LOCOMOTABLE+1")?, character)))
         .collect::<HashMap<_, _>>();
@@ -175,6 +200,12 @@ pub(super) fn extract(source: &Source, tables: &StartposTables, regions: &Region
                 output.traits.push(vec![ids.next(), character.id.to_owned(), level.to_owned()]);
             }
         }
+        for (skill, level) in &character.details.skills {
+            output.skills.push(vec![character.id.to_owned(), level.to_string(), (*skill).to_owned()]);
+        }
+        if let Some(province) = character.details.group.str(GOVERNED_PROVINCE_FIELD).filter(|province| !province.is_empty()) {
+            output.governors.push(vec![character.id.to_owned(), province.to_owned()]);
+        }
     }
 
     for faction in &source.factions {
@@ -183,6 +214,7 @@ pub(super) fn extract(source: &Source, tables: &StartposTables, regions: &Region
 
     let by_family_id = characters.iter().map(|character| (character.family_id, character.id.as_str())).collect::<HashMap<_, _>>();
     push_family(&mut output, &members, &by_family_id);
+    let estates = character_estates(source, &placements, &by_runtime_id);
 
     Ok(vec![
         ("start_pos_characters", output.characters),
@@ -192,6 +224,9 @@ pub(super) fn extract(source: &Source, tables: &StartposTables, regions: &Region
         ("start_pos_land_units", output.land_units),
         ("start_pos_naval_units", output.naval_units),
         ("start_pos_horde_details", output.hordes),
+        ("start_pos_character_skills", output.skills),
+        ("start_pos_governors", output.governors),
+        ("start_pos_character_estates", estates),
     ])
 }
 
@@ -229,7 +264,7 @@ fn push_character(placements: &Placements, output: &mut CharacterTables, charact
     let mut ministerial_position = "";
     let mut override_unit = "";
     if let Some(group) = &character.group {
-        ministerial_position = if group.u32("CHARACTER_DETAILS+6").unwrap_or_default() != 0 { FACTION_LEADER } else { "" };
+        ministerial_position = group.u32("CHARACTER_DETAILS+6").and_then(|post| placements.posts.get(&post)).copied().unwrap_or_default();
         override_unit = group.str("LINE_OF_SIGHT+16").unwrap_or_default();
 
         cell = character_cell(placements.source, group)?;
@@ -257,12 +292,13 @@ fn push_character(placements: &Placements, output: &mut CharacterTables, charact
         override_unit.to_owned(),
         details.bool("AGENT_ATTRIBUTES+3").unwrap_or(true).to_string(),
         details.i32("GENERAL_BODYGUARD_DETAILS+4").unwrap_or_default().to_string(),
-        details.u32("CAMPAIGN_EFFECT_BUNDLES+3").unwrap_or_default().to_string(),
-        details.str("CAMPAIGN_EFFECT_BUNDLES+4").unwrap_or_default().to_owned(),
+        character.details.ambition.to_string(),
+        character.details.party.to_owned(),
         death_type.unwrap_or_default().to_owned(),
         died_before,
         member.is_some_and(|member| member.progenitor).to_string(),
         character.details.art_set.to_owned(),
+        character.details.experience.to_string(),
     ]);
     output.characters.push(row);
     Ok(())
@@ -428,7 +464,61 @@ fn read_details<'a>(source: &Source<'a>, path: &str, record: &'a RecordNode) -> 
         None => String::new(),
     };
 
-    Ok(Details { names: names(source, path, &group)?, group, birth_year, death, art_set, traits })
+    let experience = match group.record("CAMPAIGN_SKILLS") {
+        Some(record) => layout.read_single(&child_path(path, "CAMPAIGN_SKILLS"), record)?.u32("^+7").unwrap_or_default(),
+        None => 0,
+    };
+
+    let has_ambition = layout.record(path).is_some_and(|details| details.has_slot(AMBITION_LAYOUT_FIELD));
+    let ambition = if has_ambition { group.u32("CAMPAIGN_EFFECT_BUNDLES+3").unwrap_or_default() } else { 0 };
+    let party = group.str(if has_ambition { "CAMPAIGN_EFFECT_BUNDLES+4" } else { "CAMPAIGN_EFFECT_BUNDLES+3" }).unwrap_or_default();
+
+    Ok(Details { names: names(source, path, &group)?, group, birth_year, death, art_set, traits, skills: listed_skills(record), ambition, party, experience })
+}
+
+/// Returns the skills (followers and backgrounds) a character's details list, with their levels. The games that don't
+/// list them have none.
+fn listed_skills(details: &RecordNode) -> Vec<(&str, u32)> {
+    let Some(group) = details.children().first() else { return vec![] };
+    let Some(bodyguard) = group.iter().position(|node| as_record(node).is_some_and(|record| record.name() == BODYGUARD_DETAILS)) else { return vec![] };
+    let mut nodes = group.iter().skip(bodyguard + SKILL_COUNT_OFFSET);
+    let count = nodes.next().and_then(as_u32).unwrap_or_default();
+    (0..count).map_while(|_| Some((nodes.next().and_then(as_str)?, nodes.next().and_then(as_u32)?))).collect()
+}
+
+/// Returns the ministerial position of each post of the factions' governments, by post id.
+fn government_posts<'a>(source: &Source<'a>) -> Result<HashMap<u32, &'a str>> {
+    let mut posts = HashMap::new();
+    for faction in &source.factions {
+        let Some(government) = source.faction_record(faction, "GOVERNMENT")? else { continue };
+        let Some(groups) = government.record(CHARACTER_POSTS) else { continue };
+        for post in groups.children().iter().flatten().filter_map(as_record).filter(|record| record.name() == CHARACTER_POST) {
+            if let Some([id, position, ..]) = post.children().first().map(Vec::as_slice) {
+                if let (Some(id), Some(position)) = (as_u32(id), as_str(position)) {
+                    posts.insert(id, position);
+                }
+            }
+        }
+    }
+    Ok(posts)
+}
+
+/// Builds `start_pos_character_estates`: the estates that aren't of the leader of the region's owner, whom the build
+/// gives the ones without a row. A row has the estate's place among the ones of its type in its region, from 1.
+fn character_estates(source: &Source, placements: &Placements, characters: &HashMap<u32, &Character>) -> TableRows {
+    let mut rows = TableRows::new(&["character", "number", "region", "estate_type"]);
+    let is_leader = |character: &Character| character.group.as_ref()
+        .and_then(|group| group.u32("CHARACTER_DETAILS+6"))
+        .is_some_and(|post| placements.posts.get(&post) == Some(&FACTION_LEADER_POSITION));
+
+    for estate in &placements.regions.estates {
+        let Some(character) = characters.get(&estate.character) else { continue };
+        if source.faction(estate.region_owner).is_some_and(|owner| owner.id == character.faction.id) && is_leader(character) {
+            continue;
+        }
+        rows.push(vec![character.id.to_owned(), estate.number.to_string(), estate.region.to_owned(), estate.estate_type.to_owned()]);
+    }
+    rows
 }
 
 /// Reads the names of a character, in [`NAME_COLUMNS`] order: each name block holds its kind, the column's position.

@@ -24,13 +24,16 @@ use std::ops::RangeInclusive;
 
 use rpfm_lib::error::Result;
 use rpfm_lib::files::esf::{Coordinates2DNode, NodeType, RecordNode};
+use rpfm_lib::games::supported_games::KEY_THRONES_OF_BRITANNIA;
 
+use super::effect_bundles::write_effect_bundles;
 use super::forces::{ForcePlan, PlannedCharacter};
 use super::government::PostPlan;
 use super::sight::{write_line_of_sight, SightPlan};
 use super::{child, write_localisation, WorldInputs, WorldPlan};
 use crate::layout::{child_path, StartposLayout};
 use crate::coords::HexCell;
+use crate::extract::{AMBITION_LAYOUT_FIELD, GOVERNED_PROVINCE_FIELD};
 use crate::tables::{Row, StartposTables};
 use crate::vision::Vision;
 use crate::world::agents::{agent_abilities, agent_attributes, experience_rank, skill_set, starting_skills, ABILITIES, ATTRIBUTES};
@@ -38,6 +41,7 @@ use crate::world::bodyguards::{bodyguard, Bodyguard};
 use crate::world::calendar::GameDate;
 use crate::world::characters::{birth_year, loyalty, loyalty_range, placement, political_party, Placement};
 use crate::world::government::{faction_leader, political_parties, PoliticalParty};
+use crate::world::traits::TraitCategories;
 use crate::world::{CampaignIndex, CharacterEntry, FactionEntry, NAME_COLUMNS};
 
 #[path = "family.rs"] pub(crate) mod family;
@@ -68,6 +72,16 @@ pub(crate) const NAME_KEY_PREFIX: &str = "names_name_";
 
 /// Suffix the startpos adds to the art set of a character (`CHARACTER_DETAILS` #34).
 const ART_SET_SUFFIX: &str = "0";
+
+/// Field with the trait category of a character, in the games that have them (Thrones of Britannia).
+const TRAIT_CATEGORY_FIELD: &str = "GENERAL_BODYGUARD_DETAILS+20";
+
+/// Field with the loyalty a character gets from each `loyalty_factors` one, and the position of the `heir` one.
+const LOYALTY_FACTORS_FIELD: &str = "CAMPAIGN_SKILLS+2";
+const HEIR_LOYALTY_FACTOR: usize = 11;
+
+/// `loyalty_effects` row with the loyalty the holder of the heir post gets.
+const HEIR_LOYALTY_EFFECT: &str = "became_heir";
 
 /// Skills Thrones' layout has room for in a character's skill list (the most its startpos has).
 const MAX_LISTED_SKILLS: usize = 2;
@@ -111,6 +125,15 @@ pub struct CharacterWriter<'a, 'b> {
     /// Skills of each character (`start_pos_character_skills`: skill key and level), by `start_pos_characters` id,
     /// sorted by key: the game keeps them in an ordered map.
     skills: HashMap<String, Vec<(String, u32)>>,
+
+    /// Province each governor governs (`start_pos_governors`), by `start_pos_characters` id.
+    governed_provinces: HashMap<String, String>,
+
+    /// Trait categories, in the games that have them.
+    trait_categories: Option<TraitCategories>,
+
+    /// Loyalty the holder of the heir post gets.
+    heir_loyalty: i8,
 
     /// Move points and line of sight of each agent type.
     agents: HashMap<String, (u32, f32)>,
@@ -220,6 +243,19 @@ impl<'a, 'b> CharacterWriter<'a, 'b> {
         }
 
         let skills = character_skills(tables)?;
+        let governed_provinces = tables.table("start_pos_governors")?.rows()
+            .map(|row| Ok((row.str("character")?.into_owned(), row.str("province")?.into_owned())))
+            .collect::<Result<HashMap<_, _>>>()?;
+        let trait_categories = match inputs.layout.record(DETAILS_PATH).is_some_and(|details| details.has_slot(TRAIT_CATEGORY_FIELD)) {
+            true => Some(TraitCategories::new(tables)?),
+            false => None,
+        };
+        let mut heir_loyalty = 0;
+        for row in tables.table("loyalty_effects")?.rows() {
+            if row.str("key")? == HEIR_LOYALTY_EFFECT {
+                heir_loyalty = i8::try_from(row.int("value")?).unwrap_or_default();
+            }
+        }
         let mut office_rounds = 0;
         for row in tables.table("campaign_variables")?.rows() {
             if row.str("variable_key")? == OFFICE_ROUNDS_VARIABLE {
@@ -272,6 +308,9 @@ impl<'a, 'b> CharacterWriter<'a, 'b> {
             rows,
             traits,
             skills,
+            governed_provinces,
+            trait_categories,
+            heir_loyalty,
             office_rounds,
             loyalty_range: loyalty_range(tables)?,
             agents,
@@ -435,6 +474,20 @@ impl<'a, 'b> CharacterWriter<'a, 'b> {
         // Thrones lists the living characters' skills (followers, backgrounds) as a count and key-level pairs; the
         // dead of the family tree list none.
         if let (Some(entry), None) = (subject.entry, subject.death) {
+            if let Some(province) = self.governed_provinces.get(entry.id()) {
+                group.set_str(GOVERNED_PROVINCE_FIELD, province)?;
+            }
+            if let Some((category, bundle)) = self.trait_categories.as_ref().and_then(|categories| categories.category_of(character_traits)) {
+                group.set_str(TRAIT_CATEGORY_FIELD, category)?
+                    .set_record("CAMPAIGN_EFFECT_BUNDLES", Some(write_effect_bundles(layout, path, &[(bundle.to_owned(), 0)])?))?;
+            }
+            if let (true, Some(NodeType::I8Array(factors))) = (self.posts.is_heir(entry.id()), layout.record(path).and_then(|details| details.leaf_default(LOYALTY_FACTORS_FIELD))) {
+                let mut factors = factors.to_owned();
+                if let Some(factor) = factors.get_mut(HEIR_LOYALTY_FACTOR) {
+                    *factor = self.heir_loyalty.to_le_bytes()[0];
+                }
+                group.set_bytes(LOYALTY_FACTORS_FIELD, factors)?;
+            }
             let skills = self.skills.get(entry.id().as_str()).map(Vec::as_slice).unwrap_or_default();
             group.set_u32("GENERAL_BODYGUARD_DETAILS+11", u32::try_from(skills.len()).unwrap_or_default())?;
             for slot in 0..MAX_LISTED_SKILLS {
@@ -448,11 +501,15 @@ impl<'a, 'b> CharacterWriter<'a, 'b> {
 
         if let (Some(row), Some(entry)) = (row, subject.entry) {
             let row_party = row.str("political_party")?;
-            let party = political_party(entry, info.is_male, entry.widowed(), &row_party, self.parties.get(faction.key()).map(Vec::as_slice).unwrap_or_default());
+            // Thrones leaves the dead and the widowed in their party.
+            let party = match self.inputs.game == KEY_THRONES_OF_BRITANNIA {
+                true => row_party.as_ref(),
+                false => political_party(entry, info.is_male, entry.widowed(), &row_party, self.parties.get(faction.key()).map(Vec::as_slice).unwrap_or_default()),
+            };
             let group = record.group()?;
 
             // Thrones has no ambition, so its party comes right after the effect bundles' id.
-            if layout.record(path).is_some_and(|details| details.has_slot("CAMPAIGN_EFFECT_BUNDLES+5")) {
+            if layout.record(path).is_some_and(|details| details.has_slot(AMBITION_LAYOUT_FIELD)) {
                 let ambition = if subject.death.is_some() { 0 } else { u32::try_from(row.int("ambition")?).unwrap_or_default() };
                 group.set_u32("CAMPAIGN_EFFECT_BUNDLES+3", ambition)?.set_str("CAMPAIGN_EFFECT_BUNDLES+4", party)?;
             } else {

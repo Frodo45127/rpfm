@@ -21,7 +21,7 @@
 
 use std::collections::HashMap;
 
-use rpfm_lib::error::Result;
+use rpfm_lib::error::{RLibError, Result};
 use rpfm_lib::files::esf::{hash_map_order, NodeType, RecordNode, VecI32Node, VecU32Node};
 
 use super::plan::{CaiPlan, ManagerIds};
@@ -600,22 +600,21 @@ impl ManagerContext<'_> {
     fn write_diplomacy_manager(&self, variant: &str, wars: &[u32]) -> Result<RecordNode> {
         let path = child_path(variant, "CAI_DIPLOMACY_MANAGER");
 
-        // Games whose campaigns start without wars (Thrones) know only the empty manager.
-        if wars.is_empty() && self.inputs.layout.record(&path).is_some_and(|record| !record.free_form()) {
-            return self.inputs.layout.default_record(&path);
+        // Games whose campaigns start without wars (Thrones) know only the empty manager, with fields of their own at its end.
+        if self.inputs.layout.record(&path).is_some_and(|record| !record.free_form()) {
+            let mut manager = self.inputs.layout.default_record(&path)?;
+            if !wars.is_empty() {
+                add_wars(&mut manager, wars, &path)?;
+            }
+            return Ok(manager);
         }
         let mut manager = self.inputs.layout.builder(&path)?;
         let group = manager.group()?;
         group.push_child(i32_node(if wars.is_empty() { NO_WARS_VALUE } else { 0 }))?
             .push_child(u32_node(wars.len() as u32))?
             .push_child(u32_node(DIPLOMACY_ENTRY_PAIRS + 1))?;
-        for enemy in wars {
-            group.push_child(u32_node(*enemy))?
-                .push_child(i32_node(3))?
-                .push_child(i32_node(0))?;
-            for _ in 0..DIPLOMACY_ENTRY_PAIRS {
-                group.push_child(i32_node(-1))?.push_child(i32_node(i32::MAX))?;
-            }
+        for field in war_entries(wars) {
+            group.push_child(field)?;
         }
         group.push_child(u32_node(if wars.is_empty() { 0 } else { DIPLOMACY_WAR_STATE }))?
             .push_child(bool_node(false))?
@@ -647,4 +646,32 @@ impl ManagerContext<'_> {
             .set_u32("CAI_FACTION_LEARNT_PARAMETERS+3", 0)?;
         record.build()
     }
+}
+
+/// Returns the fields of the diplomacy manager's entries for the factions at war with it.
+fn war_entries(wars: &[u32]) -> Vec<NodeType> {
+    let mut fields = vec![];
+    for enemy in wars {
+        fields.extend([u32_node(*enemy), i32_node(3), i32_node(0)]);
+        for _ in 0..DIPLOMACY_ENTRY_PAIRS {
+            fields.extend([i32_node(-1), i32_node(i32::MAX)]);
+        }
+    }
+    fields
+}
+
+/// Puts wars in a diplomacy manager without any, leaving the fields after its state as they are.
+fn add_wars(manager: &mut RecordNode, wars: &[u32], path: &str) -> Result<()> {
+    match manager.children_mut().first_mut().map(Vec::as_mut_slice) {
+        Some([value @ NodeType::I32(_), count @ NodeType::U32(_), NodeType::U32(_), state @ NodeType::U32(_), ..]) => {
+            *value = i32_node(0);
+            *count = u32_node(wars.len() as u32);
+            *state = u32_node(DIPLOMACY_WAR_STATE);
+        },
+        _ => return Err(RLibError::StartposLayoutError(format!("{path} doesn't start as an empty diplomacy manager"))),
+    }
+    if let Some(group) = manager.children_mut().first_mut() {
+        group.splice(3..3, war_entries(wars));
+    }
+    Ok(())
 }

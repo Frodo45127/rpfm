@@ -19,7 +19,7 @@ use rpfm_lib::error::Result;
 use rpfm_lib::files::esf::{NodeType, RecordNode};
 
 use super::{child, WorldInputs, WorldPlan};
-use crate::world::government::{government_posts, post_holders, PostGroup, FACTION_LEADER_POSITION};
+use crate::world::government::{government_posts, post_holders, PostGroup, FACTION_LEADER_POSITION, HEIR_POSITION};
 
 /// Path of a faction's government.
 const GOVERNMENT_PATH: &str = "CAMPAIGN_STARTPOS/CAMPAIGN_ENV/CAMPAIGN_MODEL/WORLD/FACTION_ARRAY/FACTION/GOVERNMENT";
@@ -80,6 +80,12 @@ impl PostPlan {
     /// Returns the post a character holds, by its `start_pos_characters` id, if any.
     pub fn post_of(&self, character: &str) -> Option<u32> {
         self.posts_of.get(character).copied()
+    }
+
+    /// Returns if a character holds its faction's heir post, by its `start_pos_characters` id.
+    pub fn is_heir(&self, character: &str) -> bool {
+        self.post_of(character).is_some_and(|post| self.groups.values().flatten()
+            .any(|(group, first)| group.position() == HEIR_POSITION && (*first..*first + group.count()).contains(&post)))
     }
 
     /// Returns the `start_pos_characters` id of a post's holder, if it has one.

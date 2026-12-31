@@ -16,6 +16,7 @@ use rpfm_lib::error::Result;
 
 use super::{Ids, Source, TableRows};
 use crate::coords::HexCell;
+use crate::esf_nav::{as_record, as_str, as_u32};
 use crate::layout::{child_path, GroupView};
 use crate::world::writer::{REBEL_FACTION_ID, WORLD_PATH};
 
@@ -52,6 +53,28 @@ pub(super) struct Regions {
 
     /// The settlements, in region order.
     pub settlements: Vec<Settlement>,
+
+    /// The estates of the regions' buildings (Thrones of Britannia only), in region and slot order.
+    pub estates: Vec<Estate>,
+}
+
+/// An estate of the startpos.
+pub(super) struct Estate {
+
+    /// Key of its region.
+    pub region: String,
+
+    /// Runtime id of the region's owner.
+    pub region_owner: u32,
+
+    /// Its type.
+    pub estate_type: String,
+
+    /// Its place among the ones of its type in the region, from 1.
+    pub number: u32,
+
+    /// Runtime id of the character that owns it.
+    pub character: u32,
 }
 
 /// A settlement of the startpos.
@@ -101,6 +124,7 @@ pub(super) fn extract(source: &Source, ids: &mut Ids) -> Result<Regions> {
     let mut templates = TableRows::new(&["campaign", "id", "region", "slot_template", "slot_type"]);
     let mut unit_resources = TableRows::new(&["key", "resource"]);
     let mut settlement_list = vec![];
+    let mut estates = vec![];
 
     for region in &source.regions {
         let region_id = region.u32("^+1").unwrap_or_default();
@@ -154,6 +178,7 @@ pub(super) fn extract(source: &Source, ids: &mut Ids) -> Result<Regions> {
             unit_resources.push(vec![table_id.to_owned(), resource.to_owned()]);
         }
 
+        estates.extend(region_estates(source, region, key, owner)?);
         let slots = slots(source, region)?;
         let mut seen_types = vec![];
         for (slot_type, template, _) in &slots {
@@ -194,6 +219,7 @@ pub(super) fn extract(source: &Source, ids: &mut Ids) -> Result<Regions> {
             ("start_pos_regions_to_unit_resources", unit_resources),
         ],
         settlements: settlement_list,
+        estates,
     })
 }
 
@@ -256,6 +282,34 @@ fn slots(source: &Source, region: &GroupView) -> Result<Vec<(String, String, Opt
         ));
     }
     Ok(slots)
+}
+
+/// Returns the estates of the buildings of a region, in slot order.
+fn region_estates(source: &Source, region: &GroupView, key: &str, owner: u32) -> Result<Vec<Estate>> {
+    let layout = source.layout;
+    let manager_path = child_path(REGION_PATH, "REGION_SLOT_MANAGER");
+    let building_manager_path = format!("{manager_path}/REGION_SLOT_ARRAY/REGION_SLOT/REGION_BUILDING_MANAGER");
+    let Some(manager) = region.record("REGION_SLOT_MANAGER") else { return Ok(vec![]) };
+    let manager = layout.read_single(&manager_path, manager)?;
+
+    let mut estates = vec![];
+    let mut numbers = HashMap::<String, u32>::new();
+    for (_, slot) in layout.read_items(&child_path(&manager_path, "REGION_SLOT_ARRAY"), &manager, "REGION_SLOT_ARRAY", "REGION_SLOT")? {
+        let Some(building_manager) = slot.record("REGION_BUILDING_MANAGER") else { continue };
+        let building_manager = layout.read_single(&building_manager_path, building_manager)?;
+
+        // An estate is its id, its owner's and its type, in a group of its type's record.
+        for estate in building_manager.record("ESTATES").into_iter().flat_map(|types| types.children()).flatten().filter_map(as_record).flat_map(|record| record.children()) {
+            if let [_, character, estate_type, ..] = estate.as_slice() {
+                if let (Some(character), Some(estate_type)) = (as_u32(character), as_str(estate_type)) {
+                    let number = numbers.entry(estate_type.to_owned()).or_default();
+                    *number += 1;
+                    estates.push(Estate { region: key.to_owned(), region_owner: owner, estate_type: estate_type.to_owned(), number: *number, character });
+                }
+            }
+        }
+    }
+    Ok(estates)
 }
 
 /// Returns the cell of a settlement: the position of its primary slot.

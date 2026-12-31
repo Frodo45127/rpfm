@@ -11,7 +11,8 @@
 //! Check of what the game needs to go through a startpos.
 //!
 //! A read that fails in the game marks every record around it as failed. Everything after it is read as garbage, so
-//! the game crashes far from the cause. No startpos of Attila breaks these rules (other games: not checked).
+//! the game crashes far from the cause. No startpos of Attila or Thrones of Britannia breaks these
+//! rules (other games: not checked).
 
 use rpfm_lib::error::{RLibError, Result};
 use rpfm_lib::files::esf::{NodeType, RecordNode, RecordNodeFlags, ESF};
