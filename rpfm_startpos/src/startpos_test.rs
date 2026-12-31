@@ -34,7 +34,7 @@ use rpfm_lib::schema::Schema;
 use super::extract::EXTRACTION_TABLES;
 use super::generator::{add_optional_columns, decoded_db, ScriptValue, StartposFiles, STARTPOS_TABLES, VICTORY_OBJECTIVES_PATH};
 use super::esf_nav::{as_record, as_u32, child_record};
-use super::layout::{child_path, list_items, StartposLayout};
+use super::layout::{child_path, id_lists, list_items, StartposLayout};
 use super::region_map::RegionMap;
 use super::tables::StartposTables;
 
@@ -372,6 +372,10 @@ pub(crate) fn compare(layout: &StartposLayout, ours: &RecordNode, theirs: &Recor
         let (our_list, their_list) = (list_items(ours.name(), our_group), list_items(theirs.name(), their_group));
         if !(our_list.is_empty() && their_list.is_empty()) {
             report.count(format!("{path}:<list>"), our_list == their_list);
+        }
+        let (our_ids, their_ids) = (id_lists(ours.name(), our_group), id_lists(theirs.name(), their_group));
+        if our_ids.iter().chain(&their_ids).any(|ids| !ids.is_empty()) {
+            report.count(format!("{path}:<ids>"), our_ids == their_ids);
         }
 
         for slot in record_layout.slots() {

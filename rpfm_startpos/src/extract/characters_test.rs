@@ -11,7 +11,10 @@
 use super::*;
 use crate::writer::{bool_node, u32_node};
 
-/// Returns the children of a living family member, as the family tree writer lays them out.
+/// Version of Attila's `FAMILY_MEMBER` records.
+const ATTILA_MEMBER: u8 = 9;
+
+/// Returns the children of a living family member, as the family tree writer lays them out for Attila.
 fn member_nodes(id: u32, spouse: u32, children: &[u32], adopted: &[u32], bastard: bool, progenitor: bool) -> Vec<NodeType> {
     let list = |ids: &[u32]| std::iter::once(u32_node(ids.len() as u32)).chain(ids.iter().map(|id| u32_node(*id))).collect::<Vec<_>>();
     let mut nodes = vec![u32_node(id), bool_node(false), u32_node(0), u32_node(0), u32_node(0), u32_node(spouse), NodeType::Ascii("date".to_owned())];
@@ -27,7 +30,7 @@ fn member_nodes(id: u32, spouse: u32, children: &[u32], adopted: &[u32], bastard
 fn test_family_members_are_read_in_writer_order() {
     let nodes = member_nodes(4, 9, &[5, 6], &[7], true, true);
 
-    let (id, member) = read_member(&nodes.iter().collect::<Vec<_>>()).unwrap();
+    let (id, member) = read_member(&nodes.iter().collect::<Vec<_>>(), ATTILA_MEMBER).unwrap();
 
     assert_eq!(id, 4);
     assert_eq!(member.spouse, 9);
@@ -40,10 +43,23 @@ fn test_family_members_are_read_in_writer_order() {
 }
 
 #[test]
+fn test_thrones_family_members_have_one_flag_less_before_the_bastard_one() {
+    let mut nodes = member_nodes(4, 9, &[5, 6], &[7], true, true);
+    let flags = nodes.len() - 13;
+    nodes.remove(flags + 4);
+    nodes.push(bool_node(true));
+
+    let (_, member) = read_member(&nodes.iter().collect::<Vec<_>>(), 11).unwrap();
+
+    assert!(member.bastard);
+    assert!(member.progenitor);
+}
+
+#[test]
 fn test_cut_family_members_are_skipped() {
     let nodes = member_nodes(4, 9, &[5, 6], &[], false, false);
 
-    assert!(read_member(&nodes[..10].iter().collect::<Vec<_>>()).is_none());
+    assert!(read_member(&nodes[..10].iter().collect::<Vec<_>>(), ATTILA_MEMBER).is_none());
 }
 
 #[test]

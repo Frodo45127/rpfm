@@ -36,6 +36,17 @@ const FAMILY_TREE_PATH: &str = "CAMPAIGN_STARTPOS/CAMPAIGN_ENV/CAMPAIGN_MODEL/WO
 /// Age from which living members count as adults.
 const ADULT_AGE: i64 = 16;
 
+/// First `FAMILY_MEMBER` versions without one of the flags around the adult one, and with the heir flag at the end. From
+/// the game's reader (Thrones' `empire.retail.dll`, `0x106d0440`); Attila writes version 9, and Thrones version 11.
+const WITHOUT_FLAG_BEFORE_ADULT: u8 = 7;
+const WITHOUT_FLAG_AFTER_ADULT: u8 = 10;
+const WITH_HEIR: u8 = 11;
+
+/// Leaves from the lists of a `FAMILY_MEMBER` to its adult flag (a flag, a date and a number), and from its bastard flag
+/// to its progenitor one.
+const LEAVES_TO_ADULT: usize = 3;
+const BASTARD_TO_PROGENITOR: usize = 5;
+
 /// Death type codes of the dead (`CHARACTER_DETAILS` `DATE@2+1`), by `start_pos_characters.death_type`.
 pub(crate) const DEATH_TYPE_CODES: [(&str, i32); 4] = [("KILLED_IN_ACTION", 1), ("OLD_AGE", 3), ("EXECUTED", 5), ("DISEASE", 17)];
 
@@ -145,9 +156,15 @@ impl CharacterWriter<'_, '_> {
         children.extend(list(&member.former_spouses));
         children.extend(list(&member.children));
         children.extend(list(&member.adopted_children));
-        children.extend([bool_node(false), date(GameDate::default())?, u32_node(0), bool_node(adult), bool_node(false), bool_node(member.bastard), bool_node(false)]);
-        children.extend([u32_node(0), u32_node(u32::MAX), bool_node(false), bool_node(entry.is_some_and(|entry| entry.progenitor())), bool_node(member.adopted)]);
-        children.push(NodeType::Ascii(String::new()));
+
+        let version = layout.record(&path).map(|record| record.version()).unwrap_or_default();
+        children.extend([bool_node(false), date(GameDate::default())?, u32_node(0)]);
+        children.extend((version < WITHOUT_FLAG_BEFORE_ADULT).then(|| bool_node(false)));
+        children.push(bool_node(adult));
+        children.extend((version < WITHOUT_FLAG_AFTER_ADULT).then(|| bool_node(false)));
+        children.extend([bool_node(member.bastard), bool_node(false), u32_node(0), u32_node(u32::MAX), bool_node(false)]);
+        children.extend([bool_node(entry.is_some_and(|entry| entry.progenitor())), bool_node(member.adopted), NodeType::Ascii(String::new())]);
+        children.extend((version >= WITH_HEIR).then(|| bool_node(entry.is_some_and(|entry| self.posts.is_heir(entry.id())))));
         layout.raw_record(&path, children)
     }
 
@@ -168,6 +185,16 @@ impl CharacterWriter<'_, '_> {
         let subject = DetailsSubject { path: &path, faction, origin: faction, entry: Some(entry), character_id: 0, family_id, death: Some((death_year, code)), bodyguard: None };
         self.write_details(&subject, &info)
     }
+}
+
+/// Returns the positions of the bastard and progenitor flags of a `FAMILY_MEMBER`, from the leaf after its lists.
+///
+/// # Arguments
+///
+/// * `version` - Version of the record.
+pub(crate) fn member_flag_positions(version: u8) -> (usize, usize) {
+    let bastard = LEAVES_TO_ADULT + 1 + usize::from(version < WITHOUT_FLAG_BEFORE_ADULT) + usize::from(version < WITHOUT_FLAG_AFTER_ADULT);
+    (bastard, bastard + BASTARD_TO_PROGENITOR)
 }
 
 /// Builds the error for a character whose faction isn't in the campaign.

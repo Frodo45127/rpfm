@@ -13,7 +13,7 @@
 use std::collections::HashMap;
 
 use rpfm_lib::error::Result;
-use rpfm_lib::games::supported_games::KEY_ROME_2;
+use rpfm_lib::games::supported_games::{KEY_ROME_2, KEY_THRONES_OF_BRITANNIA};
 use rpfm_lib::files::esf::RecordNode;
 
 use super::characters::CharacterWriter;
@@ -214,7 +214,9 @@ impl<'a, 'b> ArmyWriter<'a, 'b> {
                 ForceKind::Army | ForceKind::Navy => overridden = true,
                 ForceKind::GarrisonArmy | ForceKind::GarrisonNavy => continue,
             }
-            if !legacy.emblem().is_empty() {
+
+            // Thrones gives its armies an emblem, but doesn't note it as used.
+            if !legacy.emblem().is_empty() && self.inputs.game != KEY_THRONES_OF_BRITANNIA {
                 used[2 + navy].push(legacy.emblem().to_owned());
             }
         }

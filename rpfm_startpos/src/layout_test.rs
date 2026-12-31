@@ -185,6 +185,9 @@ fn rebuild(layout: &StartposLayout, record: &RecordNode, path: &str) -> RecordNo
         let slots = record_layout.match_children(group).unwrap_or_else(|| panic!("{path}: a group doesn't fit the layout"));
         let items = list_items(record.name(), group).into_iter().map(|(text, number)| (text.to_owned(), number)).collect::<Vec<_>>();
         target.set_list(&items).unwrap();
+        for (field, ids) in ID_LIST_COUNT_FIELDS.into_iter().zip(id_lists(record.name(), group)) {
+            target.set_id_list(field, &ids).unwrap();
+        }
         for (slot, node) in slots {
             match (node, slot) {
                 (NodeType::Record(child), Slot::Record { key, .. }) => { target.set_record(key, Some(rebuild(layout, child, &child_path(path, key)))).unwrap(); },
@@ -232,6 +235,39 @@ fn test_counted_lists_take_any_number_of_items() {
     let empty = one.default_record(path).unwrap();
     assert!(list_items(empty.name(), &empty.children()[0]).is_empty());
     assert_eq!(one.read_single(path, &empty).unwrap().u32(LIST_COUNT_FIELD), Some(0));
+}
+
+/// Returns a startpos with a faction for each pair of id lists at its end.
+fn factions_with_ids(factions: &[[&[u32]; 2]]) -> ESF {
+    let factions = factions.iter().map(|lists| {
+        let mut group = (0..4).map(|_| record("CAMPAIGN_LOCALISATION", RecordNodeFlags::empty(), vec![vec![]])).collect::<Vec<_>>();
+        group.extend((0..4).map(|_| NodeType::U32(compact_u32(0))));
+        for ids in lists {
+            group.push(NodeType::U32(compact_u32(ids.len() as u32)));
+            group.extend(ids.iter().map(|id| NodeType::U32(compact_u32(*id))));
+        }
+        group.push(NodeType::U32(compact_u32(0)));
+        vec![record("FACTION", RecordNodeFlags::empty(), vec![group])]
+    }).collect();
+    let mut esf = ESF::default();
+    esf.set_root_node(record("ROOT", RecordNodeFlags::HAS_NESTED_BLOCKS, factions));
+    esf
+}
+
+#[test]
+fn test_factions_end_with_any_number_of_ids() {
+    let empty = StartposLayout::from_esf(&factions_with_ids(&[[&[], &[]]])).unwrap();
+    let startpos = factions_with_ids(&[[&[2], &[12, 14, 15]], [&[3], &[]], [&[], &[]]]);
+    let layout = StartposLayout::from_esf(&startpos).unwrap();
+
+    let path = "ROOT/FACTION";
+    assert_eq!(slot_names(&layout, path), slot_names(&empty, path));
+    let NodeType::Record(root) = startpos.root_node() else { unreachable!() };
+    for node in root.children().iter().flatten() {
+        let NodeType::Record(faction) = node else { unreachable!() };
+        assert_eq!(rebuild(&empty, faction, path), **faction);
+    }
+    assert_eq!(id_lists("FACTION", &empty.default_record(path).unwrap().children()[0]), [vec![], vec![]] as [Vec<u32>; 2]);
 }
 
 #[test]

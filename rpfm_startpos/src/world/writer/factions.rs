@@ -14,6 +14,7 @@ use std::collections::HashMap;
 
 use rpfm_lib::error::Result;
 use rpfm_lib::files::esf::{NodeType, RecordNode};
+use rpfm_lib::games::supported_games::KEY_THRONES_OF_BRITANNIA;
 
 use super::armies::ArmyWriter;
 use super::characters::CharacterWriter;
@@ -23,7 +24,7 @@ use super::provinces::write_mercenary_pool;
 use super::sight::{write_shroud, SightPlan};
 use super::{child, next_id, start_pos_faction_row, write_localisation, WorldInputs, WorldPlan, WORLD_PATH};
 use crate::cai::technologies::faction_technologies;
-use crate::layout::{child_path, StartposLayout};
+use crate::layout::{child_path, StartposLayout, ID_LIST_COUNT_FIELDS};
 use crate::vision::Vision;
 use crate::world::agents::recruitment_pool_agents;
 use crate::world::diplomacy::Diplomacy;
@@ -231,7 +232,20 @@ pub fn write_faction(inputs: &WorldInputs, plan: &WorldPlan, context: &FactionCo
     let faction_layout = layout.record(FACTION_PATH);
     let key_field = FACTION_KEY_FIELDS.into_iter().find(|field| faction_layout.is_some_and(|record| record.has_slot(field))).unwrap_or(FACTION_KEY_FIELDS[0]);
     let log_shift = usize::from(faction_layout.is_some_and(|record| record.has_slot("FACTION_ACTION_LOG_BLOCK+13")));
+
+    // Thrones doesn't flag the masters and vassals. Its playable factions end with their own id and their vassals'.
+    let flagged = if inputs.game == KEY_THRONES_OF_BRITANNIA { summary.has_war() } else { summary.has_war_or_vassal() };
+    let mut viewers = [vec![], vec![]];
+    if faction.playable() {
+        viewers[0].extend(plan.faction_id(key));
+        viewers[1].extend(summary.subjects().iter().filter_map(|subject| plan.faction_id(subject)));
+        viewers[1].sort_unstable();
+    }
+
     let mut record = layout.builder(FACTION_PATH)?;
+    for (field, ids) in ID_LIST_COUNT_FIELDS.into_iter().zip(&viewers) {
+        record.group()?.set_id_list(field, ids)?;
+    }
     record.group()?
         .set_u32("^+1", plan.faction_id(key).unwrap_or_default())?
         .set_str(key_field, key)?
@@ -255,7 +269,7 @@ pub fn write_faction(inputs: &WorldInputs, plan: &WorldPlan, context: &FactionCo
         .set_record("FACTION_FLAG_AND_COLOURS@2", Some(write_flag(inputs, FACTION_PATH, &republican_flag)?))?
         .set_u32("FACTION_FLAG_AND_COLOURS@2+1", faction_id(summary.client_state_of()))?
         .set_u32("FACTION_FLAG_AND_COLOURS@2+2", faction_id(summary.vassal_of()))?
-        .set_bool("FACTION_FLAG_AND_COLOURS@2+5", summary.has_war_or_vassal())?
+        .set_bool("FACTION_FLAG_AND_COLOURS@2+5", flagged)?
         .set_u32("FACTION_FLAG_AND_COLOURS@2+14", u32::try_from(summary.region_count()).unwrap_or(u32::MAX))?
         .set_bytes("FACTION_FLAG_AND_COLOURS@2+21", memory)?
         .set_record("CAMPAIGN_LOCALISATION", Some(localisation))?

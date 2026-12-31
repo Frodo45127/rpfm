@@ -73,6 +73,10 @@ pub struct FactionSummary {
     #[getset(get = "pub")]
     subjects: Vec<String>,
 
+    /// The faction is at war.
+    #[getset(get_copy = "pub")]
+    has_war: bool,
+
     /// The faction is at war, or in a vassal relation (either side).
     #[getset(get_copy = "pub")]
     has_war_or_vassal: bool,
@@ -152,6 +156,7 @@ pub fn faction_summary(tables: &StartposTables, index: &CampaignIndex, faction: 
         }
 
         let stance = row.str("stance")?;
+        summary.has_war |= stance == "war";
         summary.has_war_or_vassal |= stance == "war" || stance == "vassal";
         match stance.as_ref() {
             "client_state" | "vassal" if second.key() == key => summary.subjects.push(first.key().to_owned()),

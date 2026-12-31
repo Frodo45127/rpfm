@@ -24,7 +24,7 @@ use crate::layout::{child_path, GroupView, list_items};
 use crate::tables::StartposTables;
 use crate::world::government::FACTION_LEADER_POSITION;
 use crate::world::legacy::OVERRIDE_KEY_PREFIX;
-use crate::world::writer::characters::family::DEATH_TYPE_CODES;
+use crate::world::writer::characters::family::{member_flag_positions, DEATH_TYPE_CODES};
 use crate::world::NAME_COLUMNS;
 use crate::world::writer::characters::{COLONEL_AGENT, NAME_KEY_PREFIX};
 use crate::world::writer::HORDE_BUILDING_COLUMNS;
@@ -531,19 +531,19 @@ fn names(source: &Source, path: &str, details: &GroupView) -> Result<Vec<String>
 /// The family tree is a list without layout: its count, then each `FAMILY_MEMBER` with its children in a fixed order
 /// (see the family tree writer): id, dead flag, the faction and details of the dead, a 0, mother, father, spouse,
 /// marriage date, three counted lists (former spouses, children, adopted children), then flags, among them the
-/// bastard (6th) and progenitor (11th) ones.
+/// bastard and progenitor ones, whose positions depend on the record's version.
 fn family_members<'a>(source: &Source<'a>) -> HashMap<u32, Member<'a>> {
     let Some(tree) = source.world.record("FAMILY_TREE") else { return HashMap::new() };
     tree.children().iter()
         .flatten()
         .filter_map(as_record)
         .filter(|record| record.name() == FAMILY_MEMBER)
-        .filter_map(|record| read_member(&record.children().iter().flatten().collect::<Vec<_>>()))
+        .filter_map(|record| read_member(&record.children().iter().flatten().collect::<Vec<_>>(), *record.version()))
         .collect()
 }
 
 /// Reads a family member from its children, or `None` if they don't have the expected shape.
-fn read_member<'a>(nodes: &[&'a NodeType]) -> Option<(u32, Member<'a>)> {
+fn read_member<'a>(nodes: &[&'a NodeType], version: u8) -> Option<(u32, Member<'a>)> {
     let mut nodes = nodes.iter().copied();
     let id = as_u32(nodes.next()?)?;
     let mut member = Member::default();
@@ -561,8 +561,9 @@ fn read_member<'a>(nodes: &[&'a NodeType]) -> Option<(u32, Member<'a>)> {
     member.adopted_children = read_list(&mut nodes)?;
 
     let flags = nodes.collect::<Vec<_>>();
-    member.bastard = as_bool(flags.get(5)?)?;
-    member.progenitor = as_bool(flags.get(10)?)?;
+    let (bastard, progenitor) = member_flag_positions(version);
+    member.bastard = as_bool(flags.get(bastard)?)?;
+    member.progenitor = as_bool(flags.get(progenitor)?)?;
     Some((id, member))
 }
 

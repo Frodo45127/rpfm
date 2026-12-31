@@ -36,8 +36,9 @@
 //!
 //! # Lists
 //!
-//! The items of a counted list in the middle of a record (the skills of a character in Thrones of Britannia, see
-//! [`list_items`]) have no slots: they don't move the names of the fields after them, and a builder takes any number.
+//! The items of a counted list in the middle of a record (in Thrones of Britannia, the skills of a character, see
+//! [`list_items`], and the ids at the end of a faction) have no slots: they don't move the names of the fields after
+//! them, and a builder takes any number.
 //!
 //! Some records store variable-length lists in a single group (the family tree, the AI pathfinding and influence maps).
 //! Records with more than [`MAX_LAYOUT_SLOTS`] slots are free-form: their layout has no slots and generators push
@@ -91,7 +92,7 @@ const MAX_DEFAULT_ARRAY_LEN: usize = 64;
 pub const VARIANT_ARRAYS: [&str; 3] = ["CAI_BDI_POOL_BELIEFS", "CAI_BDI_POOL_DESIRES", "CAI_BDI_POOL_INTENTIONS"];
 
 /// Version of the layout files. Files of another one are extracted again.
-const LAYOUT_VERSION: u32 = 2;
+const LAYOUT_VERSION: u32 = 3;
 
 /// Record with a counted list in the middle: the skills a character starts with. The game writes and reads as many as
 /// their count says (Thrones' `empire.retail.dll`, `0x10789cef` and `0x107785a2`).
@@ -104,6 +105,18 @@ const LIST_COUNT_FIELD: &str = "GENERAL_BODYGUARD_DETAILS+11";
 
 /// Leaves of each item of the list: a skill and its level.
 const LIST_ITEM_LEAVES: usize = 2;
+
+/// Record ending with counted lists of ids, from Thrones on.
+const ID_LISTS_RECORD: &str = "FACTION";
+
+/// Child record the id lists are found by (its last one of that name), the leaves from it to the first count, and the
+/// leaves after the last list.
+const ID_LISTS_ANCHOR: &str = "CAMPAIGN_LOCALISATION";
+const ID_LISTS_COUNT_OFFSET: usize = 5;
+const ID_LISTS_END_LEAVES: usize = 1;
+
+/// Names of the counts of the id lists of a faction, in order.
+pub(crate) const ID_LIST_COUNT_FIELDS: [&str; 2] = ["CAMPAIGN_LOCALISATION@4+5", "CAMPAIGN_LOCALISATION@4+6"];
 
 /// Largest unsigned value with a compact ESF encoding (24 bits).
 pub(crate) const MAX_COMPACT_U32: u32 = 0xFF_FFFF;
@@ -204,8 +217,8 @@ pub struct GroupBuilder<'a> {
     record: &'a RecordLayout,
     values: Vec<Option<NodeType>>,
 
-    /// Leaves of the items of the record's counted list, if it has one.
-    list: Vec<NodeType>,
+    /// Leaves of the items of the record's counted lists, by the name of their count.
+    lists: Vec<(&'static str, Vec<NodeType>)>,
 }
 
 /// A group of an existing record, read through the layout of its path: its children by slot id (leaf name or child
@@ -590,7 +603,7 @@ impl<'a> RecordBuilder<'a> {
                 Slot::Record { key, default: None, .. } => Some(NodeType::Record(Box::new(self.layout.default_record(&child_path(&path, key))?))),
             });
         }
-        self.groups.push(GroupBuilder { path, record, values, list: vec![] });
+        self.groups.push(GroupBuilder { path, record, values, lists: vec![] });
         Ok(self.groups.last_mut().expect("a group was just pushed"))
     }
 
@@ -598,7 +611,7 @@ impl<'a> RecordBuilder<'a> {
     /// trade splines with their segments.
     pub fn push_children(&mut self, children: Vec<NodeType>) {
         let values = children.into_iter().map(Some).collect();
-        self.groups.push(GroupBuilder { path: self.path.to_owned(), record: self.record, values, list: vec![] });
+        self.groups.push(GroupBuilder { path: self.path.to_owned(), record: self.record, values, lists: vec![] });
     }
 
     /// Returns the first group, where normal (non array) records keep their children.
@@ -774,20 +787,45 @@ impl GroupBuilder<'_> {
         if self.record.name != LIST_RECORD || !self.record.has_slot(LIST_COUNT_FIELD) {
             return Ok(self);
         }
-        self.set_u32(LIST_COUNT_FIELD, u32::try_from(items.len()).unwrap_or_default())?;
-        self.list = items.iter().flat_map(|(text, number)| [NodeType::Ascii(text.to_owned()), NodeType::U32(compact_u32(*number))]).collect();
+        let leaves = items.iter().flat_map(|(text, number)| [NodeType::Ascii(text.to_owned()), NodeType::U32(compact_u32(*number))]).collect();
+        self.set_counted(LIST_COUNT_FIELD, items.len(), leaves)
+    }
+
+    /// Replaces the ids of one of the lists at the end of a faction, and their count. Does nothing if the game's
+    /// factions don't have them.
+    ///
+    /// # Arguments
+    ///
+    /// * `count_field` - Name of the count of the list, one of [`ID_LIST_COUNT_FIELDS`].
+    /// * `ids` - Ids of the list, in the game's order.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the layout's count isn't an unsigned leaf.
+    pub(crate) fn set_id_list(&mut self, count_field: &'static str, ids: &[u32]) -> Result<&mut Self> {
+        if self.record.name != ID_LISTS_RECORD || !self.record.has_slot(count_field) {
+            return Ok(self);
+        }
+        self.set_counted(count_field, ids.len(), ids.iter().map(|id| NodeType::U32(compact_u32(*id))).collect())
+    }
+
+    /// Replaces a counted list: its count, and the leaves of its items.
+    fn set_counted(&mut self, count_field: &'static str, count: usize, leaves: Vec<NodeType>) -> Result<&mut Self> {
+        self.set_u32(count_field, u32::try_from(count).unwrap_or_default())?;
+        self.lists.retain(|(field, _)| *field != count_field);
+        self.lists.push((count_field, leaves));
         Ok(self)
     }
 
-    /// Returns the children of the group, with the items of its list after their count.
+    /// Returns the children of the group, with the items of its lists after their counts.
     fn into_children(self) -> Vec<NodeType> {
-        let count = self.record.slots.iter().position(|slot| slot.id() == LIST_COUNT_FIELD).unwrap_or_default();
         let mut children = vec![];
-        let mut list = self.list;
+        let mut lists = self.lists;
         for (position, value) in self.values.into_iter().enumerate() {
             children.extend(value);
-            if position == count {
-                children.append(&mut list);
+            let field = self.record.slots.get(position).map(Slot::id);
+            if let Some((_, leaves)) = lists.iter_mut().find(|(count_field, _)| Some(*count_field) == field) {
+                children.append(leaves);
             }
         }
         children
@@ -1078,7 +1116,12 @@ impl PathStats {
                     let name = format!("{anchor}+{offset}");
 
                     // Built records start without items.
-                    if let (LIST_RECORD, LIST_COUNT_FIELD, NodeType::U32(count)) = (self.name.as_str(), name.as_str(), &mut default) {
+                    let counts_items = match self.name.as_str() {
+                        LIST_RECORD => name == LIST_COUNT_FIELD,
+                        ID_LISTS_RECORD => ID_LIST_COUNT_FIELDS.contains(&name.as_str()),
+                        _ => false,
+                    };
+                    if let (true, NodeType::U32(count)) = (counts_items, &mut default) {
                         *count = compact_u32(0);
                     }
                     slots.push(Slot::Leaf { name, default, optional, absent_by_default });
@@ -1306,13 +1349,50 @@ fn compact_u32(value: u32) -> U32Node {
     node
 }
 
-/// Returns the tokens of the children of a group that have slots: all but the items of a counted list.
+/// Returns the tokens of the children of a group that have slots: all but the items of its counted lists.
 fn slot_tokens<'a>(record: &str, group: &'a [NodeType]) -> Vec<(Option<String>, &'a NodeType)> {
     let mut tokens = group_tokens(group);
-    if let Some(list) = list_range(record, group) {
+    for list in list_range(record, group).into_iter().chain(id_list_ranges(record, group)).rev() {
         tokens.drain(list);
     }
     tokens
+}
+
+/// Returns the positions of the items of the id lists at the end of a faction, in order. Empty if the record isn't a
+/// faction with them.
+fn id_list_ranges(record: &str, group: &[NodeType]) -> Vec<Range<usize>> {
+    if record != ID_LISTS_RECORD {
+        return vec![];
+    }
+    let ranges = || {
+        let anchor = group.iter().rposition(|node| matches!(node, NodeType::Record(child) if child.name() == ID_LISTS_ANCHOR))?;
+        let mut position = anchor + ID_LISTS_COUNT_OFFSET;
+        let mut ranges = vec![];
+        for _ in ID_LIST_COUNT_FIELDS {
+            let NodeType::U32(count) = group.get(position)? else { return None };
+            let range = position + 1..(position + 1).checked_add(usize::try_from(*count.value()).ok()?)?;
+            if !group.get(range.clone())?.iter().all(|node| matches!(node, NodeType::U32(_))) {
+                return None;
+            }
+            position = range.end;
+            ranges.push(range);
+        }
+        (position + ID_LISTS_END_LEAVES == group.len()).then_some(ranges)
+    };
+    ranges().unwrap_or_default()
+}
+
+/// Returns the ids of the lists at the end of a faction, in the order of [`ID_LIST_COUNT_FIELDS`]. Empty if the record
+/// isn't a faction with them.
+///
+/// # Arguments
+///
+/// * `record` - Name of the group's record.
+/// * `group` - The children of the group.
+#[cfg(test)]
+pub(crate) fn id_lists(record: &str, group: &[NodeType]) -> Vec<Vec<u32>> {
+    let ids = |range: Range<usize>| group[range].iter().filter_map(|node| match node { NodeType::U32(id) => Some(*id.value()), _ => None }).collect();
+    id_list_ranges(record, group).into_iter().map(ids).collect()
 }
 
 /// Returns the items of the counted list of a group, in order: the text and number of each. Empty if it has none.
