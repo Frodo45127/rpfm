@@ -4182,12 +4182,12 @@ impl Debug for TableOperations {
 impl Clone for TableOperations {
     fn clone(&self) -> Self {
         match self {
-            Self::Editing(items) => Self::Editing(items.iter().map(|(x, y)| (*x, atomic_from_ptr(ptr_from_atomic(y)))).collect()),
+            Self::Editing(items) => Self::Editing(items.iter().map(|(x, y)| (*x, AtomicPtr::new(y.load(Ordering::SeqCst)))).collect()),
             Self::AddRows(rows) => Self::AddRows(rows.to_vec()),
             Self::RemoveRows(rows) => Self::RemoveRows(rows.iter()
                 .map(|(x, y)| (*x, y.iter()
                     .map(|y| y.iter()
-                        .map(|z| atomic_from_ptr(ptr_from_atomic(z)))
+                        .map(|z| AtomicPtr::new(z.load(Ordering::SeqCst)))
                         .collect()
                     ).collect()
                 )).collect()),

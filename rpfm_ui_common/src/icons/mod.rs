@@ -183,7 +183,13 @@ impl Icons {
     }
 
     /// This function is used to get the icon corresponding to an IconType.
-    pub fn icon(&self, icon_type: IconType) -> Ref<QIcon> {
+    ///
+    /// # Safety
+    ///
+    /// The `AtomicPtr<QIcon>` field selected by `icon_type` must be non-null and point to
+    /// a valid, live `QIcon` for as long as the returned `Ref<QIcon>` is used (which holds
+    /// when `self` was created via `Icons::new` and its fields have not been overwritten).
+    pub unsafe fn icon(&self, icon_type: IconType) -> Ref<QIcon> {
         ref_from_atomic_ref(match icon_type {
 
             // For PackFiles.
