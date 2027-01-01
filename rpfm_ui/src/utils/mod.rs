@@ -93,6 +93,7 @@ pub const INFO_PRESSED_LIGHT: &str = "#99ccff";
 
 /// This functions logs the provided message to the status bar, so it can be seen by the user.
 pub(crate) fn log_to_status_bar(text: &str) {
+    // SAFETY: `STATUS_BAR` is initialized once via `LazyLock` with a live Qt `QStatusBar`.
     unsafe { q_ptr_from_atomic(&STATUS_BAR).show_message_2a(&QString::from_std_str(text), 2500); }
     info!("{text}");
 }

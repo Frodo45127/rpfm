@@ -61,20 +61,52 @@ pub fn atomic_from_ptr<T: Sized>(ptr: Ptr<T>) -> AtomicPtr<T> {
     AtomicPtr::new(ptr.as_mut_raw_ptr())
 }
 
-pub fn q_ptr_from_atomic<T: Sized + StaticUpcast<QObject>>(ptr: &AtomicPtr<T>) -> QPtr<T> {
-    unsafe { QPtr::from_raw(ptr.load(Ordering::SeqCst)) }
+/// Loads a raw pointer from `ptr` and wraps it as a Qt `QPtr<T>`.
+///
+/// # Safety
+///
+/// The pointer stored in `ptr` must be null or point to a valid, live `T` (as required
+/// by `QPtr::from_raw`), and must remain valid for as long as the returned `QPtr<T>` is
+/// used.
+pub unsafe fn q_ptr_from_atomic<T: Sized + StaticUpcast<QObject>>(ptr: &AtomicPtr<T>) -> QPtr<T> {
+    QPtr::from_raw(ptr.load(Ordering::SeqCst))
 }
 
-pub fn ptr_from_atomic<T: Sized>(ptr: &AtomicPtr<T>) -> Ptr<T> {
-    unsafe { Ptr::from_raw(ptr.load(Ordering::SeqCst)) }
+/// Loads a raw pointer from `ptr` and wraps it as a `cpp_core::Ptr<T>`.
+///
+/// # Safety
+///
+/// The pointer stored in `ptr` must be null or point to a valid, live `T` (as required
+/// by `Ptr::from_raw`), and must remain valid for as long as the returned `Ptr<T>` is
+/// used.
+pub unsafe fn ptr_from_atomic<T: Sized>(ptr: &AtomicPtr<T>) -> Ptr<T> {
+    Ptr::from_raw(ptr.load(Ordering::SeqCst))
 }
 
-pub fn ref_from_atomic<T: Sized>(ptr: &AtomicPtr<T>) -> Ref<T> {
-    unsafe { Ref::from_raw(ptr.load(Ordering::SeqCst)).unwrap() }
+/// Loads a raw pointer from `ptr` and wraps it as a non-null `cpp_core::Ref<T>`.
+///
+/// Panics if the pointer stored in `ptr` is null.
+///
+/// # Safety
+///
+/// The pointer stored in `ptr` must be non-null, properly aligned, and point to a valid,
+/// live `T` (as required by `Ref::from_raw`), and must remain valid for as long as the
+/// returned `Ref<T>` is used.
+pub unsafe fn ref_from_atomic<T: Sized>(ptr: &AtomicPtr<T>) -> Ref<T> {
+    Ref::from_raw(ptr.load(Ordering::SeqCst)).unwrap()
 }
 
-pub fn ref_from_atomic_ref<T: Sized>(ptr: &AtomicPtr<T>) -> Ref<T> {
-    unsafe { Ref::from_raw(ptr.load(Ordering::SeqCst)).unwrap() }
+/// Loads a raw pointer from `ptr` and wraps it as a non-null `cpp_core::Ref<T>`.
+///
+/// Panics if the pointer stored in `ptr` is null.
+///
+/// # Safety
+///
+/// The pointer stored in `ptr` must be non-null, properly aligned, and point to a valid,
+/// live `T` (as required by `Ref::from_raw`), and must remain valid for as long as the
+/// returned `Ref<T>` is used.
+pub unsafe fn ref_from_atomic_ref<T: Sized>(ptr: &AtomicPtr<T>) -> Ref<T> {
+    Ref::from_raw(ptr.load(Ordering::SeqCst)).unwrap()
 }
 
 /// This functions logs the provided message to the status bar, so it can be seen by the user.
